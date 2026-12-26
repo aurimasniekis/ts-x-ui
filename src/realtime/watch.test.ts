@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { backoffDelay, createWatch, type ChangeEvent, type EventSourceLike, type WatchState } from './watch'
+import { backoffDelay, createWatch, type ChangeEvent, type EventSourceLike, type WatchState } from './watch.js'
 
 class FakeSource implements EventSourceLike {
   static all: FakeSource[] = []
@@ -40,6 +40,7 @@ describe('createWatch', () => {
     seen = []
     onGap.mockReset()
     watch = createWatch({
+      url: (after) => (after === undefined ? '/api/v1/changes?live=1' : `/api/v1/changes?after=${after}`),
       onChange: (c) => seen.push(c.seq),
       onGap,
       onState: (s) => states.push(s),
