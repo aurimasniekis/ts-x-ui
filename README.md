@@ -55,6 +55,7 @@ bundle, and packages in the last column are only needed for that entry.
 | ----- | ---- | ----- |
 | (root) | Buttons, cards, inputs, dialogs, menus, tabs, states, typography | |
 | `/theme` | `createTheme`, `ThemeProvider`, `useTheme`, the parts contract | |
+| `/presets` | Ready-made themes and accents, `PresetPicker`, `AccentPicker` | |
 | `/hooks` | `useControlled`, `useDisclosure`, `useDebounced`, `useShortcut`… | |
 | `/permissions` | `PermissionGate`, `FeatureGate`, `usePermissions` | |
 | `/preferences` | Versioned settings of the browser | |
