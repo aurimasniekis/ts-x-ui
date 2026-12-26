@@ -54,4 +54,6 @@ has its own copies.
 
 1. Move the entries in `CHANGELOG.md` below the new version and set it in `package.json`.
 2. `pnpm check && pnpm e2e && pnpm size && pnpm verify:consumer`
-3. Tag, then `pnpm publish`.
+3. Commit and push a tag such as `v0.2.0`. `.github/workflows/release.yml` checks
+   it again, publishes it on npm and makes the GitHub release. npm needs the
+   repository secret `NPM_TOKEN`.

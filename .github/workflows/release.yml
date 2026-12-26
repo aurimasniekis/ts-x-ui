@@ -1,0 +1,47 @@
+# A pushed tag such as v0.2.0 publishes that version on npm and makes a GitHub
+# release with the same package. npm needs the secret NPM_TOKEN; without it
+# only the GitHub release is made.
+name: Release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write # npm shows which commit and workflow built the package
+    env:
+      HAS_NPM_TOKEN: ${{ secrets.NPM_TOKEN != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: pnpm, registry-url: 'https://registry.npmjs.org' }
+      - name: The tag is the version in package.json
+        run: |
+          version=$(node -p 'require("./package.json").version')
+          [ "v$version" = "$GITHUB_REF_NAME" ] || { echo "::error::the tag is $GITHUB_REF_NAME, package.json says $version"; exit 1; }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check
+      - run: pnpm verify:consumer
+      - run: mkdir -p release && pnpm pack --pack-destination release
+      - name: Publish on npm
+        if: env.HAS_NPM_TOKEN == 'true'
+        run: |
+          case "$GITHUB_REF_NAME" in *-*) tag=next ;; *) tag=latest ;; esac
+          npm publish release/*.tgz --provenance --access public --tag "$tag"
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - name: Not published on npm
+        if: env.HAS_NPM_TOKEN != 'true'
+        run: echo "::warning::NPM_TOKEN is not set, so this version is not on npm"
+      - name: GitHub release
+        run: |
+          flags=(--verify-tag --generate-notes)
+          case "$GITHUB_REF_NAME" in *-*) flags+=(--prerelease) ;; esac
+          gh release create "$GITHUB_REF_NAME" release/*.tgz "${flags[@]}"
+        env:
+          GH_TOKEN: ${{ github.token }}
