@@ -106,3 +106,12 @@ test('settings: found with the palette, and a Terraform schema', async ({ page }
     await noViolations(page)
   }
 })
+
+// Too small for a picture to notice: an underline is less than it lets pass.
+test('an exact link is not marked below its address', async ({ page }) => {
+  await page.goto('/components/navigation')
+  const links = page.getByRole('navigation', { name: 'Pages that look like tabs' })
+  await expect(links.getByRole('link', { name: 'This page' })).toHaveAttribute('aria-current', 'page')
+  await expect(links.getByRole('link', { name: 'All components' })).not.toHaveAttribute('data-status')
+  await expect(links.getByRole('link', { name: 'All components' })).not.toHaveAttribute('aria-current')
+})

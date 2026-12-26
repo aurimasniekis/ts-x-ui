@@ -1,8 +1,9 @@
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } from '@tanstack/react-router'
-import { render, screen } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { expect, it } from 'vitest'
-import { NavLink, UnsavedChangesGuard } from '../navigation/index.js'
+import { afterEach, describe, expect, it } from 'vitest'
+import { AppShell } from '../layouts/index.js'
+import { NavLink, UnsavedChangesGuard, type Navigation } from '../navigation/index.js'
 import { routerDefaults } from './index.js'
 
 function app(dirty: boolean) {
@@ -40,4 +41,100 @@ it('asks before unsaved changes are left', async () => {
   await userEvent.click(screen.getByRole('link', { name: 'Go' }))
   await userEvent.click(await screen.findByRole('button', { name: 'Leave' }))
   await screen.findByText('Second')
+})
+
+// Scroll restoration calls it; jsdom only says that it cannot.
+window.scrollTo = () => {}
+
+/** A router with real pages, and `links` outside them so they stay while the address changes. */
+async function site(links: React.ReactNode) {
+  const root = createRootRoute({
+    component: () => (
+      <>
+        {links}
+        <Outlet />
+      </>
+    ),
+  })
+  const pages = ['/', '/guide', '/guide/timeline', '/guidebook', '/other'].map((path) => createRoute({ getParentRoute: () => root, path, component: () => null }))
+  const router = createRouter({ ...routerDefaults, routeTree: root.addChildren(pages), history: createMemoryHistory({ initialEntries: ['/'] }) })
+  render(<RouterProvider router={router as never} />)
+  await screen.findAllByRole('link')
+  return (href: string) => act(() => router.navigate({ href }))
+}
+
+/** The names of the marked links. Both marks have to say the same. */
+function marked(within_: HTMLElement = document.body) {
+  return within(within_)
+    .getAllByRole('link')
+    .filter((link) => {
+      const status = link.getAttribute('data-status')
+      const current = link.getAttribute('aria-current')
+      expect([status, current], link.textContent!).toEqual(status ? ['active', 'page'] : [null, null])
+      return status
+    })
+    .map((link) => link.getAttribute('aria-label') ?? link.textContent)
+}
+
+describe('which links are marked', () => {
+  const on = ['Guide', 'Guide exactly', 'With search', 'With hash']
+  const below = ['Guide', 'With search', 'With hash', 'Timeline']
+  it.each([
+    ['/', ['Home']],
+    ['/guide', on],
+    ['/guide?tab=a', on],
+    ['/guide?tab=b', on],
+    ['/guide#part', on],
+    ['/guide/timeline', below],
+    ['/guide/timeline?tab=a#part', below],
+    ['/guidebook', []],
+    ['/other?tab=a', []],
+  ])('on %s', async (address, expected) => {
+    const go = await site(
+      <>
+        <NavLink to="/">Home</NavLink>
+        <NavLink to="/guide">Guide</NavLink>
+        <NavLink to="/guide" exact>
+          Guide exactly
+        </NavLink>
+        <NavLink to="/guide?tab=a">With search</NavLink>
+        <NavLink to="/guide#part">With hash</NavLink>
+        <NavLink to="/guide/timeline" exact>
+          Timeline
+        </NavLink>
+      </>,
+    )
+    await go(address)
+    expect(marked()).toEqual(expected)
+  })
+})
+
+describe('the navigation of the shell', () => {
+  const navigation: Navigation = [
+    { id: 'home', label: 'Home', to: '/' },
+    { id: 'guide', label: 'Guide', to: '/guide', exact: true, match: ['/other'] },
+    { id: 'books', label: 'Books', to: '/guidebook' },
+  ]
+  const media = window.matchMedia
+  afterEach(() => {
+    window.matchMedia = media
+  })
+
+  it.each(['sidebar', 'tab bar'])('follows exact and match in the %s', async (place) => {
+    if (place === 'tab bar') window.matchMedia = (q: string) => ({ ...media(q), matches: /max-width: 767/.test(q) }) as MediaQueryList
+    const go = await site(
+      <AppShell.Root>{place === 'sidebar' ? <AppShell.Sidebar header={null} action={null} navigation={navigation} /> : <AppShell.TabBar navigation={navigation} />}</AppShell.Root>,
+    )
+    const links = () => marked(screen.getByRole('navigation', { name: 'Primary' }))
+    for (const [address, expected] of [
+      ['/guide', ['Guide']],
+      ['/guide/timeline', []],
+      ['/other', ['Guide']],
+      ['/guidebook', ['Books']],
+      ['/', ['Home']],
+    ] as const) {
+      await go(address)
+      expect(links(), address).toEqual(expected)
+    }
+  })
 })

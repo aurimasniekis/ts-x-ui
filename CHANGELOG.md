@@ -3,6 +3,11 @@
 This project follows [Semantic Versioning](https://semver.org). While it is
 below 1.0, a minor version can break things; such changes are marked.
 
+## Unreleased
+
+- Fixed: with TanStack Router, a link with `exact` (and a navigation item that is
+  exact) is no longer marked as active on the pages below its address.
+
 ## 0.1.0 (2026-12-26)
 
 First version: theme engine with presets, components, inputs, forms, tables, charts,

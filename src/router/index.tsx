@@ -3,19 +3,28 @@ import { createLink, defaultParseSearch, useBlocker as useRouterBlocker, useRout
 import { NotFoundPage, ServerErrorPage } from '../layouts/errors.js'
 import { isActive, NavigationProvider, type NavigationAdapter, type NavLinkProps } from '../navigation/adapter.js'
 
-const Anchor = createLink((props: React.ComponentProps<'a'>) => {
+/** The marks of a link, as the library decided them. */
+type Marks = Pick<React.ComponentProps<'a'>, 'aria-current'> & { 'data-status'?: string }
+
+// TanStack marks a link that matches the start of the address, and writes its
+// marks over the ones passed in. So the anchor gets ours under another name.
+const Anchor = createLink(({ marks, ...props }: React.ComponentProps<'a'> & { marks: Marks }) => {
   // eslint-disable-next-line jsx-a11y/anchor-has-content -- children come with the props
-  return <a {...props} />
+  return <a {...props} {...marks} />
 }) as unknown as React.ComponentType<Record<string, unknown>>
 
 const usePathname = () => useRouterState({ select: (s) => s.location.pathname })
+
+const pickMarks = (props: object) => Object.fromEntries(Object.entries(props).filter(([name]) => name === 'data-status' || name === 'aria-current'))
 
 function RouterLink({ to, exact, ...props }: NavLinkProps) {
   const active = isActive(usePathname(), to, exact)
   const [address = '', hash] = to.split('#')
   const [path, query] = address.split('?')
   const search = query ? defaultParseSearch(`?${query}`) : undefined
-  return <Anchor to={path} search={search} hash={hash} activeProps={{}} data-status={active ? 'active' : undefined} aria-current={active ? 'page' : undefined} {...props} />
+  // A caller that knows better, such as a navigation item with `match`, passes the marks itself.
+  const marks: Marks = { 'data-status': active ? 'active' : undefined, 'aria-current': active ? 'page' : undefined, ...pickMarks(props) }
+  return <Anchor to={path} search={search} hash={hash} activeProps={{}} {...props} marks={marks} />
 }
 
 function useBlocker(dirty: boolean) {
