@@ -17,9 +17,26 @@ below 1.0, a minor version can break things; such changes are marked.
 - These follow the zone: `RelativeTime`, the date columns of `cells`, the times
   in the account, users, tokens, credentials, webhooks and audit pages, the
   activity feed, `LogViewer`, `VersionBadge`, the next runs of `CronInput`, the
-  calendar, and the dialog of `useConfirm`. Charts and the inputs for dates and
-  times do not yet. **A server that already names a zone changes what these
+  calendar, and the dialog of `useConfirm`. Charts do not yet. **A server that already names a zone changes what these
   show.** Without a zone the times are written as before.
+- **Breaking: `DateTimeInput` stores another instant for the same typed time**
+  when a zone is set, by the server or by `TimeZoneProvider`, that is not the
+  browser's. It shows, limits (`min`, `max`) and reads times in that zone, and
+  names the zone below the field. Before, 09:30 typed in New York was 09:30 in New
+  York; with `Europe/Vilnius` it is now 09:30 in Vilnius. The same goes for
+  `DateTimeField` and `date-time` in `SchemaForm`. Values already stored are
+  not changed, nor is one that is saved without an edit. Give the input
+  `timeZone=""` to keep the browser's zone. Without a zone nothing changes.
+- `toZoneInput` and `fromZoneInput` are the two directions for an input of your
+  own. `toLocalInput` stays in the browser's zone.
+- The presets of `DateRangeInput` take today from the zone; `range` of a preset
+  gets its name. `DateRangeInput` has a `timeZone` for it.
+- Fixed: `lastDays` counts days and not steps of 24 hours, which missed a day
+  around midnight after a change of summer time.
+- Fixed: `instantOf` of the calendar takes the first of two equal times also in
+  zones east of UTC, as it always said, and not the second.
+- Fixed: a click in the calendar on the hour that summer time skips gave a slot
+  that ended before it started. A slot is now always `slotMinutes` long.
 - A day without a time (`2026-11-15`) stays that day in a zone.
 - `CronInput` with an unknown `timeZone` uses the browser's zone instead of
   failing.

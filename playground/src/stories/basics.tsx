@@ -1,12 +1,14 @@
 import * as React from 'react'
 import { Archive, Bot, Copy, Inbox, Plus, Settings, Trash2 } from 'lucide-react'
 import * as UI from '@aurimasniekis/ts-x-ui'
+import { DateTimeInput } from '@aurimasniekis/ts-x-ui/inputs'
 import { NavLink } from '@aurimasniekis/ts-x-ui/navigation'
 import { bool, number, Row, Stack, story, text, variants } from '../story'
 
 const { Button, IconButton, Card, Badge, Chip, Text, Heading } = UI
 
-function Departure({ title, at }: { title: string; at: string }) {
+function Departure({ title, planned }: { title: string; planned: string }) {
+  const [at, setAt] = React.useState<string | undefined>(planned)
   const { formatTime, formatExact } = UI.useTimeFormat()
   return (
     <Card title={title}>
@@ -18,6 +20,7 @@ function Departure({ title, at }: { title: string; at: string }) {
           { label: 'Relative', value: <UI.RelativeTime value={at} /> },
         ]}
       />
+      <UI.Field label="New departure" className="mt-4">{(f) => <DateTimeInput {...f} className="max-w-64" value={at} onValueChange={setAt} />}</UI.Field>
     </Card>
   )
 }
@@ -190,15 +193,15 @@ export default [
     id: 'time-zone',
     group: 'Display',
     title: 'Time zone',
-    description: 'TimeZoneProvider sets the zone of every time inside; useTimeFormat writes times of your own in it. What is not in the zone of the browser says so.',
+    description: 'TimeZoneProvider sets the zone of every time inside; useTimeFormat writes times of your own in it, and DateTimeInput reads what is typed in it. What is not in the zone of the browser says so.',
     controls: { timeZone: variants(['Europe/Vilnius', 'America/New_York', 'UTC']) },
     render: function Zones({ timeZone }) {
       return (
         <Stack>
           <UI.TimeZoneProvider timeZone={timeZone}>
-            <Departure title="Ferry" at="2026-01-06T12:15:00Z" />
+            <Departure title="Ferry" planned="2026-01-06T12:15:00Z" />
             <UI.TimeZoneProvider timeZone="Asia/Tokyo">
-              <Departure title="Night train, in its own zone" at="2026-01-06T12:15:00Z" />
+              <Departure title="Night train, in its own zone" planned="2026-01-06T12:15:00Z" />
             </UI.TimeZoneProvider>
           </UI.TimeZoneProvider>
         </Stack>

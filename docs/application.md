@@ -95,11 +95,16 @@ browser's zone.
 **What follows the zone:** `Timestamp`, `RelativeTime`, the date columns of
 `cells`, the times in the account, users, tokens, credentials, webhooks and audit
 pages, the activity feed, `LogViewer` (unless it has a `formatTime`),
-`VersionBadge`, the next runs of `CronInput`, and the calendar. A `timeZone`
-prop of a component wins.
+`VersionBadge`, the next runs of `CronInput`, the calendar, `DateTimeInput` (also
+as `DateTimeField` and in `SchemaForm`) and the presets of `DateRangeInput`. A
+`timeZone` prop of a component wins.
 
-**What does not yet:** charts, and the inputs for dates and times, which read and
-write in the browser's zone.
+**What people type.** `DateTimeInput` reads and writes in the zone, so the zone
+decides which instant is stored for a typed time. See
+[Dates and times](forms.md#dates-and-times).
+
+**What does not yet:** charts. `DateInput` and `TimeInput` are a day and a time of
+day, not an instant, and have no zone.
 
 **Dialogs and toasts.** `createApplication` draws the dialog of `useConfirm` and
 the toasts outside your providers. The dialog shows the zone of the component
