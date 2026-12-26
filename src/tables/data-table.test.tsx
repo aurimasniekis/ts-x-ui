@@ -312,6 +312,11 @@ describe('columns that only filter, and columns that start hidden', () => {
     expect(heads()).toEqual(['Name'])
   })
 
+  it('does not name a row by a column that starts hidden', () => {
+    render(<Table columns={[hiddenKind, columns[0]!]} selectable />)
+    expect(screen.getByRole('checkbox', { name: 'Select Item 10' })).toBeInTheDocument()
+  })
+
   it('names a row by its first column that is shown, and keeps it through TanStack', async () => {
     function Page() {
       const t = useDataTable({ columns: [region, columns[0]!, hiddenKind], rows: items, rowId: (r) => r.id, selectable: true })

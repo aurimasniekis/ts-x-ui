@@ -86,7 +86,7 @@ export interface DataTableViewProps<T> extends Customizable<DataTablePart, { loa
   reorderable?: boolean
   /** What a row can do, in a menu at its end. Falsy entries are left out. */
   rowActions?: (row: T) => (RowAction | false | null | undefined)[]
-  /** Names a row in "Select …" and "Actions for …" (default: the first column's value). */
+  /** Names a row in "Select …" and "Actions for …" (default: the value of the first column that is shown from the start). */
   rowLabel?: (row: T) => string
   /** Details below a row. */
   renderExpanded?: (row: T) => React.ReactNode
@@ -225,7 +225,7 @@ function DataTableView<T extends RowData>(props: DataTableViewProps<T> & { table
 
 function rowName<T extends RowData>(t: DataTableInstance<T>, p: Pick<DataTableViewProps<T>, 'rowLabel'>, row: T): string {
   if (p.rowLabel) return p.rowLabel(row)
-  const first = t.columns.find((c) => !c.filterOnly)
+  const first = t.columns.find((c) => !c.filterOnly && !c.hidden)
   const v = first && columnValue(first, row)
   return typeof v === 'string' || typeof v === 'number' ? String(v) : t.rowId(row)
 }
@@ -344,6 +344,12 @@ function Grid<T extends RowData>({ p, t, part, below, actionsOf }: GridProps<T>)
     else heads.current.delete(id)
   }
   const widthOf = (c: Column<T>) => (t.layout.value.widths[c.id] ? `${t.layout.value.widths[c.id]}px` : c.width)
+  // In a sized table the columns without a width share what the others leave, which can be nothing:
+  // a column that is switched on after a resize. The table grows instead.
+  const least =
+    sized && visible.some((c) => !widthOf(c))
+      ? [...visible.map((c) => widthOf(c) ?? `${Math.max(160, c.minWidth ?? 0)}px`), t.selection.enabled && '36px', expandable && '36px', p.rowActions && '48px'].filter(Boolean).join(' + ')
+      : undefined
   /** Fixes the widths of all columns the first time one is changed, so that the others stay. */
   const currentWidths = () => (sized ? {} : Object.fromEntries(visible.map((c) => [c.id, heads.current.get(c.id)?.offsetWidth ?? 0]).filter(([, w]) => w)))
   const cellClass = (c: Column<T>) => cn(alignment[c.align ?? 'left'], c.from && hiddenBelow[c.from], c.className)
@@ -421,7 +427,7 @@ function Grid<T extends RowData>({ p, t, part, below, actionsOf }: GridProps<T>)
             'aria-label': label,
             'aria-busy': busy || t.loading || undefined,
             'aria-rowcount': virtualHeight ? t.rows.length + 1 : undefined,
-            style: sized ? { tableLayout: 'fixed' } : undefined,
+            style: sized ? { tableLayout: 'fixed', ...(least && { minWidth: `calc(${least})` }) } : undefined,
             className: 'w-full border-separate border-spacing-0 text-[13px]',
           },
           part(

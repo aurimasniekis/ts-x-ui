@@ -77,6 +77,7 @@ export default [
         rows={runs}
         rowId={(r) => r.id}
         defaultPage={{ index: 0, size: 5 }}
+        resizable
         toolbar={
           <>
             <DataTable.Search />

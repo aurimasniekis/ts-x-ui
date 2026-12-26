@@ -56,9 +56,13 @@ const columns: Column<Volume>[] = [
 
 `filterOnly` is a column that is never shown and is not in the columns menu. `DataTable.Filter`, `filters` and `useTableURLState` use it by its `id`, in both modes, and `value` and `filter` work as for any column. The search leaves it out unless it has `searchable: true`. The table never calls its `cell`.
 
+An address or saved state can set a filter that has no control on the page. Put `DataTable.ClearFilters` in the toolbar, so that a person can see and clear it.
+
 The table has no export of its own. One that you write from `t.matching()` and `t.columns` sees every column: skip those with `filterOnly`, or take the shown ones from `t.layout.order.filter(t.layout.isVisible)`.
 
 On phones the filters wrap below the search field, two in a row.
+
+In a `resizable` table, a column without a saved or own `width` shares the room the others leave. When that is too little, it gets 160 px (or its `minWidth`, if larger) and the table scrolls.
 
 ## Client or server
 

@@ -25,7 +25,7 @@ test.describe('on a narrow phone', () => {
     await page.goto('/components/table-filters')
     const stage = page.getByTestId('stage')
     await page.evaluate(() => document.fonts.ready)
-    await stage.getByLabel('Status').selectOption('done')
+    await stage.getByRole('combobox', { name: 'Status', exact: true }).selectOption('done')
     await stage.getByRole('searchbox').fill('run')
     const controls = [
       stage.getByRole('searchbox'),
@@ -60,6 +60,33 @@ test.describe('on a narrow phone', () => {
     expect(box.x).toBeGreaterThanOrEqual(0)
     expect(box.x + box.width).toBeLessThanOrEqual(360)
   })
+})
+
+test('a column that is switched on after a resize has a width', async ({ page }) => {
+  await page.goto('/components/table-filters')
+  const stage = page.getByTestId('stage')
+  // By id: the name of a header cell includes its resize handle.
+  const width = async (name: string) => (await stage.locator(`thead th[data-column="${name === 'Run' ? 'id' : name.toLowerCase()}"]`).boundingBox())?.width ?? 0
+  const toggle = async (name: string) => {
+    await stage.getByRole('button', { name: 'Columns' }).click()
+    await page.getByRole('dialog', { name: 'Columns' }).getByRole('checkbox', { name, exact: true }).click()
+    await page.keyboard.press('Escape')
+  }
+  await toggle('Agent')
+  await stage.getByRole('separator', { name: 'Width of Run' }).press('Shift+ArrowRight')
+  const run = await width('Run')
+  // One that starts hidden, and one that was hidden while the widths were set.
+  await toggle('Started')
+  await toggle('Agent')
+  for (const name of ['Started', 'Agent']) expect(await width(name)).toBeGreaterThanOrEqual(150)
+  expect(await width('Run')).toBeCloseTo(run, 0)
+
+  await stage.getByRole('button', { name: 'Columns' }).click()
+  await page.getByRole('button', { name: 'Pin Started' }).click()
+  await page.keyboard.press('Escape')
+  await page.setViewportSize({ width: 600, height: 860 })
+  for (const name of ['Started', 'Agent']) expect(await width(name)).toBeGreaterThanOrEqual(150)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(600)
 })
 
 test('the shell on a desktop, a tablet and a phone', async ({ page }) => {
