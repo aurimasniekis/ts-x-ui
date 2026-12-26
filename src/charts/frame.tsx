@@ -191,14 +191,14 @@ export interface ChartReading {
 }
 
 /** ChartTooltip lists what is under the cursor. `x` is in px from the left of the positioned parent, `width` its width. */
-export function ChartTooltip({ part, x, y, width, title, rows, footer, children }: { part: PartRenderer<ChartPart>; x: number; /** From the top, as CSS (default: the top). */ y?: string; width: number; title?: React.ReactNode; rows?: readonly ChartReading[]; footer?: React.ReactNode; children?: React.ReactNode }) {
+export function ChartTooltip({ part, x, y, above, width, title, rows, footer, children }: { part: PartRenderer<ChartPart>; x: number; /** From the top, as CSS (default: the top). */ y?: string; /** Ends at `y` instead of starting there. */ above?: boolean; width: number; title?: React.ReactNode; rows?: readonly ChartReading[]; footer?: React.ReactNode; children?: React.ReactNode }) {
   const flip = x > width / 2
   return part(
     'tooltip',
     'div',
     {
       'aria-hidden': true,
-      className: 'pointer-events-none absolute top-1 z-10 max-w-[min(20rem,80%)] min-w-32 rounded-md bg-elevated px-2.5 py-2 text-meta text-secondary shadow-float',
+      className: 'pointer-events-none absolute top-1 z-10 max-w-[min(20rem,80%)] min-w-32 rounded-md bg-elevated px-2.5 py-2 text-meta text-secondary shadow-float' + (above ? ' -translate-y-full' : ''),
       style: { top: y, ...(flip ? { right: Math.max(0, width - x + 12) } : { left: x + 12 }) },
     },
     children ?? (

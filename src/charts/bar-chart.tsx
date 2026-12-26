@@ -54,6 +54,8 @@ export function BarChart(given: BarChartProps) {
   const part = useParts<ChartPart, object>('BarChart', custom)
   const { data = [], series, layout = 'stacked', orientation = 'vertical', format = formatCount, height = 160, renderTooltip, onSelect } = p
   const [active, setActive] = React.useState(-1)
+  // Where the pointer is on lying bars, which are long. With the keyboard it is the end of the bar.
+  const [pointer, setPointer] = React.useState<number>()
   const [hidden, setHidden] = React.useState<readonly string[]>([])
   const all = React.useMemo(() => (series ?? [{ key: 'value', label: typeof p.title === 'string' ? p.title : 'Value' }]).map((s: BarSeries, i) => ({ ...s, color: s.color ?? seriesColor(i) })), [series, p.title])
   const shown = all.filter((s) => !hidden.includes(s.key))
@@ -85,6 +87,7 @@ export function BarChart(given: BarChartProps) {
       const next = stepIndex(e.key === 'ArrowDown' ? 'ArrowRight' : e.key === 'ArrowUp' ? 'ArrowLeft' : e.key, active, n)
       if (next === undefined) return
       e.preventDefault()
+      setPointer(undefined)
       setActive(next)
     },
     onBlur: () => setActive(-1),
@@ -101,7 +104,7 @@ export function BarChart(given: BarChartProps) {
   const legend = all.length > 1 && part('legend', ChartLegend, { items: all.map((s) => ({ ...s, hidden: hidden.includes(s.key) })), onToggle: p.toggle === false ? undefined : (i: number) => setHidden((h) => (h.includes(all[i]!.key) ? h.filter((k) => k !== all[i]!.key) : [...h, all[i]!.key])) })
   const table = () => ({ head: ['', ...all.map((s) => s.label)], rows: data.map((d) => [d.title ?? d.label, ...all.map((s) => format(valueOf(d, s.key)))]) })
 
-  const tooltip = (x: number, width: number, y?: string) => now && <ChartTooltip part={part} x={x} y={y} width={width} title={now.title ?? now.label} rows={renderTooltip ? undefined : readings(now)}>{renderTooltip?.(now, readings(now))}</ChartTooltip>
+  const tooltip = (x: number, width: number, y?: string, above?: boolean) => now && <ChartTooltip part={part} x={x} y={y} above={above} width={width} title={now.title ?? now.label} rows={renderTooltip ? undefined : readings(now)}>{renderTooltip?.(now, readings(now))}</ChartTooltip>
 
   // Labels of up to about 7 characters need 48px; without a measured width assume a card.
   const plot = React.useRef<HTMLDivElement>(null)
@@ -116,6 +119,17 @@ export function BarChart(given: BarChartProps) {
     return () => ro.disconnect()
   }, [horizontal, p.loading, n === 0]) // eslint-disable-line react-hooks/exhaustive-deps -- the plot appears with the data
   const longest = Math.max(1, ...data.map((d) => d.label.length))
+  // The same columns in every row, or equal amounts would have bars of different length.
+  const numbers = p.values === false ? 0 : Math.max(1, ...data.map((d) => format(total(d)).length))
+  const columns = `minmax(4rem, min(30%, ${longest + 1}ch)) minmax(0, 1fr)${numbers ? ` minmax(${numbers}ch, max-content)` : ''}`
+  const [barEnd, setBarEnd] = React.useState(0)
+  React.useLayoutEffect(() => {
+    const el = plot.current
+    const last = horizontal && el?.children[active]?.querySelector('[data-bar]:last-child')
+    if (el && last) setBarEnd(last.getBoundingClientRect().right - el.getBoundingClientRect().left)
+  }, [horizontal, active, width])
+  // Lower rows have it above them, where it stays inside the card.
+  const above = active >= 3 && active >= n / 2
   const every = p.labelEvery ?? Math.max(1, Math.ceil((n * (longest * 6.5 + 8)) / width))
   const gap = n > width / 14 ? 1 : n > width / 24 ? 2 : 4
 
@@ -125,17 +139,17 @@ export function BarChart(given: BarChartProps) {
         part(
           'plot',
           'div',
-          { ...box, className: cn(plotFocusClass, 'flex flex-col gap-0.5') },
+          { ...box, ref: plot, onPointerMove: (e: React.PointerEvent) => setPointer(e.clientX - e.currentTarget.getBoundingClientRect().left), className: cn(plotFocusClass, 'flex flex-col gap-0.5') },
           ...data.map((d, i) => (
-            <div key={d.key} {...slot(d, i)} className={cn('grid min-h-7 grid-cols-[minmax(4rem,30%)_minmax(0,1fr)_auto] items-center gap-2.5 rounded-xs px-1 data-active:bg-surface-hover', onSelect && 'cursor-pointer')}>
+            <div key={d.key} {...slot(d, i)} className={cn('grid min-h-7 items-center gap-2.5 rounded-xs px-1 data-active:bg-surface-hover', onSelect && 'cursor-pointer')} style={{ gridTemplateColumns: columns }}>
               <span className="truncate text-[13px] text-secondary">{d.label}</span>
               <span className={cn('flex min-w-0 gap-[2px]', grouped && 'flex-col')}>
-                {shown.map((s) => valueOf(d, s.key) > 0 && <span key={s.key} className={cn('min-w-[2px] last:rounded-r-[4px]', grouped ? 'h-1.5 rounded-r-[3px]' : 'h-3')} style={{ width: `${(valueOf(d, s.key) / scale.max) * 100}%`, background: segment(d, s) }} />)}
+                {shown.map((s) => valueOf(d, s.key) > 0 && <span key={s.key} data-bar="" className={cn('min-w-[2px] last:rounded-r-[4px]', grouped ? 'h-1.5 rounded-r-[3px]' : 'h-3')} style={{ width: `${(valueOf(d, s.key) / scale.max) * 100}%`, background: segment(d, s) }} />)}
               </span>
               {p.values !== false && <span className="text-right text-[13px] text-primary tabular">{format(total(d))}</span>}
             </div>
           )),
-          now && all.length > 1 ? tooltip(0, 1, `${((active + 1) / n) * 100}%`) : null,
+          now && all.length > 1 ? tooltip(pointer ?? barEnd, width, `${((above ? active : active + 1) / n) * 100}%`, above) : null,
         )
       ) : (
         <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-2">
