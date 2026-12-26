@@ -1,8 +1,15 @@
 import { readdirSync, readFileSync } from 'node:fs'
+import type { Page } from '@playwright/test'
 import { controlsInside, expect, noViolations, setMode, test } from './helpers'
 
 // The stories, found by their ids, so a new one is covered without a change here.
 const ids = readdirSync('playground/src/stories').flatMap((f) => [...readFileSync(`playground/src/stories/${f}`, 'utf8').matchAll(/story\(\{\s*id: '([\w-]+)'/g)].map((m) => m[1]!))
+
+/** The columns menu gives the focus back a moment after it closes, and would take it from what is pressed next. */
+async function closeColumns(page: Page) {
+  await page.keyboard.press('Escape')
+  await expect(page.getByTestId('stage').getByRole('button', { name: 'Columns' })).toBeFocused()
+}
 
 for (const mode of ['dark', 'light'] as const)
   for (const id of ids)
@@ -70,7 +77,7 @@ test('a column that is switched on after a resize has a width', async ({ page })
   const toggle = async (name: string) => {
     await stage.getByRole('button', { name: 'Columns' }).click()
     await page.getByRole('dialog', { name: 'Columns' }).getByRole('checkbox', { name, exact: true }).click()
-    await page.keyboard.press('Escape')
+    await closeColumns(page)
   }
   await toggle('Agent')
   await stage.getByRole('separator', { name: 'Width of Run' }).press('Shift+ArrowRight')
@@ -83,7 +90,7 @@ test('a column that is switched on after a resize has a width', async ({ page })
 
   await stage.getByRole('button', { name: 'Columns' }).click()
   await page.getByRole('button', { name: 'Pin Started' }).click()
-  await page.keyboard.press('Escape')
+  await closeColumns(page)
   await page.setViewportSize({ width: 600, height: 860 })
   for (const name of ['Started', 'Agent']) expect(await width(name)).toBeGreaterThanOrEqual(150)
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(600)
@@ -96,7 +103,7 @@ for (const screen of [900, 360])
     const stage = page.getByTestId('stage')
     await stage.getByRole('button', { name: 'Columns' }).click()
     for (const name of ['Hour', 'Thousands', 'Day', 'Month']) await page.getByRole('dialog', { name: 'Columns' }).getByRole('checkbox', { name, exact: true }).click()
-    await page.keyboard.press('Escape')
+    await closeColumns(page)
     // Not the first column: on a phone that one starts below the narrowest width a handle gives.
     const column = stage.locator('thead th[data-column="agent"]')
     const width = () => column.evaluate((el: HTMLElement) => el.offsetWidth)
