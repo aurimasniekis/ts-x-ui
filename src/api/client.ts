@@ -1,0 +1,341 @@
+/**
+ * createClient makes the API client of an application. `api` is typed from an
+ * OpenAPI document (openapi-typescript); `request` is for anything else.
+ *
+ *   import type { paths } from './schema.gen'
+ *   export const client = createClient<paths>({ prefix: '/api/v1', appName: 'Starter' })
+ *   const { items } = await client.api.get('/users')
+ *   await client.api.put('/users/{id}', { path: { id }, body, ifMatch: etag })
+ *
+ * It sends the CSRF token, turns problem+json into ApiError and renews a stale
+ * token once. Wrap `fetch` for anything more, such as tracing.
+ */
+
+export interface FieldError {
+  field: string
+  message: string
+}
+
+interface Problem {
+  title?: string
+  detail?: string
+  status?: number
+  code?: string
+  errors?: FieldError[] | null
+}
+
+export class ApiError extends Error {
+  readonly status: number
+  /** Stable machine-readable code, such as `validation_failed`; `network_error` when there was no answer. */
+  readonly code: string
+  readonly fields: FieldError[]
+  readonly requestId?: string
+  /** Seconds to wait, from Retry-After. */
+  readonly retryAfter?: number
+  /** The message is written for people. */
+  readonly expected = true
+
+  constructor(status: number, code: string, message: string, o: { fields?: FieldError[] | null; requestId?: string; retryAfter?: number } = {}) {
+    super(message)
+    this.name = 'ApiError'
+    this.status = status
+    this.code = code
+    this.fields = o.fields ?? []
+    this.requestId = o.requestId
+    this.retryAfter = o.retryAfter
+  }
+
+  /** The first message per body field, for showing next to the inputs. */
+  fieldErrors(): Record<string, string> {
+    const out: Record<string, string> = {}
+    for (const f of this.fields) out[f.field.replace(/^body\./, '')] ??= f.message
+    return out
+  }
+}
+
+/** errorMessage is what to tell the user, with the request ID for finding it in the server's log. */
+export function errorMessage(e: unknown): string {
+  if (!(e instanceof ApiError)) return 'Something went wrong. Try again.'
+  const wait = e.retryAfter ? ` Try again in ${e.retryAfter} s.` : ''
+  return e.message + wait + (e.requestId && e.status >= 500 ? ` (request ${e.requestId})` : '')
+}
+
+
+export type QueryValue = string | number | boolean | null | undefined
+export interface RequestOptions {
+  method?: string
+  body?: unknown
+  query?: Record<string, QueryValue | readonly string[]>
+  headers?: Record<string, string>
+  ifMatch?: string
+  signal?: AbortSignal
+  /** Sent as Idempotency-Key, so that a repeated request is answered once. */
+  idempotencyKey?: string
+}
+
+export interface ClientOptions {
+  /** Before every path (default /api/v1). */
+  prefix?: string
+  /** Named in the message when the server cannot be reached. */
+  appName?: string
+  /** Replaces fetch, for wrapping requests and for tests. */
+  fetch?: typeof fetch
+  /** More headers for every request, such as a bearer token. */
+  headers?: () => Record<string, string>
+  /** Where the current CSRF token is read after another tab rotated the session. false turns CSRF handling off. */
+  csrfPath?: string | false
+  /** Changes below this path may replace the session cookie; other requests wait for them (default /auth/). */
+  rotatingPath?: string
+  /** Reads an error response in another format than problem+json. Return undefined for the default. */
+  parseError?: (body: unknown, res: Response) => ApiError | undefined
+  /** Called for every failed request, for example to notice a session that ended. */
+  onError?: (error: ApiError) => void
+}
+
+// ---- Types of the OpenAPI document -------------------------------------------
+
+type Method = 'get' | 'post' | 'put' | 'patch' | 'delete'
+type PathsWith<T, M extends Method> = { [P in keyof T]: T[P] extends { [K in M]?: infer O } ? (O extends { responses: unknown } ? P : never) : never }[keyof T] & string
+type Op<T, P extends keyof T, M extends Method> = T[P] extends { [K in M]?: infer O } ? NonNullable<O> : never
+type JSONOf<C> = C extends { content: { 'application/json': infer T } } ? T : undefined
+type OkStatus = 200 | 201 | 202 | 204
+type Responses<O> = O extends { responses: infer R } ? R : never
+/** What an operation answers. */
+export type ResponseOf<T, P extends keyof T, M extends Method = 'get'> = JSONOf<Responses<Op<T, P, M>>[OkStatus & keyof Responses<Op<T, P, M>>]>
+/** What an operation takes. */
+export type BodyOf<T, P extends keyof T, M extends Method> = Op<T, P, M> extends { requestBody: { content: { 'application/json': infer B } } } ? B : never
+export type QueryOf<T, P extends keyof T, M extends Method = 'get'> = Op<T, P, M> extends { parameters: { query?: infer Q } } ? Exclude<Q, undefined> : never
+type PathOf<T, P extends keyof T, M extends Method> = Op<T, P, M> extends { parameters: { path: infer Q } } ? Q : never
+type Options<T, P extends keyof T, M extends Method> = Pick<RequestOptions, 'signal' | 'ifMatch' | 'headers' | 'idempotencyKey'> &
+  ([PathOf<T, P, M>] extends [never] ? { path?: undefined } : { path: PathOf<T, P, M> }) &
+  ([BodyOf<T, P, M>] extends [never] ? { body?: undefined } : { body: BodyOf<T, P, M> }) &
+  ([QueryOf<T, P, M>] extends [never] ? { query?: undefined } : { query?: QueryOf<T, P, M> })
+type Args<T, P extends keyof T, M extends Method> = [PathOf<T, P, M>] extends [never] ? ([BodyOf<T, P, M>] extends [never] ? [o?: Options<T, P, M>] : [o: Options<T, P, M>]) : [o: Options<T, P, M>]
+
+/** A resource with the entity tag to send as `ifMatch` with an update. */
+export interface Versioned<T> {
+  data: T
+  etag: string
+}
+
+type Call<T, M extends Method> = <P extends PathsWith<T, M>>(template: P, ...args: Args<T, P, M>) => Promise<ResponseOf<T, P, M>>
+type CallVersioned<T, M extends Method> = <P extends PathsWith<T, M>>(template: P, ...args: Args<T, P, M>) => Promise<Versioned<ResponseOf<T, P, M>>>
+
+export interface TypedApi<T> {
+  get: Call<T, 'get'>
+  post: Call<T, 'post'>
+  put: Call<T, 'put'>
+  patch: Call<T, 'patch'>
+  delete: Call<T, 'delete'>
+  /** Like get, with the entity tag an update has to name. */
+  getVersioned: CallVersioned<T, 'get'>
+  postVersioned: CallVersioned<T, 'post'>
+  putVersioned: CallVersioned<T, 'put'>
+}
+
+/** The part of a client the library's modules use; it does not depend on the application's document. */
+export interface BaseClient {
+  readonly prefix: string
+  request: <T>(path: string, o?: RequestOptions) => Promise<T>
+  requestVersioned: <T>(path: string, o?: RequestOptions) => Promise<Versioned<T>>
+  /** The successful response itself, for downloads and headers. */
+  requestRaw: (path: string, o?: RequestOptions) => Promise<Response>
+  url: (path: string, query?: RequestOptions['query']) => string
+  setCSRFToken: (token: string | undefined) => void
+  /** Sends a file or form, with progress from 0 to 1. */
+  upload: <T>(path: string, body: Blob | FormData, o?: { method?: string; onProgress?: (share: number) => void; signal?: AbortSignal; headers?: Record<string, string> }) => Promise<T>
+  /** Fetches with the session and saves the answer as a file. */
+  download: (path: string, o?: RequestOptions & { filename?: string }) => Promise<void>
+}
+
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
+export interface Client<T = {}> extends BaseClient {
+  api: TypedApi<T>
+}
+
+/** expand fills {name} in a path template. */
+export function expand(template: string, values: Record<string, unknown> = {}): string {
+  return template.replace(/\{([^}]+)\}/g, (_, k: string) => {
+    const v = values[k]
+    if (v === undefined || v === '') throw new Error(`no value for {${k}} in ${template}`)
+    return encodeURIComponent(String(v))
+  })
+}
+
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
+export function createClient<T = {}>(options: ClientOptions = {}): Client<T> {
+  const { prefix = '/api/v1', appName = 'The server', csrfPath = '/auth/me', rotatingPath = '/auth/' } = options
+  let csrf = ''
+
+  const url: BaseClient['url'] = (path, query = {}) => {
+    const q = new URLSearchParams()
+    for (const [k, v] of Object.entries(query)) {
+      if (Array.isArray(v)) v.forEach((x: string) => q.append(k, x))
+      else if (v !== undefined && v !== null && v !== '') q.set(k, String(v))
+    }
+    const s = q.toString()
+    return prefix + path + (s ? `?${s}` : '')
+  }
+
+  /**
+   * Changes below rotatingPath may replace the session cookie (sign-in, a
+   * second factor, a new password). A request that goes out meanwhile carries
+   * the old cookie, and the server answers it by deleting the cookie, which
+   * signs the user out. So every other request waits for those answers.
+   */
+  let rotation: Promise<unknown> = Promise.resolve()
+
+  const headersFor = (method: string, o: { headers?: Record<string, string>; ifMatch?: string; idempotencyKey?: string }) => {
+    const h: Record<string, string> = { Accept: 'application/json', ...options.headers?.() }
+    if (method !== 'GET' && csrf) h['X-CSRF-Token'] = csrf
+    if (o.ifMatch) h['If-Match'] = o.ifMatch
+    if (o.idempotencyKey) h['Idempotency-Key'] = o.idempotencyKey
+    return { ...h, ...o.headers }
+  }
+  const unreachable = () => new ApiError(0, 'network_error', `${appName} could not be reached. Check your connection and that the server is running.`)
+
+  async function sendNow(path: string, method: string, o: RequestOptions): Promise<Response> {
+    const headers = headersFor(method, o)
+    if (o.body !== undefined) headers['Content-Type'] ??= 'application/json'
+    try {
+      return await (options.fetch ?? fetch)(url(path, o.query), { method, headers, credentials: 'same-origin', signal: o.signal, body: o.body === undefined ? undefined : JSON.stringify(o.body) })
+    } catch (e) {
+      if ((e as Error).name === 'AbortError') throw e
+      throw unreachable()
+    }
+  }
+
+  async function send(path: string, o: RequestOptions): Promise<Response> {
+    const method = o.method ?? 'GET'
+    if (method !== 'GET' && path.startsWith(rotatingPath)) {
+      const res = sendNow(path, method, o)
+      rotation = Promise.all([rotation, res.catch(() => undefined)])
+      return res
+    }
+    await rotation
+    return sendNow(path, method, o)
+  }
+
+  async function problem(res: Response): Promise<ApiError> {
+    let body: unknown
+    try {
+      body = JSON.parse(await res.text())
+    } catch {
+      // A proxy in front of the server may answer with something else.
+    }
+    const own = options.parseError?.(body, res)
+    if (own) return own
+    const p = (body ?? {}) as Problem
+    return new ApiError(res.status, p.code ?? 'error', p.detail || p.title || `The request failed (HTTP ${res.status}).`, {
+      fields: p.errors,
+      requestId: res.headers.get('X-Request-ID') ?? undefined,
+      retryAfter: Number(res.headers.get('Retry-After')) || undefined,
+    })
+  }
+
+  /** Another tab rotated the session: take its token. */
+  async function renewCSRF() {
+    const me = await send(csrfPath as string, {})
+    csrf = ((await me.json()) as { csrf_token?: string }).csrf_token ?? ''
+  }
+  const fail = (e: ApiError): never => {
+    options.onError?.(e)
+    throw e
+  }
+
+  async function requestRaw(path: string, o: RequestOptions = {}): Promise<Response> {
+    let res: Response
+    try {
+      res = await send(path, o)
+    } catch (e) {
+      if (e instanceof ApiError) fail(e)
+      throw e
+    }
+    if (res.ok) return res
+    let err = await problem(res)
+    if (err.code === 'csrf_failed' && csrfPath !== false) {
+      await renewCSRF()
+      res = await send(path, o)
+      if (res.ok) return res
+      err = await problem(res)
+    }
+    return fail(err)
+  }
+
+  async function decode<R>(res: Response): Promise<R> {
+    if (res.status === 204) return undefined as R
+    const text = await res.text()
+    return (text ? JSON.parse(text) : undefined) as R
+  }
+
+  const upload: BaseClient['upload'] = async (path, body, o = {}) => {
+    await rotation
+    const attempt = () =>
+      // fetch cannot report the progress of an upload.
+      new Promise<Response>((resolve, reject) => {
+        const xhr = new XMLHttpRequest()
+        xhr.open(o.method ?? 'POST', url(path))
+        for (const [k, v] of Object.entries(headersFor(o.method ?? 'POST', o))) xhr.setRequestHeader(k, v)
+        xhr.responseType = 'text'
+        xhr.upload.onprogress = (e) => e.lengthComputable && o.onProgress?.(e.loaded / e.total)
+        xhr.onerror = () => reject(unreachable())
+        xhr.onabort = () => reject(new DOMException('The upload was cancelled.', 'AbortError'))
+        xhr.onload = () => {
+          const headers = new Headers()
+          for (const line of xhr.getAllResponseHeaders().trim().split(/\r?\n/)) {
+            const i = line.indexOf(':')
+            if (i > 0) headers.append(line.slice(0, i).trim(), line.slice(i + 1).trim())
+          }
+          resolve(new Response(xhr.status === 204 ? null : xhr.responseText, { status: xhr.status, headers }))
+        }
+        o.signal?.addEventListener('abort', () => xhr.abort(), { once: true })
+        xhr.send(body)
+      })
+    let res = await attempt()
+    let err = res.ok ? undefined : await problem(res)
+    if (err?.code === 'csrf_failed' && csrfPath !== false) {
+      await renewCSRF()
+      res = await attempt()
+      err = res.ok ? undefined : await problem(res)
+    }
+    return err ? fail(err) : decode(res)
+  }
+
+  const download: BaseClient['download'] = async (path, { filename, ...o } = {}) => {
+    const res = await requestRaw(path, o)
+    const named = /filename="?([^";]+)"?/.exec(res.headers.get('Content-Disposition') ?? '')?.[1]
+    const href = URL.createObjectURL(await res.blob())
+    const a = Object.assign(document.createElement('a'), { href, download: filename ?? named ?? 'download' })
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(href), 10_000)
+  }
+
+  interface Loose extends RequestOptions {
+    path?: Record<string, unknown>
+  }
+  const raw = (method: Method, template: string, { path, ...o }: Loose = {}) => requestRaw(expand(template, path), { ...o, method: method.toUpperCase() })
+  const versioned = async <R>(res: Response): Promise<Versioned<R>> => ({ etag: res.headers.get('ETag') ?? '', data: await decode<R>(res) })
+  const call = (method: Method) => async (template: string, o?: Loose) => decode(await raw(method, template, o))
+  const callVersioned = (method: Method) => async (template: string, o?: Loose) => versioned(await raw(method, template, o))
+
+  return {
+    prefix,
+    url,
+    requestRaw,
+    request: async (path, o) => decode(await requestRaw(path, o)),
+    requestVersioned: async (path, o) => versioned(await requestRaw(path, o)),
+    setCSRFToken: (t) => void (csrf = t ?? ''),
+    upload,
+    download,
+    api: {
+      get: call('get'),
+      post: call('post'),
+      put: call('put'),
+      patch: call('patch'),
+      delete: call('delete'),
+      getVersioned: callVersioned('get'),
+      postVersioned: callVersioned('post'),
+      putVersioned: callVersioned('put'),
+    } as unknown as TypedApi<T>,
+  }
+}

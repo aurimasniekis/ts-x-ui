@@ -1,0 +1,52 @@
+import * as React from 'react'
+import { createLink, useRouter, useRouterState } from '@tanstack/react-router'
+import { isActive, NavigationProvider, type NavigationAdapter, type NavLinkProps } from '../navigation/adapter.js'
+
+const Anchor = createLink((props: React.ComponentProps<'a'>) => {
+  // eslint-disable-next-line jsx-a11y/anchor-has-content -- children come with the props
+  return <a {...props} />
+}) as unknown as React.ComponentType<Record<string, unknown>>
+
+const usePathname = () => useRouterState({ select: (s) => s.location.pathname })
+
+function RouterLink({ to, exact, ...props }: NavLinkProps) {
+  const active = isActive(usePathname(), to, exact)
+  const [path, rest = ''] = to.split('?')
+  const [query, hash] = rest.split('#')
+  const search = query ? Object.fromEntries(new URLSearchParams(query)) : undefined
+  return <Anchor to={path} search={search} hash={hash} activeProps={{}} data-status={active ? 'active' : undefined} aria-current={active ? 'page' : undefined} {...props} />
+}
+
+/** RouterNavigation lets the library's links, menus and pages use TanStack Router. Put it inside the router, in the root route. */
+export function RouterNavigation({ children }: { children: React.ReactNode }) {
+  const router = useRouter()
+  const adapter = React.useMemo<NavigationAdapter>(() => ({ Link: RouterLink, usePathname, navigate: (to, o) => void router.navigate({ href: to, replace: o?.replace }) }), [router])
+  return <NavigationProvider adapter={adapter}>{children}</NavigationProvider>
+}
+
+/**
+ * searchParams makes a validateSearch from a parser per parameter. What a
+ * parser refuses is dropped, so a hand-edited address never breaks a page.
+ *
+ *   validateSearch: searchParams({ q: asText, page: asNumber, sort: asOneOf(['name', 'created']) })
+ */
+export function searchParams<S extends Record<string, (v: unknown) => unknown>>(parsers: S) {
+  return (raw: Record<string, unknown>): { [K in keyof S]?: Exclude<ReturnType<S[K]>, undefined> } => {
+    const out: Record<string, unknown> = {}
+    for (const [k, parse] of Object.entries(parsers)) {
+      const v = parse(raw[k])
+      if (v !== undefined) out[k] = v
+    }
+    return out as never
+  }
+}
+export const asText = (v: unknown): string | undefined => (typeof v === 'string' && v ? v : typeof v === 'number' ? String(v) : undefined)
+export const asNumber = (v: unknown): number | undefined => {
+  const n = typeof v === 'string' && v ? Number(v) : v
+  return typeof n === 'number' && Number.isFinite(n) ? n : undefined
+}
+export const asBoolean = (v: unknown): boolean | undefined => (v === true || v === 'true' ? true : v === false || v === 'false' ? false : undefined)
+export const asOneOf =
+  <const T extends string>(values: readonly T[]) =>
+  (v: unknown): T | undefined =>
+    values.find((x) => x === v)

@@ -1,0 +1,9 @@
+{
+  "extends": "./tooling/tsconfig/react.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "types": ["vite/client", "vitest/globals", "@testing-library/jest-dom", "node"],
+    "paths": { "@aurimasniekis/ts-x-ui": ["./src/index.ts"], "@aurimasniekis/ts-x-ui/*": ["./src/*/index.ts"] }
+  },
+  "include": ["src", "test", "playground", "e2e", "*.config.ts"]
+}
