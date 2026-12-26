@@ -98,6 +98,24 @@ test('a calendar opens a day from the month and tells which time was clicked', a
   await expect(page.getByText('New event at 2026-01-21T07:00:00.000Z')).toBeVisible()
 })
 
+test('a time typed into the field is in the zone of the page, not of the browser', async ({ page }) => {
+  await page.goto('/components/time-zone')
+  const field = page.getByLabel('New departure').first()
+  await expect(field).toHaveValue('2026-01-06T14:15')
+  // Key by key, as every step of the year is a value of its own: 0002, 0020, 0202, 2026.
+  await field.focus()
+  await page.keyboard.type('10252026')
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.type('0145A')
+  await expect(field).toHaveValue('2026-10-25T01:45')
+  await expect(page.getByText('25 Oct 2026, 01:45:00 EEST (Europe/Vilnius)')).toBeVisible()
+  await expect(field).toHaveAccessibleDescription('EEST (Europe/Vilnius)')
+  // Summer time skips 03:30 on this day.
+  await field.fill('2026-03-29T03:30')
+  await expect(field).toHaveValue('2026-03-29T04:30')
+  await expect(page.getByText('29 Mar 2026, 04:30:00 EEST (Europe/Vilnius)')).toBeVisible()
+})
+
 test('the tooltip of lying bars is at the pointer, or at the end of the bar for the keyboard', async ({ page }) => {
   await page.goto('/components/bar-chart')
   await page.getByLabel('orientation').selectOption('horizontal')

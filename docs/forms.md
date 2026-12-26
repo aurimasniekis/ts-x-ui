@@ -114,6 +114,33 @@ erases it. The input never claims to know the stored value.
 and `slotProps` change the look; `useCombobox` is the behaviour alone.
 `MultiSelect` takes the same options for several values.
 
+## Dates and times
+
+| Input | Value | Zone |
+| --- | --- | --- |
+| `DateInput`, `DateRangeInput` | days, `2026-11-15` | none |
+| `TimeInput` | a time of day, `09:30` | none |
+| `DateTimeInput` | an instant, `2026-11-15T07:30:00.000Z` | the one [around it](application.md#time-zone), else the browser's |
+
+`DateTimeInput` shows its value, `min` and `max` in the zone, and what is typed is
+read in it. When that is not the browser's zone, its name stands below the field
+and in its description. `timeZone` sets another one for a single input, such as the
+place of an event; `timeZone=""` is always the browser's.
+
+- **A value nobody edits stays as it is**, with its seconds, also when it is the
+  second of two equal times at the end of summer time.
+- **A typed time that exists twice** is the first of the two. The text below the
+  field tells them apart, such as `EEST` and `EET`.
+- **A typed time that summer time skips** moves forward, 03:30 to 04:30, and the
+  field shows that.
+
+For an input of your own, `toZoneInput(iso, zone)` and `fromZoneInput(text, zone)`
+are the two directions; use both with the same zone, from `useTimeZone()`.
+`toLocalInput` knows only the browser's.
+
+The presets of `DateRangeInput` find today in the zone. `lastDays(7)` does; a preset
+of your own gets the zone as the argument of `range`.
+
 ## Uploads
 
 `useFileUpload({ path, field, accept, maxSize, multiple })` sends through the

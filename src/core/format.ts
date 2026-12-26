@@ -1,5 +1,5 @@
 /** How values are written everywhere in the interface. Missing values are an en dash. */
-import { browserZone, validZone, zoneFormat, zoneLabel } from './time-zone.js'
+import { foreignZone, validZone, zoneFormat, zoneText } from './time-zone.js'
 
 const NONE = '–'
 const DAY = /^\d{4}-\d{2}-\d{2}$/
@@ -49,8 +49,7 @@ function makeTimeFormat(timeZone: string | undefined): TimeFormat {
           return d ? civil.format(d) : write(v)
         }
   const formatDateTime = keepDay(formatter({ ...DATE, ...TIME }))
-  // The resolved name: a zone can have several.
-  const foreign = timeZone !== undefined && zoneFormat(timeZone, {}).resolvedOptions().timeZone !== browserZone()
+  const foreign = foreignZone(timeZone)
   return {
     timeZone,
     formatDate: keepDay(date),
@@ -58,9 +57,7 @@ function makeTimeFormat(timeZone: string | undefined): TimeFormat {
     formatTime: formatter(TIME),
     formatExact: (v) => {
       const d = foreign && !(typeof v === 'string' && DAY.test(v)) && parse(v)
-      if (!d) return formatDateTime(v)
-      const label = zoneLabel(d.getTime(), timeZone)
-      return `${formatDateTime(v)} ${label}${label === timeZone ? '' : ` (${timeZone})`}`
+      return d ? `${formatDateTime(v)} ${zoneText(d.getTime(), foreign)}` : formatDateTime(v)
     },
   }
 }
