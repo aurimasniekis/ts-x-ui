@@ -1,5 +1,6 @@
 import * as React from 'react'
 import { createLink, useRouter, useRouterState } from '@tanstack/react-router'
+import { NotFoundPage, ServerErrorPage } from '../layouts/errors.js'
 import { isActive, NavigationProvider, type NavigationAdapter, type NavLinkProps } from '../navigation/adapter.js'
 
 const Anchor = createLink((props: React.ComponentProps<'a'>) => {
@@ -50,3 +51,21 @@ export const asOneOf =
   <const T extends string>(values: readonly T[]) =>
   (v: unknown): T | undefined =>
     values.find((x) => x === v)
+
+/**
+ * routerDefaults are options for createRouter that connect it to the library:
+ *
+ *   const router = createRouter({ ...routerDefaults, routeTree, context: { queryClient } })
+ *
+ * Preloads on intent, restores the scroll position, gives the library's links
+ * the router, and shows the library's pages for errors and unknown addresses.
+ */
+export const routerDefaults = {
+  InnerWrap: RouterNavigation,
+  defaultPreload: 'intent' as const,
+  // TanStack Query decides what is fresh.
+  defaultPreloadStaleTime: 0,
+  scrollRestoration: true,
+  defaultNotFoundComponent: () => <NotFoundPage />,
+  defaultErrorComponent: ({ error, reset }: { error: Error; reset: () => void }) => <ServerErrorPage error={error} onRetry={reset} />,
+}

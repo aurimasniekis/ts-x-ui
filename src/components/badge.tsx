@@ -6,6 +6,7 @@ import { useComponentProps, useThemeClasses } from '../theme/parts.js'
 /** Tones carry a meaning; components that show a status share them. */
 export type Tone = 'neutral' | 'accent' | 'success' | 'warning' | 'danger' | 'info' | 'mcp'
 
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- open for declaration merging
 export interface BadgeTones extends Record<Tone, true> {}
 
 export const badgeVariants = cva('inline-flex shrink-0 items-center gap-1 font-medium whitespace-nowrap [&_svg]:size-3', {

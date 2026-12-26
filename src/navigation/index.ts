@@ -1,1 +1,8 @@
 export * from './adapter.js'
+export * from './app-info.js'
+export * from './breadcrumbs.js'
+export * from './command-palette.js'
+export * from './items.js'
+export * from './palette.js'
+export * from './shortcuts-help.js'
+export { installShortcuts, openShortcutsHelp, register as registerShortcut, useShortcut, type ShortcutOptions } from '../core/shortcuts.js'
