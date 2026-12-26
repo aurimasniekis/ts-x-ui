@@ -8,8 +8,6 @@
  * They are declared on every element that starts a theme scope, not only on
  * :root, so that a nested ThemeProvider (and its portals) re-resolves the
  * component tokens against its own colours. createTheme() overrides any of them.
- *
- * Colours adapted from Foreman and Orbit; see THIRD_PARTY_NOTICES.md.
  */
 :root,
 [data-theme='dark'] {
