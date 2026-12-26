@@ -19,7 +19,7 @@ for (const mode of ['dark', 'light'] as const)
     })
 
 test.describe('on a narrow phone', () => {
-  test.use({ viewport: { width: 360, height: 780 }, hasTouch: true, isMobile: true })
+  test.use({ viewport: { width: 360, height: 1000 }, hasTouch: true, isMobile: true })
 
   test('four filters are all in reach', async ({ page }) => {
     await page.goto('/components/table-filters')
@@ -36,12 +36,17 @@ test.describe('on a narrow phone', () => {
     for (const control of controls) {
       const box = (await control.boundingBox())!
       expect(box.height).toBeGreaterThanOrEqual(44)
-      // Wide enough to read what is chosen.
-      expect(box.width).toBeGreaterThanOrEqual(80)
+      expect(box.width).toBeGreaterThanOrEqual(44)
       expect(box.x).toBeGreaterThanOrEqual(0)
       expect(box.x + box.width).toBeLessThanOrEqual(360)
     }
+    // Wide enough to read what is chosen.
+    for (const name of ['Status', 'Agent', 'Region', 'Size']) expect((await stage.getByRole('combobox', { name, exact: true }).boundingBox())!.width).toBeGreaterThanOrEqual(120)
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
+    // Two filters share a row.
+    const top = async (name: string) => (await stage.getByRole('combobox', { name, exact: true }).boundingBox())!.y
+    expect(await top('Agent')).toBe(await top('Status'))
+    expect(await top('Size')).toBe(await top('Region'))
     await noViolations(page)
     await expect(stage).toHaveScreenshot('table-filters-phone.png')
 

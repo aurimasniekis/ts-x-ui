@@ -673,7 +673,7 @@ function Filter({ column, label, options, className }: { column: string; label: 
   const { filters, setFilter } = useTableContext().t.filter
   const v = filters[column]
   return (
-    <NativeSelect aria-label={label} className={cn('w-40 max-sm:flex-[1_1_9rem]', className)} value={isEmptyFilter(v) ? '' : String(v)} onChange={(e) => setFilter(column, e.target.value)}>
+    <NativeSelect aria-label={label} className={cn('w-40 max-sm:flex-[1_1_8rem]', className)} value={isEmptyFilter(v) ? '' : String(v)} onChange={(e) => setFilter(column, e.target.value)}>
       <option value="">{label}: any</option>
       {options.map((o) => (
         <option key={o.value} value={o.value}>
