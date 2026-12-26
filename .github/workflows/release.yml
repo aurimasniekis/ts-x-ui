@@ -27,6 +27,7 @@ jobs:
           [ "v$version" = "$GITHUB_REF_NAME" ] || { echo "::error::the tag is $GITHUB_REF_NAME, package.json says $version"; exit 1; }
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
+      - run: pnpm exec playwright install --with-deps chromium # the next step opens a browser
       - run: pnpm verify:consumer
       - run: mkdir -p release && pnpm pack --pack-destination release
       - name: Publish on npm
