@@ -9,7 +9,8 @@ export interface CodeToken {
 type Rule = readonly [CodeTokenKind | undefined, RegExp]
 
 const doubleQuoted = /"(?:\\[^]|[^"\\\n])*"?/y
-const singleQuoted = /'(?:\\[^]|[^'\\\n])*'?/y
+// Not an apostrophe.
+const singleQuoted = /(?<!\w)'(?:\\[^]|[^'\\\n])*'?/y
 const number = /-?\b\d[\d_]*(?:\.\d+)?(?:[eE][+-]?\d+)?\b/y
 const hash = /(?<![^\s])#.*/y
 const slashes = /\/\/.*|\/\*[^]*?(?:\*\/|$)/y
@@ -56,6 +57,9 @@ const languages: Record<CodeLanguage, readonly Rule[]> = {
     ['string', doubleQuoted],
     ['string', singleQuoted],
     ['string', /`(?:\\[^]|[^`\\])*`?/y],
+    // JSX: tags and attributes.
+    ['link', /(?<=<\/?)[A-Za-z][\w.]*/y],
+    ['property', /(?<![\w-])[\w-]+(?==["{])/y],
     ['keyword', /(?<!\.)\b(?:import|export|from|default|const|let|var|function|return|if|else|for|of|in|while|new|class|extends|type|interface|as|async|await|try|catch|finally|throw|typeof|satisfies|true|false|null|undefined)\b/y],
     ['property', /[\w$]+(?=\??:)/y],
     ['link', /[\w$]+(?=\()/y],

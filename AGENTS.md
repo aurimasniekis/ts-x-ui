@@ -31,6 +31,10 @@ first: it is the contract that every component keeps.
 7. No inline `<style>` and nothing that needs `unsafe-inline`.
 8. A second special case for one application is a sign to add a slot, not a prop.
 
+The Code tab of a story is cut out of its source by `playground/example-code.ts`,
+with helpers and data written out. A test compiles every one, so keep stories as
+something worth copying.
+
 Then: a unit test for its behaviour, a story in `playground/src/stories` (the
 browser tests find it by its id), a line in the docs, and a line in the
 changelog.

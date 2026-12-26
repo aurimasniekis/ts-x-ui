@@ -7,11 +7,12 @@ import { Page } from '@aurimasniekis/ts-x-ui/layouts'
 import { DataTable, useDataTable, type Column } from '@aurimasniekis/ts-x-ui/tables'
 import { createTheme, ThemeProvider } from '@aurimasniekis/ts-x-ui/theme'
 import { createFileRoute, Link } from '@tanstack/react-router'
+import { CodeTabs } from '../code-tabs'
 import { runs, statusTone, type Run } from '../data'
 
 export const Route = createFileRoute('/scenarios')({ component: Scenarios })
 
-function Scenario({ id, title, how, children }: { id: string; title: string; how: string; children: React.ReactNode }) {
+function Scenario({ id, title, how, code, children }: { id: string; title: string; how: string; /** The component it shows, whose code is offered. */ code?: string; children: React.ReactNode }) {
   return (
     <section data-testid={`scenario-${id}`} aria-labelledby={`s-${id}`} className="mb-(--space-section)">
       <Heading level={2} size="item" id={`s-${id}`}>
@@ -20,7 +21,13 @@ function Scenario({ id, title, how, children }: { id: string; title: string; how
       <Text size="meta" tone="muted" className="mt-1 mb-3">
         {how}
       </Text>
-      {children}
+      {code ? (
+        <CodeTabs id={code} title={title}>
+          {children}
+        </CodeTabs>
+      ) : (
+        children
+      )}
     </section>
   )
 }
@@ -30,22 +37,22 @@ function Scenarios() {
   return (
     <Page wide>
       <Page.Header title="Customization" description="What applications change without forking the library." />
-      <Scenario id="theme" title="Another theme" how="createTheme with a brand, corners, density and component defaults, in a nested ThemeProvider.">
+      <Scenario id="theme" title="Another theme" how="createTheme with a brand, corners, density and component defaults, in a nested ThemeProvider." code="Branded">
         <Branded />
       </Scenario>
-      <Scenario id="table" title="A table of one's own" how="Classes and attributes for its parts, custom cells and a toolbar made of its parts.">
+      <Scenario id="table" title="A table of one's own" how="Classes and attributes for its parts, custom cells and a toolbar made of its parts." code="OwnTable">
         <OwnTable />
       </Scenario>
-      <Scenario id="combobox" title="A provider picker" how="Combobox with option rendering, groups and its own closed value.">
+      <Scenario id="combobox" title="A provider picker" how="Combobox with option rendering, groups and its own closed value." code="ProviderPicker">
         <ProviderPicker />
       </Scenario>
-      <Scenario id="card" title="A card with another structure" how="slots, slotProps and a style the application added to the theme.">
+      <Scenario id="card" title="A card with another structure" how="slots, slotProps and a style the application added to the theme." code="OwnCard">
         <OwnCard />
       </Scenario>
-      <Scenario id="chart" title="A weather chart" how="Own tooltip and legend, bands, and options of uPlot itself.">
+      <Scenario id="chart" title="A weather chart" how="Own tooltip and legend, bands, and options of uPlot itself." code="Weather">
         <Weather />
       </Scenario>
-      <Scenario id="cards" title="A list of cards from the table's logic" how="useDataTable without any of its markup.">
+      <Scenario id="cards" title="A list of cards from the table's logic" how="useDataTable without any of its markup." code="CardList">
         <CardList />
       </Scenario>
       <Scenario id="screens" title="Whole screens" how="A different shell, a sign-in page and a settings page, from the same parts.">

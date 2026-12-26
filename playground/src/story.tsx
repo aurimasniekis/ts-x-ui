@@ -1,5 +1,6 @@
 import * as React from 'react'
 import { Card, Field, Label, Input, NativeSelect, NumberInput, Switch } from '@aurimasniekis/ts-x-ui'
+import { CodeTabs } from './code-tabs'
 
 export type Control = { type: 'boolean'; default: boolean } | { type: 'select'; options: readonly string[]; default: string } | { type: 'text'; default: string } | { type: 'number'; default: number }
 type Value<C> = C extends { type: 'boolean' } ? boolean : C extends { type: 'number' } ? number : C extends { type: 'select'; options: readonly (infer O)[] } ? O : string
@@ -32,9 +33,11 @@ export function StoryView({ story: s }: { story: Story }) {
   const Render = s.render as unknown as (v: Record<string, unknown>) => React.ReactNode
   return (
     <div className={controls.length ? 'grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_16rem]' : ''}>
-      <div data-testid="stage" className="min-w-0 rounded-lg border border-subtle bg-canvas p-5">
-        <Render {...values} />
-      </div>
+      <CodeTabs id={s.id} title={s.title} values={values}>
+        <div data-testid="stage" className="min-w-0 rounded-lg border border-subtle bg-canvas p-5">
+          <Render {...values} />
+        </div>
+      </CodeTabs>
       {controls.length > 0 && (
         <Card title="Controls" level={2}>
           <div className="flex flex-col gap-3">

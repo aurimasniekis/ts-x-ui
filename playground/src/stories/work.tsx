@@ -27,7 +27,7 @@ const words: CompletionOption[] = [
   { label: 'contains', detail: 'function', apply: 'contains(' },
 ]
 
-function Code({ language, readOnly }: { language: keyof typeof samples; readOnly: boolean }) {
+function Code({ language, readOnly }: { language: keyof typeof samples; readOnly?: boolean }) {
   const [value, setValue] = React.useState(samples[language])
   return <CodeEditor label="Code" language={language} readOnly={readOnly} value={value} onChange={setValue} />
 }
@@ -56,7 +56,7 @@ function Shell() {
 const build = parseCast(recording)
 const download = `data:application/x-asciicast,${encodeURIComponent(recording)}`
 
-function Planner({ mode, hour12, busy }: { mode: CalendarMode; hour12: boolean; busy: boolean }) {
+function Planner({ mode, hour12, busy }: { mode: CalendarMode; hour12?: boolean; busy?: boolean }) {
   const options = { timeZone: zone, hour12 }
   const calendar = useCalendar({ ...options, defaultMode: mode })
   const [events] = React.useState(demoEvents)
@@ -94,7 +94,7 @@ const fleet: BoardColumn<Ship>[] = [
   { id: 'dock', title: 'In dock', cards: [] },
   { id: 'sold', title: 'Sold', locked: true, cards: [ship('Eridanus', '–')] },
 ]
-function Fleet({ readOnly }: { readOnly: boolean }) {
+function Fleet({ readOnly }: { readOnly?: boolean }) {
   return (
     <Board
       label="Ships"

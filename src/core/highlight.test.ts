@@ -45,3 +45,8 @@ describe('highlightCode', () => {
     expect(performance.now() - t).toBeLessThan(1500)
   })
 })
+
+it('colours JSX, and leaves apostrophes in its text alone', () => {
+  const kinds = Object.fromEntries(highlightCode(`<Card title="x" wide={2}>It's fine</Card>`, 'ts').filter((t) => t.kind).map((t) => [t.text, t.kind]))
+  expect(kinds).toEqual({ Card: 'link', title: 'property', '"x"': 'string', wide: 'property', '2': 'number' })
+})
