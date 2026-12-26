@@ -201,6 +201,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "e2e": "playwright test",
+    "e2e:linux": "node scripts/e2e-linux.mjs",
     "size": "node scripts/size.mjs",
     "verify:consumer": "node scripts/verify-consumer.mjs",
     "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm build"
