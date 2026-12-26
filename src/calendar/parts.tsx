@@ -1,0 +1,66 @@
+import * as React from 'react'
+import { cn } from '../core/cn.js'
+import type { CalendarEvent, CalendarOptions, Item } from './model.js'
+import type { DateKey } from './time.js'
+
+/** What every view takes. */
+export interface CalendarViewProps extends CalendarOptions {
+  /** Keep the array stable between renders. */
+  events: readonly CalendarEvent[]
+  onSelectEvent?: (event: CalendarEvent) => void
+  /** Id of the event that is open somewhere. */
+  selected?: string
+  /** Other events are being fetched: the ones shown are dimmed. */
+  busy?: boolean
+  /** Replaces what is inside an event's box. */
+  renderEvent?: (event: CalendarEvent, own: React.ReactNode) => React.ReactNode
+}
+
+/** A free time somebody clicked. */
+export interface CalendarSlot {
+  day: DateKey
+  start: Date
+  end: Date
+}
+
+// The tint lies over the surface, so the theme's own text stays readable whatever the colour is.
+export function eventStyle({ color, status, free }: CalendarEvent): React.CSSProperties {
+  if (!color || status === 'proposed') return color ? { borderLeftColor: color } : {}
+  return { backgroundColor: `color-mix(in srgb, ${color} ${free || status === 'cancelled' ? 10 : 22}%, var(--bg-surface))`, borderLeftColor: color }
+}
+
+export const eventClass = ({ status }: CalendarEvent, selected: boolean) =>
+  cn(
+    'border-l-[3px] border-l-secondary bg-surface-hover text-left text-primary transition-[filter] hover:brightness-110 -outline-offset-1',
+    status === 'proposed' && 'border border-l-[3px] border-dashed border-accent bg-accent-soft',
+    status === 'tentative' && 'border border-l-[3px] border-dashed border-strong',
+    status === 'cancelled' && 'text-secondary line-through',
+    selected && 'ring-2 ring-accent',
+  )
+
+export const EventTitle = ({ item }: { item: Item }) => (
+  <>
+    <span className="truncate font-medium">{item.event.title}</span>
+    {item.event.marks && <span className="inline-flex shrink-0 items-center gap-1 [&_svg]:size-3">{item.event.marks}</span>}
+  </>
+)
+
+const listeners = new Set<() => void>()
+let now = Date.now()
+let timer: ReturnType<typeof setInterval> | undefined
+function subscribe(cb: () => void) {
+  if (listeners.size === 0) {
+    now = Date.now()
+    timer = setInterval(() => {
+      now = Date.now()
+      listeners.forEach((l) => l())
+    }, 30_000)
+  }
+  listeners.add(cb)
+  return () => {
+    listeners.delete(cb)
+    if (listeners.size === 0) clearInterval(timer)
+  }
+}
+/** The current time, every half minute: enough for the line that marks it. */
+export const useNow = () => React.useSyncExternalStore(subscribe, () => now, () => now)

@@ -21,15 +21,15 @@ const cases = {
   'Authenticated application': standard,
   'CRUD application': crud,
   'Dashboard application': [...standard, [['TimeChart'], '/charts-time'], [['BarChart', 'Sparkline'], '/charts']],
-  'Everything': [...crud, [['TimeChart'], '/charts-time'], [['BarChart', 'Sparkline', 'Heatmap'], '/charts'], [['Combobox', 'SecretInput'], '/inputs'], [['CodeEditor'], '/editor'], [['Markdown'], '/markdown'], [['WebhooksPage'], '/webhooks'], [['McpPage'], '/mcp'], [['PulsePage'], '/pulse'], [['TerraLinkPage'], '/terralink'], [['StoragePage'], '/storage'], [['JobsPage'], '/jobs'], [['CredentialList'], '/credentials'], [['JSONViewer'], '/technical']],
+  'Everything': [...crud, [['TimeChart'], '/charts-time'], [['BarChart', 'Sparkline', 'Heatmap'], '/charts'], [['Combobox', 'SecretInput'], '/inputs'], [['CodeEditor'], '/editor'], [['Markdown'], '/markdown'], [['WebhooksPage'], '/webhooks'], [['McpPage'], '/mcp'], [['PulsePage'], '/pulse'], [['TerraLinkPage'], '/terralink'], [['StoragePage'], '/storage'], [['JobsPage'], '/jobs'], [['CredentialList'], '/credentials'], [['JSONViewer'], '/technical'], [['Calendar', 'useCalendar'], '/calendar'], [['TerminalPlayer', 'LiveTerminal'], '/terminal'], [['ActivityFeed'], '/feed'], [['Board', 'SortableList'], '/board']],
 }
 // What a kind of application must not contain, by module path.
 const never = {
-  'Button only': /tanstack|cmdk|uplot|codemirror|sonner|react-markdown|qrcode/,
-  'Minimal application': /react-router|react-table|react-form|uplot|codemirror|react-markdown|qrcode|cmdk/,
-  'Authenticated application': /react-table|uplot|codemirror|react-markdown/,
-  'CRUD application': /uplot|react-markdown/,
-  'Dashboard application': /codemirror|react-markdown/,
+  'Button only': /tanstack|cmdk|uplot|codemirror|sonner|react-markdown|qrcode|ghostty|dnd-kit/,
+  'Minimal application': /react-router|react-table|react-form|uplot|codemirror|react-markdown|qrcode|cmdk|ghostty|dnd-kit/,
+  'Authenticated application': /react-table|uplot|codemirror|react-markdown|ghostty|dnd-kit/,
+  'CRUD application': /uplot|react-markdown|ghostty|dnd-kit/,
+  'Dashboard application': /codemirror|react-markdown|ghostty|dnd-kit/,
 }
 
 const measure = async ([name, imports], i) => {

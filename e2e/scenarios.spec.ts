@@ -32,7 +32,8 @@ test('a customized picker works with the keyboard', async ({ page }) => {
 
 test('another shell', async ({ page }) => {
   await page.goto('/screens/calendar')
-  await expect(page.getByRole('heading', { name: 'January 2026' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Calendar' })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Planning/ })).toBeVisible()
   await expect(page).toHaveScreenshot('calendar.png')
   await noViolations(page)
   await page.setViewportSize({ width: 390, height: 844 })

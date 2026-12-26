@@ -27,7 +27,8 @@ export const setMode = (page: Page, mode: 'dark' | 'light') => page.addInitScrip
 
 /** No control sticks out of the card it is in. A picture of the stage does not show that for what is beside it. */
 export async function controlsInside(page: Page) {
-  const out = await page.evaluate(() =>
+  // The shell needs a moment to change its layout after the window has another width.
+  const outside = () => page.evaluate(() =>
     [...document.querySelectorAll('main :is(button, input, select, textarea, [role=switch], [role=combobox])')].flatMap((el) => {
       const card = el.closest('.bg-card')
       const a = el.getBoundingClientRect()
@@ -38,5 +39,5 @@ export async function controlsInside(page: Page) {
       return b && !clipped && (a.right > b.right + 1 || a.left < b.left - 1) ? [el.outerHTML.slice(0, 160)] : []
     }),
   )
-  expect(out, 'controls outside their card').toEqual([])
+  await expect.poll(outside, { message: 'controls outside their card', timeout: 2000 }).toEqual([])
 }

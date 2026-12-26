@@ -3,7 +3,7 @@ import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { EditorView } from '@codemirror/view'
 import { expect, it, vi } from 'vitest'
-import { CodeEditor, JSONEditor, MarkdownEditor } from './index.js'
+import { CodeEditor, ExpressionEditor, JSONEditor, MarkdownEditor } from './index.js'
 
 // jsdom has no layout, which CodeMirror measures.
 Range.prototype.getClientRects ??= () => [] as unknown as DOMRectList
@@ -43,4 +43,18 @@ it('MarkdownEditor previews, without raw HTML and remote images', async () => {
   expect(await screen.findByRole('heading', { name: 'Hi' })).toBeInTheDocument()
   expect(document.querySelector('script, img')).toBeNull()
   expect(screen.getByRole('link', { name: 'pic' })).toHaveAttribute('rel', expect.stringContaining('noopener'))
+})
+
+it('ExpressionEditor stays one line and marks where the mistake is', () => {
+  const onChange = vi.fn()
+  const { container } = render(<ExpressionEditor label="Filter" value="size > oops" errorAt={7} onChange={onChange} />)
+  expect(container.querySelector('.cm-expression-error')).toHaveTextContent('oops')
+  type('Filter', 'a\n  && b')
+  expect(onChange).toHaveBeenLastCalledWith('a && b')
+})
+
+it('CodeEditor colours languages without a grammar', () => {
+  const { container } = render(<CodeEditor label="Config" language="yaml" value={'name: web # main'} />)
+  expect(container.querySelector('.cm-x-property')).toHaveTextContent('name')
+  expect(container.querySelector('.cm-x-comment')).toHaveTextContent('# main')
 })

@@ -9,8 +9,10 @@ import { drawSelection, EditorView, highlightActiveLine, keymap, lineNumbers, pl
 import { tags as t } from '@lezer/highlight'
 import { cspNonce } from '../core/csp.js'
 import { cn } from '../core/cn.js'
+import { completion, type Completions } from './completion.js'
+import { coloured } from './coloured.js'
 
-const theme = EditorView.theme({
+export const theme = EditorView.theme({
   '&': { color: 'var(--text-primary)', backgroundColor: 'transparent', fontSize: '13px', maxHeight: 'inherit' },
   '&.cm-focused': { outline: 'none' },
   '.cm-scroller': { fontFamily: 'var(--font-mono)', lineHeight: '20px', overflow: 'auto' },
@@ -25,6 +27,13 @@ const theme = EditorView.theme({
   '&.cm-focused .cm-matchingBracket': { backgroundColor: 'var(--accent-primary-bg)', outline: 'none' },
   '.cm-placeholder': { color: 'var(--text-muted)' },
   '.cm-tooltip': { backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border-default)', borderRadius: '6px', color: 'var(--text-primary)' },
+  '.cm-tooltip.cm-tooltip-autocomplete > ul': { fontFamily: 'var(--font-mono)', maxHeight: '14em' },
+  '.cm-tooltip.cm-tooltip-autocomplete > ul > li': { padding: '3px 8px' },
+  '.cm-tooltip.cm-tooltip-autocomplete > ul > li[aria-selected]': { backgroundColor: 'var(--accent-primary-bg)', color: 'var(--text-primary)' },
+  '.cm-completionMatchedText': { textDecoration: 'none', color: 'var(--accent-primary-fg)' },
+  '.cm-completionDetail': { color: 'var(--text-muted)', fontStyle: 'normal' },
+  '.cm-tooltip.cm-completionInfo': { padding: '6px 8px', maxWidth: '24em' },
+  '.cm-expression-error': { textDecoration: 'underline wavy var(--accent-danger)' },
   '.cm-diagnostic-error': { borderLeft: '3px solid var(--accent-danger)' },
 })
 
@@ -48,9 +57,16 @@ const languages: Record<CodeLanguage, () => Extension> = {
   },
   markdown: () => markdown({ base: markdownLanguage }),
   text: () => [],
+  yaml: () => coloured('yaml'),
+  hcl: () => coloured('hcl'),
+  shell: () => coloured('shell'),
+  http: () => coloured('http'),
+  css: () => coloured('css'),
+  ts: () => coloured('ts'),
 }
 
-export type CodeLanguage = 'json' | 'markdown' | 'text'
+/** JSON is checked while typing. Markdown has a grammar; the others are coloured only. */
+export type CodeLanguage = 'json' | 'markdown' | 'text' | 'yaml' | 'hcl' | 'shell' | 'http' | 'css' | 'ts'
 
 export interface CodeEditorProps {
   value: string
@@ -66,19 +82,20 @@ export interface CodeEditorProps {
   placeholder?: string
   /** Wrap long lines (default for Markdown and text). */
   wrap?: boolean
+  /** Offered while typing and with Ctrl+Space. Keep it stable. */
+  completions?: Completions
   /** More CodeMirror extensions, such as completion. Keep the array stable. */
   extensions?: Extension
   className?: string
 }
 
 /**
- * CodeEditor is CodeMirror coloured by the theme, for JSON, Markdown and plain
- * text. It is controlled: a `value` from outside replaces the document.
+ * CodeEditor is CodeMirror coloured by the theme. It is controlled: a `value` from outside replaces the document.
  * Escape, then Tab, leaves the editor.
  *
  * It is a large module: import it lazily in pages that do not always show it.
  */
-export function CodeEditor({ value, onChange, onBlur, language = 'text', label, id, readOnly = false, placeholder = '', wrap = language !== 'json', extensions, className, ...aria }: CodeEditorProps) {
+export function CodeEditor({ value, onChange, onBlur, language = 'text', label, id, readOnly = false, placeholder = '', wrap = language === 'markdown' || language === 'text', completions, extensions, className, ...aria }: CodeEditorProps) {
   const host = React.useRef<HTMLDivElement>(null)
   const view = React.useRef<EditorView>(null)
   const callbacks = React.useRef({ onChange, onBlur })
@@ -92,6 +109,7 @@ export function CodeEditor({ value, onChange, onBlur, language = 'text', label, 
       wrap ? EditorView.lineWrapping : [],
       EditorState.readOnly.of(readOnly),
       cmPlaceholder(placeholder),
+      completions ? completion(completions) : [],
       extensions ?? [],
       EditorView.contentAttributes.of({
         'aria-label': label,
@@ -105,7 +123,7 @@ export function CodeEditor({ value, onChange, onBlur, language = 'text', label, 
         spellcheck: language === 'markdown' ? 'true' : 'false',
       }),
     ],
-    [language, wrap, readOnly, placeholder, extensions, label, id, aria['aria-invalid'], aria['aria-describedby']], // eslint-disable-line react-hooks/exhaustive-deps
+    [language, wrap, readOnly, placeholder, completions, extensions, label, id, aria['aria-invalid'], aria['aria-describedby']], // eslint-disable-line react-hooks/exhaustive-deps
   )
   const initial = React.useRef({ value, settings })
   const compartment = React.useRef(new Compartment())

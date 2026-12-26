@@ -9,3 +9,7 @@ First version: theme engine with presets, components, inputs, forms, tables, cha
 technical viewers, application shell and layouts, authentication, settings and
 administration pages, integrations, API client, realtime, and Vite, ESLint and
 TypeScript configuration.
+
+Also: terminals (live and recorded), a calendar, an activity feed, a board and a
+sortable list, an expression editor, and completion and more languages in the
+code editor.

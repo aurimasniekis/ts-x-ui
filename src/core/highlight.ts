@@ -56,7 +56,7 @@ const languages: Record<CodeLanguage, readonly Rule[]> = {
     ['string', doubleQuoted],
     ['string', singleQuoted],
     ['string', /`(?:\\[^]|[^`\\])*`?/y],
-    ['keyword', /\b(?:import|export|from|default|const|let|var|function|return|if|else|for|of|in|while|new|class|extends|type|interface|as|async|await|try|catch|finally|throw|typeof|satisfies|true|false|null|undefined)\b/y],
+    ['keyword', /(?<!\.)\b(?:import|export|from|default|const|let|var|function|return|if|else|for|of|in|while|new|class|extends|type|interface|as|async|await|try|catch|finally|throw|typeof|satisfies|true|false|null|undefined)\b/y],
     ['property', /[\w$]+(?=\??:)/y],
     ['link', /[\w$]+(?=\()/y],
     ['number', number],

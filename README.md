@@ -66,7 +66,11 @@ bundle, and packages in the last column are only needed for that entry.
 | `/technical` | JSON, log and diff viewers, method and status badges | |
 | `/charts` | Bars, donut, gauge, sparkline, heatmap | |
 | `/charts-time` | `TimeChart` on uPlot | |
-| `/editor`, `/markdown` | CodeMirror editors; sanitised Markdown | |
+| `/editor`, `/markdown` | Code, JSON, Markdown and one-line expression editors with completion (CodeMirror); sanitised Markdown | |
+| `/terminal` | Live terminals and players for recorded ones | ghostty-web |
+| `/calendar` | Day, week, month and agenda views, a small month | |
+| `/feed` | What an agent, a job or a deployment did, as it happens | |
+| `/board` | Cards in columns, sortable lists | dnd-kit |
 | `/api` | Typed client, `useAppMutation`, `QueryBoundary` | TanStack Query |
 | `/realtime` | One event stream, `useLiveEvent` | TanStack Query |
 | `/tables` | `DataTable`, `useDataTable` | TanStack Table, Virtual |
@@ -84,6 +88,7 @@ bundle, and packages in the last column are only needed for that entry.
 - [Application, shell and layouts](docs/application.md)
 - [Tables](docs/tables.md), [Forms](docs/forms.md), [Charts](docs/charts.md)
 - [Authentication](docs/auth.md), [Settings](docs/settings.md), [Integrations](docs/integrations.md)
+- [Editors, terminals, calendars, feeds and boards](docs/work.md)
 - [Data, realtime, preferences and permissions](docs/data.md)
 - [Bundle sizes](docs/bundle-size.md), [Local development](docs/local-development.md)
 - [AGENTS.md](AGENTS.md): rules for people and coding agents that change this repository
