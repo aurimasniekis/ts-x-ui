@@ -13,7 +13,7 @@ export interface Column<T> {
   compare?: (a: T, b: T) => number
   /** Decides whether a row passes this column's filter, in the client mode. */
   filter?: (row: T, wanted: unknown) => boolean
-  /** false leaves the column out of the search, in the client mode. */
+  /** false leaves the column out of the search, in the client mode. Columns that only filter are left out unless this is true. */
   searchable?: boolean
   align?: 'left' | 'center' | 'right'
   /** CSS width, such as '8rem'. Columns without one share the rest. */
@@ -26,6 +26,10 @@ export interface Column<T> {
   headerClassName?: string
   /** false: the column can be neither hidden nor moved. */
   hideable?: boolean
+  /** Not shown until a person switches it on in the columns menu. */
+  hidden?: boolean
+  /** Never shown, and not in the columns menu: it is there to filter by. Its `cell` is not called, so `() => null` will do. */
+  filterOnly?: boolean
   resizable?: boolean
   pin?: 'start' | 'end'
   /** This cell names the row (a row header for screen readers). */

@@ -18,6 +18,45 @@ for (const mode of ['dark', 'light'] as const)
       await controlsInside(page)
     })
 
+test.describe('on a narrow phone', () => {
+  test.use({ viewport: { width: 360, height: 780 }, hasTouch: true, isMobile: true })
+
+  test('four filters are all in reach', async ({ page }) => {
+    await page.goto('/components/table-filters')
+    const stage = page.getByTestId('stage')
+    await page.evaluate(() => document.fonts.ready)
+    await stage.getByLabel('Status').selectOption('done')
+    await stage.getByRole('searchbox').fill('run')
+    const controls = [
+      stage.getByRole('searchbox'),
+      ...['Status', 'Agent', 'Region', 'Size'].map((name) => stage.getByRole('combobox', { name, exact: true })),
+      stage.getByRole('button', { name: 'Clear', exact: true }),
+      stage.getByRole('button', { name: 'Columns' }),
+    ]
+    for (const control of controls) {
+      const box = (await control.boundingBox())!
+      expect(box.height).toBeGreaterThanOrEqual(44)
+      // Wide enough to read what is chosen.
+      expect(box.width).toBeGreaterThanOrEqual(80)
+      expect(box.x).toBeGreaterThanOrEqual(0)
+      expect(box.x + box.width).toBeLessThanOrEqual(360)
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
+    await noViolations(page)
+    await expect(stage).toHaveScreenshot('table-filters-phone.png')
+
+    await stage.getByRole('button', { name: 'Columns' }).click()
+    const menu = page.getByRole('dialog', { name: 'Columns' })
+    await expect(menu.getByRole('checkbox', { name: 'Region' })).toHaveCount(0)
+    for (const name of ['Pin Started', 'Move Started up', 'Reset columns']) expect((await menu.getByRole('button', { name }).boundingBox())!.height).toBeGreaterThanOrEqual(44)
+    await menu.getByRole('checkbox', { name: 'Started' }).click()
+    await expect(stage.getByRole('columnheader', { name: 'Started' })).toBeAttached()
+    const box = (await menu.boundingBox())!
+    expect(box.x).toBeGreaterThanOrEqual(0)
+    expect(box.x + box.width).toBeLessThanOrEqual(360)
+  })
+})
+
 test('the shell on a desktop, a tablet and a phone', async ({ page }) => {
   await page.goto('/')
   await expect(page).toHaveScreenshot('shell-desktop.png')

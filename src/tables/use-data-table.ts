@@ -100,6 +100,8 @@ export function compareValues(a: unknown, b: unknown): number {
   return String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: 'base' })
 }
 
+const isSearched = <T>(c: Column<T>): boolean => c.searchable ?? !c.filterOnly
+
 export const columnValue = <T>(c: Column<T>, row: T): unknown => (c.value ? c.value(row) : (row as Record<string, unknown>)[c.id])
 
 function matches(value: unknown, wanted: unknown): boolean {
@@ -150,24 +152,31 @@ export function useDataTable<T extends RowData>(o: DataTableOptions<T>) {
         sortUndefined: 'last' as const,
         sortFn: (a: Row<DataTableFeatures, T>, b: Row<DataTableFeatures, T>, id: string) => (c.compare ? c.compare(a.original, b.original) : compareValues(a.getValue(id), b.getValue(id))),
         filterFn: (r: Row<DataTableFeatures, T>, id: string, wanted: unknown) => (c.filter ? c.filter(r.original, wanted) : matches(r.getValue(id), wanted)),
-        enableGlobalFilter: c.searchable !== false,
+        enableGlobalFilter: isSearched(c),
       })),
     [columns],
   )
 
-  // Ids of columns that no longer exist stay in the saved layout, but not here.
   const known = React.useMemo(() => new Set(columns.map((c) => c.id)), [columns])
+  // Ids of columns that no longer exist, or only filter now, stay in the saved layout, but not here.
   const order = React.useMemo(() => {
-    const first = layout.order.filter((id) => known.has(id))
+    const shown = columns.filter((c) => !c.filterOnly)
+    const out = layout.order.filter((id) => shown.some((c) => c.id === id))
     // A column that is new since the order was saved keeps its place after its neighbour.
-    const out = [...first]
-    columns.forEach((c, i) => {
+    shown.forEach((c, i) => {
       if (out.includes(c.id)) return
-      const before = columns.slice(0, i).findLast((x) => out.includes(x.id))
+      const before = shown.slice(0, i).findLast((x) => out.includes(x.id))
       out.splice(before ? out.indexOf(before.id) + 1 : 0, 0, c.id)
     })
     return out
-  }, [layout.order, columns, known])
+  }, [layout.order, columns])
+  // The layout only has what a person changed; the rest is what the column says.
+  const visibility = React.useMemo(() => {
+    const out: Record<string, boolean> = Object.fromEntries(columns.filter((c) => c.hidden).map((c) => [c.id, false]))
+    Object.assign(out, layout.visible)
+    for (const c of columns) if (c.filterOnly) out[c.id] = false
+    return out
+  }, [layout.visible, columns])
   const pinning = React.useMemo(() => {
     const at = (side: string) => order.filter((id) => (layout.pinned[id] ?? columns.find((c) => c.id === id)?.pin) === side)
     return { start: at('start'), end: at('end') }
@@ -198,13 +207,13 @@ export function useDataTable<T extends RowData>(o: DataTableOptions<T>) {
       const v = r.getValue(id)
       return String(Array.isArray(v) ? v.join(' ') : (v ?? '')).toLowerCase().includes(String(wanted).trim().toLowerCase())
     },
-    getColumnCanGlobalFilter: (c) => columns.find((x) => x.id === c.id)?.searchable !== false,
+    getColumnCanGlobalFilter: (c) => columns.some((x) => x.id === c.id && isSearched(x)),
     state: {
       sorting: sort.sorting,
       globalFilter: server ? undefined : filter.search,
       columnFilters: active,
       pagination: { pageIndex: paging.page.index, pageSize: paging.page.size },
-      columnVisibility: layout.visible,
+      columnVisibility: visibility,
       columnOrder: order,
       columnPinning: pinning,
       columnSizing: layout.widths,
@@ -273,7 +282,7 @@ export function useDataTable<T extends RowData>(o: DataTableOptions<T>) {
       value: layout,
       set: setLayout,
       order,
-      isVisible: (id: string) => layout.visible[id] !== false,
+      isVisible: (id: string) => visibility[id] !== false,
       setVisible: (id: string, on: boolean) => setLayout({ visible: { ...layout.visible, [id]: on } }),
       /** Puts a column before another one, or last. */
       move: (id: string, before: string | undefined) => {

@@ -40,6 +40,26 @@ A column sorts, searches, filters and sums by the row's property with its `id`; 
 
 `onRowClick` makes the whole row a target for the mouse. The keyboard needs a link or button in the first column as well.
 
+## Columns that start hidden, and columns that only filter
+
+```tsx
+const columns: Column<Volume>[] = [
+  // …
+  { id: 'owner', header: 'Owner', hidden: true, cell: (v) => v.owner },
+  { id: 'region', header: 'Region', filterOnly: true, cell: () => null },
+]
+
+<DataTable … toolbar={<><DataTable.Filter column="region" label="Region" options={regions} /><DataTable.ColumnMenu /></>} />
+```
+
+`hidden` leaves a column off until a person switches it on in the columns menu. A saved layout keeps what the person chose, "Reset columns" hides it again, and a layout saved before the column was there leaves it hidden. A layout that already says whether the column is shown wins. A hidden column is searched like any other; `searchable: false` leaves it out.
+
+`filterOnly` is a column that is never shown and is not in the columns menu. `DataTable.Filter`, `filters` and `useTableURLState` use it by its `id`, in both modes, and `value` and `filter` work as for any column. The search leaves it out unless it has `searchable: true`. The table never calls its `cell`.
+
+The table has no export of its own. One that you write from `t.matching()` and `t.columns` sees every column: skip those with `filterOnly`, or take the shown ones from `t.layout.order.filter(t.layout.isVisible)`.
+
+On phones the filters wrap below the search field, two in a row.
+
 ## Client or server
 
 Without handlers the table sorts, searches, filters and pages the rows it has. With `onSortChange`, `onSearchChange`, `onFiltersChange` or `onPageChange` it leaves that to you and shows the rows as they come; give `total` for the number of pages. `mode` overrides the guess.

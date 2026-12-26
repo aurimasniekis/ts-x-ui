@@ -60,6 +60,8 @@ export function SearchInput({ value, onValueChange, clearLabel = 'Clear search',
           <IconButton
             size="icon-sm"
             tooltip={false}
+            // 36 px to see and 44 px to touch, inside a field that is 44 px high.
+            className="pointer-coarse:relative pointer-coarse:before:absolute pointer-coarse:before:-inset-1 pointer-coarse:before:content-['']"
             label={clearLabel}
             icon={<X />}
             onClick={() => {

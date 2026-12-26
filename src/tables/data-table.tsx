@@ -225,7 +225,8 @@ function DataTableView<T extends RowData>(props: DataTableViewProps<T> & { table
 
 function rowName<T extends RowData>(t: DataTableInstance<T>, p: Pick<DataTableViewProps<T>, 'rowLabel'>, row: T): string {
   if (p.rowLabel) return p.rowLabel(row)
-  const v = t.columns[0] && columnValue(t.columns[0], row)
+  const first = t.columns.find((c) => !c.filterOnly)
+  const v = first && columnValue(first, row)
   return typeof v === 'string' || typeof v === 'number' ? String(v) : t.rowId(row)
 }
 
@@ -672,7 +673,7 @@ function Filter({ column, label, options, className }: { column: string; label: 
   const { filters, setFilter } = useTableContext().t.filter
   const v = filters[column]
   return (
-    <NativeSelect aria-label={label} className={cn('w-40 max-sm:flex-1', className)} value={isEmptyFilter(v) ? '' : String(v)} onChange={(e) => setFilter(column, e.target.value)}>
+    <NativeSelect aria-label={label} className={cn('w-40 max-sm:flex-[1_1_9rem]', className)} value={isEmptyFilter(v) ? '' : String(v)} onChange={(e) => setFilter(column, e.target.value)}>
       <option value="">{label}: any</option>
       {options.map((o) => (
         <option key={o.value} value={o.value}>
@@ -687,7 +688,7 @@ function ClearFilters({ children = 'Clear' }: { children?: React.ReactNode }) {
   const { filter } = useTableContext().t
   if (!filter.filtered) return null
   return (
-    <Button variant="ghost" size="sm" onClick={filter.clear}>
+    <Button variant="ghost" size="sm" className="pointer-coarse:h-11" onClick={filter.clear}>
       <X aria-hidden="true" /> {children}
     </Button>
   )
@@ -701,7 +702,7 @@ function ColumnMenu({ label = 'Columns', className }: { label?: string; classNam
   return (
     <Popover>
       <Popover.Trigger asChild>
-        <Button className={className}>
+        <Button className={cn('pointer-coarse:h-11', className)}>
           <Columns3 aria-hidden="true" /> {label}
         </Button>
       </Popover.Trigger>
@@ -711,19 +712,19 @@ function ColumnMenu({ label = 'Columns', className }: { label?: string; classNam
             const name = columnName(c)
             const pinned = layout.pinned.start.includes(c.id) || layout.pinned.end.includes(c.id)
             return (
-              <li key={c.id} className="group flex min-h-8 items-center gap-1 rounded-sm pl-1.5 hover:bg-elevated-hover">
+              <li key={c.id} className="group flex min-h-8 items-center gap-1 rounded-sm pl-1.5 hover:bg-elevated-hover pointer-coarse:min-h-11">
                 <label className="flex min-w-0 flex-1 items-center gap-2.5 text-[13px] text-primary">
                   <Checkbox checked={layout.isVisible(c.id)} disabled={c.hideable === false} onCheckedChange={(on) => layout.setVisible(c.id, on === true)} />
                   <span className="truncate">{name}</span>
                 </label>
-                <IconButton size="icon-sm" tooltip={false} label={`${pinned ? 'Unpin' : 'Pin'} ${name}`} aria-pressed={pinned} icon={pinned ? <PinOff /> : <Pin />} onClick={() => layout.pin(c.id, pinned ? false : 'start')} />
-                <IconButton size="icon-sm" tooltip={false} label={`Move ${name} up`} disabled={i === 0} icon={<ArrowUp />} onClick={() => layout.move(c.id, layout.order[i - 1])} />
-                <IconButton size="icon-sm" tooltip={false} label={`Move ${name} down`} disabled={i === columns.length - 1} icon={<ArrowDown />} onClick={() => layout.move(c.id, layout.order[i + 2])} />
+                <IconButton size="icon-sm" className="pointer-coarse:size-11" tooltip={false} label={`${pinned ? 'Unpin' : 'Pin'} ${name}`} aria-pressed={pinned} icon={pinned ? <PinOff /> : <Pin />} onClick={() => layout.pin(c.id, pinned ? false : 'start')} />
+                <IconButton size="icon-sm" className="pointer-coarse:size-11" tooltip={false} label={`Move ${name} up`} disabled={i === 0} icon={<ArrowUp />} onClick={() => layout.move(c.id, layout.order[i - 1])} />
+                <IconButton size="icon-sm" className="pointer-coarse:size-11" tooltip={false} label={`Move ${name} down`} disabled={i === columns.length - 1} icon={<ArrowDown />} onClick={() => layout.move(c.id, layout.order[i + 2])} />
               </li>
             )
           })}
         </ul>
-        <Button variant="ghost" size="sm" block className="mt-1.5" onClick={layout.reset}>
+        <Button variant="ghost" size="sm" block className="mt-1.5 pointer-coarse:h-11" onClick={layout.reset}>
           <ArrowDownUp aria-hidden="true" /> Reset columns
         </Button>
       </Popover.Content>
