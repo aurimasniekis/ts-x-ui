@@ -1,0 +1,42 @@
+# Integrations
+
+Pages for what connects a server to others. They work like the pages in [settings.md](settings.md): `sections` changes them, and their parts are exported.
+
+| Entry | Page | Sections | Server |
+| --- | --- | --- | --- |
+| `mcp` | `McpPage` | `connect`, `settings`, `activity` | `/mcp-tools`, `/mcp-activity`, `/settings/mcp` |
+| `pulse` | `PulsePage` | `connection`, `settings` | `/pulse/status`, `/pulse/test`, `/settings/pulse` |
+| `webhooks` | `WebhooksPage` | `webhooks`, `deliveries`, `policy`, `format` | `/webhooks`, `/webhook-deliveries`, `/event-types`, `/settings/webhooks` |
+| `terralink` | `TerraLinkPage` | `connect`, `resources`, `dataSources` | `/terralink` |
+| `credentials` | none, `CredentialList` | | yours |
+
+**MCP.** `endpoint` is `/mcp` of the page's origin unless you say otherwise, and `name` is what clients call the server. The snippets hold a placeholder for the token. The settings limit all clients, below what their token may do.
+
+**Pulse.** The credentials file is never shown again; an untouched field keeps it.
+
+**Webhooks.** The signing secret is shown once, after creating a webhook or replacing its secret. Give `header="Starter"` (what the server's delivery headers start with) to explain the format to those who write a receiver.
+
+**TerraLink.** The example reads the token from a variable. `config` replaces the example.
+
+## Credentials
+
+A list and a form for stored credentials, made from descriptions of the providers. The template's server has no such endpoint; `restCredentials` says in its comment what it expects.
+
+```tsx
+const providers: CredentialProvider[] = [
+  {
+    id: 'smtp',
+    label: 'Mail server',
+    icon: Mail,
+    fields: [
+      { name: 'host', label: 'Host', required: true },
+      { name: 'password', label: 'Password', type: 'secret', required: true },
+    ],
+  },
+]
+const source = useMemo(() => restCredentials(client, '/credentials', ['test', 'delete']), [client])
+
+<CredentialList source={source} providers={providers} canManage={useCan('credentials:manage')} />
+```
+
+A `CredentialSource` is a few functions, so credentials may come from anywhere. The actions test, rotate, disable and delete are offered when the source has them; `test: false` or `rotate: false` on a provider takes them away for it. Secrets follow the rule of [settings.md](settings.md): `has_password` comes back, and an untouched field sends nothing.

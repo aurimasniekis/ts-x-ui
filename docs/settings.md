@@ -1,0 +1,106 @@
+# Settings
+
+`@aurimasniekis/ts-x-ui/settings` has the frame, the forms and a few pages. The pages of the modules are entries of their own: `users`, `tokens`, `audit`, `storage`, `jobs`, and those in [integrations.md](integrations.md).
+
+## The list of pages
+
+```tsx
+export const settings = createSettingsRegistry({
+  groups: [{ id: 'you', label: 'You' }, { id: 'system', label: 'System' }],
+  pages: [
+    { id: 'account', to: '/settings/account', label: 'Account', group: 'you', icon: User },
+    { id: 'storage', to: '/settings/storage', label: 'Storage', group: 'system', permission: 'storage:read', feature: 'storage', keywords: ['disk'] },
+  ],
+})
+```
+
+A registry never changes; every method returns a new one: `add(page, { before | after })`, `remove(...ids)`, `replace(id, change)`, `reorder(ids)`, `group(id, label)`, `reorderGroups(ids)`. `visible(access)` is what somebody may open, for a command palette.
+
+`<SettingsLayout registry={settings}>{outlet}</SettingsLayout>` draws the navigation. On phones `/settings` is the list and every page links back to it.
+
+## Changing a built-in page
+
+Every page takes `title`, `description`, `actions`, `before`, `after`, and `sections` by name. An element replaces a section, a function wraps it, `null` leaves it out. `children` replace all of them.
+
+```tsx
+<StoragePage
+  title="Disk"
+  sections={{ usage: (own) => <>{own}<Forecast /></> }}
+/>
+```
+
+The sections are exported too, so a page of your own can use some of them. To replace "Clean up storage" with your own confirmation and more actions:
+
+```tsx
+<StoragePage
+  renderCleanup={(o) => <MyCleanup {...o} />}
+  categoryActions={(category, own) => <><ExportButton category={category} />{own}</>}
+/>
+
+function MyCleanup({ category, onClose }: CleanupDialogProps) {
+  const { preview, run } = useCleanup(category)
+  // preview.mutate(days) only counts; run.mutate(days) removes
+}
+```
+
+`CleanupDialog` itself takes `children` and `confirmed`, for one more question before the removal. It always counts first, and another age needs another count.
+
+| Page | Sections |
+| --- | --- |
+| `AppearancePage` | `theme`, `mode`, `density` |
+| `GeneralPage` | `form` (add fields with `fields`) |
+| `HealthPage`, `AboutPage` | `overview`, `checks`; `version` |
+| `UsersPage`, `RolesPage` | `users`; `roles`, `permissions` |
+| `TokensPage` | `tokens` |
+| `AuditPage` | `events` |
+| `StoragePage`, `RetentionPage` | `usage`, `categories`; `rules` |
+| `JobsPage` | `jobs` |
+
+Tables take `columns={(own) => …}` and `rowActions={(row, own) => …}`.
+
+`UsersPage` needs an `AuthProvider`: nobody can disable or delete their own account there.
+
+## A section of your own
+
+```tsx
+function MailPage() {
+  const settings = useSettings<Mail>('mail') // GET and PUT /settings/mail
+  return (
+    <SettingsPage title="Mail">
+      <SectionForm settings={settings} noun="The mail settings" secrets={['password']} managed={{ host: 'Set by APP_MAIL_HOST' }}>
+        <SettingsSection title="Server">
+          <SettingsTextField name="host" label="Host" />
+          <SettingsNumberField name="port" label="Port" />
+          <SettingsSecretField name="password" label="Password" />
+        </SettingsSection>
+      </SectionForm>
+    </SettingsPage>
+  )
+}
+```
+
+- **Versions.** A save names the version it was based on (`If-Match`). When somebody else saved first, nothing is overwritten: the form says so and offers to reload.
+- **Secrets.** The server answers `has_password`, never the password. The form sends `password` only for a new, non-empty value and `clear_password: true` only after "Remove". An untouched or empty field sends neither, so the stored secret stays.
+- **Errors.** Problems the server names (`body.host`) appear at their fields. `fields` maps names that differ.
+- **Managed fields** are shown with the reason and cannot be changed.
+- **Leaving.** With changes, `useBlocker` holds navigation back. Without it the browser asks before the page is closed; moving inside the application is then not held back.
+
+`SettingsField` puts any control into the form; `useSectionForm()` has the draft for anything else.
+
+## Audit log
+
+Say how your events look; a more exact key wins, and what it leaves out comes from the wider ones:
+
+```tsx
+<AuditRenderersProvider renderers={{
+  'printer.pause': { label: 'Paused a printer', icon: Pause },
+  'printer.*': { details: (e) => <PrinterChange event={e} /> },
+  'target:printer': { target: (e) => <NavLink to={`/printers/${e.target?.id}`}>{e.target?.name}</NavLink> },
+}}>
+```
+
+Providers inside each other add up; `replace` starts afresh. `AuditPage` starts with the filters in the address (`?actor_id=…`); `filters` and `onFiltersChange` keep them there.
+
+## Retention
+
+`RetentionPage` edits the section `retention`. Add rules of your own: `rules={[...retentionRules, { name: 'print_days', label: 'Print history' }]}`. The server needs the field too. `0` keeps forever.

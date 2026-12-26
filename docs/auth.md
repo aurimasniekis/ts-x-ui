@@ -1,0 +1,77 @@
+# Signing in
+
+`@aurimasniekis/ts-x-ui/auth` has everything around the session: a provider, a guard, the pages outside the application and the user's own security settings. It speaks to go-x `auth/webapi`; another server needs an adapter.
+
+```tsx
+<QueryClientProvider client={queryClient}>
+  <ApiProvider client={client}>
+    <NavigationProvider adapter={navigation}>
+      <AuthProvider>
+        <App />
+      </AuthProvider>
+    </NavigationProvider>
+  </ApiProvider>
+</QueryClientProvider>
+```
+
+`AuthProvider`
+
+- loads the session and, once signed in, what the server has (`GET /features`). Both reach `PermissionGate`, `FeatureGate` and `usePermissions`. `features` overrides the server's answer;
+- asks for the password, or the second factor, when the server answers `reauth_required` or `mfa_required`, and then repeats the change. This works for every `useAppMutation`; use `useAuth().reauth.guard(run)` for other calls. A change that is cancelled fails with the server's answer;
+- shows a dialog when the session ended, so nothing that was typed is lost.
+
+`reauthDialog` and `expiredDialog` replace the dialogs; `null` leaves them out.
+
+`useAuth()` has `status` (`loading`, `error`, `signed-out`, `second-factor`, `signed-in`), `me`, `server`, `signOut()` and the adapter.
+
+## Guards
+
+```tsx
+<AuthGuard>…</AuthGuard> // others go to /sign-in?next=…
+<AuthGuard permission="users:manage" feature="users" forbidden={<NotYours />}>…</AuthGuard>
+```
+
+A guard is for people, not for security: the server decides again on every request. `safeNext(next)` turns any address that leaves the origin into `/`. Use it wherever `next` comes from the address.
+
+## The sign-in page
+
+```tsx
+<LoginPage
+  next={search.next}
+  ssoError={search.sso_error}
+  logo={<Logo />}
+  background={<Aurora />}
+  left={<ProductTour />}
+  extraProviders={[{ id: 'passkey', label: 'a passkey', onSelect: signInWithPasskey }]}
+  fields={<Input name="tenant" aria-label="Tenant" />}
+/>
+```
+
+- Named inputs in `fields` go to the adapter's `signIn(values)`. The default adapter sends only username and password, so give one that uses the others.
+- `parts`, `classNames` and the theme change the look, as with every component.
+- For a form of your own, `useLoginForm({ next, onDone })` has the steps, errors and requests without any look. `PasswordStep`, `TwoFactorForm`, `RecoveryCodeForm` and `ProviderButtons` draw its parts.
+
+`BootstrapPage` makes the first administrator with the one-time token the server printed. Put it at `/setup`.
+
+## Other servers
+
+```tsx
+const adapter = useMemo(() => ({
+  ...goxAuth(client),
+  signIn: (values) => client.request<Me>('/login', { method: 'POST', body: values }),
+}), [client])
+
+<AuthProvider adapter={adapter}>
+```
+
+Leave out `info`, `setup` and `completeSetup` when the server does not have them. Keep the adapter stable.
+
+## The user's own pages
+
+`AccountPage` (sections `profile`, `permissions`) and `SecurityPage` (sections `singleSignOn`, `password`, `twoFactor`, `sessions`) are made from `ProfileCard`, `MyPermissions`, `SingleSignOn`, `PasswordForm`, `TwoFactorSettings` and `SessionsList`. How to change them is in [settings.md](settings.md). Recovery codes and authenticator secrets are shown once and are not kept in the query cache.
+
+`UserMenu` takes `items`, which gets its groups and returns yours:
+
+```tsx
+<UserMenu items={(own) => [[{ id: 'billing', label: 'Billing', to: '/billing' }], ...own]} />
+```
