@@ -27,6 +27,61 @@ in the order of `src/application/index.tsx`.
 `app.name` is used in the document's title, messages and storage keys, so it is
 written once.
 
+## Time zone
+
+Times are shown in the zone of the browser. An installation for one place wants
+the zone of that place, also for somebody who reads from another country.
+
+**From the server.** `AuthProvider` takes `timezone` from `GET /features`, an IANA
+name such as `Europe/Vilnius`. There is nothing else to do. The answer comes
+after the sign-in; `AuthGuard` waits for it, so pages inside do not show another
+zone first.
+
+**By hand.** `TimeZoneProvider` works without a session, and wins over the
+server, outside and inside `AuthProvider`:
+
+```tsx
+createApplication({
+  …
+  providers: (children) => <TimeZoneProvider timeZone="Europe/Vilnius">{children}</TimeZoneProvider>,
+})
+```
+
+Providers nest: put one around the part of a page that shows another place.
+
+| `timeZone` | Shows |
+| ---------- | ----- |
+| A name | That zone |
+| `undefined` | The zone around it, such as the server's |
+| `''` or an unknown name | The zone of the browser |
+
+**Your own components** take the formats from the hook:
+
+```tsx
+import { useTimeFormat } from '@aurimasniekis/ts-x-ui'
+
+function Departure({ at }: { at: string }) {
+  const { formatTime, formatExact } = useTimeFormat()
+  return <time dateTime={at} title={formatExact(at)}>{formatTime(at)}</time>
+}
+```
+
+`formatExact` adds the zone when it is not the browser's:
+`29 Mar 2026, 04:30:00 EEST (Europe/Vilnius)`. Use it once for each time that
+people act on, in a tooltip or a detail view. A component with a `timeZone` prop
+passes it on, `useTimeFormat(timeZone)`. `useTimeZone()` is only the name;
+`undefined` is the browser's zone.
+
+Outside React use `timeFormat('Europe/Vilnius')`. The plain `formatDate`,
+`formatDateTime` and `formatTime` know nothing of a provider and stay in the
+browser's zone.
+
+So far `RelativeTime` and the audit log follow the provider. The other
+components still use the browser's zone, or their own `timeZone` prop.
+
+In tests, wrap the component in `<TimeZoneProvider timeZone="UTC">` and its
+times do not depend on the computer.
+
 ## AppShell
 
 Give it the navigation:

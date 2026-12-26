@@ -17,6 +17,7 @@
 `AuthProvider`
 
 - loads the session and, once signed in, what the server has (`GET /features`). Both reach `PermissionGate`, `FeatureGate` and `usePermissions`. `features` overrides the server's answer;
+- shows times in the `timezone` the server names, see [Time zone](application.md#time-zone);
 - asks for the password, or the second factor, when the server answers `reauth_required` or `mfa_required`, and then repeats the change. This works for every `useAppMutation`; use `useAuth().reauth.guard(run)` for other calls. A change that is cancelled fails with the server's answer;
 - shows a dialog when the session ended, so nothing that was typed is lost.
 

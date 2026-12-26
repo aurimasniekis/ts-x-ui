@@ -1,10 +1,10 @@
 /** How values are written everywhere in the interface. Missing values are an en dash. */
+import { browserZone, validZone, zoneFormat, zoneLabel } from './time-zone.js'
 
 const NONE = '–'
 
-const dateFmt = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
-const dateTimeFmt = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' })
-const timeFmt = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+const DATE = { day: 'numeric', month: 'short', year: 'numeric' } as const
+const TIME = { hour: '2-digit', minute: '2-digit', second: '2-digit' } as const
 
 type Time = string | number | Date | null | undefined
 
@@ -15,17 +15,66 @@ function parse(v: Time): Date | undefined {
   return Number.isNaN(d.getTime()) || d.getUTCFullYear() <= 1 ? undefined : d
 }
 
-const formatter = (f: Intl.DateTimeFormat) => (v: Time) => {
-  const d = parse(v)
-  return d ? f.format(d) : NONE
+/** The formats of dates and times in one zone. */
+export interface TimeFormat {
+  /** The zone; undefined is the browser's own. */
+  timeZone: string | undefined
+  /** 15 Nov 2026 */
+  formatDate: (v: Time) => string
+  /** 15 Nov 2026, 09:30:05 */
+  formatDateTime: (v: Time) => string
+  /** 09:30:05 */
+  formatTime: (v: Time) => string
+  /** 15 Nov 2026, 09:30:05, and the zone when it is not the browser's: 15 Nov 2026, 09:30:05 EET (Europe/Vilnius). For tooltips and details. */
+  formatExact: (v: Time) => string
 }
 
-/** 15 Nov 2026 */
-export const formatDate = formatter(dateFmt)
-/** 15 Nov 2026, 09:30:05 */
-export const formatDateTime = formatter(dateTimeFmt)
-/** 09:30:05 */
-export const formatTime = formatter(timeFmt)
+function makeTimeFormat(timeZone: string | undefined): TimeFormat {
+  const formatter = (o: Intl.DateTimeFormatOptions) => {
+    const f = zoneFormat(timeZone, o)
+    return (v: Time) => {
+      const d = parse(v)
+      return d ? f.format(d) : NONE
+    }
+  }
+  const formatDateTime = formatter({ ...DATE, ...TIME })
+  // The resolved name: a zone can have several.
+  const foreign = timeZone !== undefined && zoneFormat(timeZone, {}).resolvedOptions().timeZone !== browserZone()
+  return {
+    timeZone,
+    formatDate: formatter(DATE),
+    formatDateTime,
+    formatTime: formatter(TIME),
+    formatExact: (v) => {
+      const d = foreign && parse(v)
+      if (!d) return formatDateTime(v)
+      const label = zoneLabel(d.getTime(), timeZone)
+      return `${formatDateTime(v)} ${label}${label === timeZone ? '' : ` (${timeZone})`}`
+    },
+  }
+}
+
+const timeFormats = new Map<string, TimeFormat>()
+
+/**
+ * timeFormat has the formats of a time zone, by its IANA name. An empty or
+ * unknown name is the browser's own zone. The same zone gives the same
+ * functions. In a component, useTimeFormat takes the zone around it.
+ */
+export function timeFormat(timeZone?: string): TimeFormat {
+  const zone = timeZone && validZone(timeZone) ? timeZone : undefined
+  let f = timeFormats.get(zone ?? '')
+  if (!f) timeFormats.set(zone ?? '', (f = makeTimeFormat(zone)))
+  return f
+}
+
+// In the browser's zone, whatever a provider says: a function cannot know which one it is called for.
+/** 15 Nov 2026, in the browser's zone. Components use useTimeFormat. */
+export const formatDate = (v: Time): string => timeFormat().formatDate(v)
+/** 15 Nov 2026, 09:30:05, in the browser's zone. Components use useTimeFormat. */
+export const formatDateTime = (v: Time): string => timeFormat().formatDateTime(v)
+/** 09:30:05, in the browser's zone. Components use useTimeFormat. */
+export const formatTime = (v: Time): string => timeFormat().formatTime(v)
 
 /** "just now", "3 min ago", "in 2 h". */
 export function relativeTime(v: Time, now = Date.now()): string {
