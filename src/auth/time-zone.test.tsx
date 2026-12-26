@@ -65,6 +65,8 @@ it.each([
   ['inside', 'UTC', utc],
   ['outside', '', newYork],
   ['outside', undefined, vilnius],
+  // Refused by the types, but usual in JSON.
+  ['outside', null as unknown as undefined, vilnius],
 ])('lets the application decide from %s with %s', async (where, zone, want) => {
   const own = (c: React.ReactNode) => <TimeZoneProvider timeZone={zone}>{c}</TimeZoneProvider>
   await (where === 'outside' ? setup(<Times />, own) : setup(own(<Times />)))('Europe/Vilnius')
