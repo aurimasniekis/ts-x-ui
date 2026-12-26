@@ -32,3 +32,15 @@ export function validZone(tz: string): boolean {
 
 /** EET, or GMT+2 */
 export const zoneLabel = (ms: number, tz: string) => zoneFormat(tz, { timeZoneName: 'short' }).formatToParts(new Date(ms)).find((x) => x.type === 'timeZoneName')?.value ?? tz
+
+/** foreignZone is a zone that is not the browser's own, so that what is shown in it has to name it; else undefined. */
+export function foreignZone(tz: string | undefined): string | undefined {
+  // The resolved name: a zone can have several.
+  return tz !== undefined && zoneFormat(tz, {}).resolvedOptions().timeZone !== browserZone() ? tz : undefined
+}
+
+/** EET (Europe/Vilnius), or UTC. The first part tells the two equal times at the end of summer time apart. */
+export function zoneText(ms: number, tz: string): string {
+  const label = zoneLabel(ms, tz)
+  return label === tz ? label : `${label} (${tz})`
+}

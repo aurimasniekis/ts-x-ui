@@ -4,7 +4,7 @@ import { splitParts, useComponentProps, useParts, type Customizable } from '../t
 import { layoutBars, layoutDay, type Placed } from './layout.js'
 import { clock, clockRange, covers, DAY_MINUTES, eventLabel, hourLabel, isWorkingDay, itemsOf, longDate, weekdayShort, zoneLabel, type Item, type Prefs } from './model.js'
 import { usePrefs, eventClass, eventStyle, EventTitle, useNow, type CalendarSlot, type CalendarViewProps } from './parts.js'
-import { addDays, daysBetween, dayStart, instantOf, keyAt, minuteOfDay, parseKey, type DateKey } from './time.js'
+import { addDays, daysBetween, dayStart, instantOf, keyAt, MINUTE, minuteOfDay, parseKey, type DateKey } from './time.js'
 
 /** Height of an hour, and the least an event is drawn at, in pixels: 24 is the smallest target that is easy to hit. */
 const HOUR = 52
@@ -123,7 +123,9 @@ export function WeekView(given: WeekViewProps) {
                   className="absolute inset-0 size-full cursor-default"
                   onClick={(e) => {
                     const minute = Math.floor((((e.clientY - e.currentTarget.getBoundingClientRect().top) / HOUR) * 60) / slotMinutes) * slotMinutes
-                    onSelectSlot({ day, start: new Date(instantOf(day, minute, tz)), end: new Date(instantOf(day, minute + slotMinutes, tz)) })
+                    const start = instantOf(day, minute, tz)
+                    // From the start and not from the clock, which skips or repeats an hour on some days.
+                    onSelectSlot({ day, start: new Date(start), end: new Date(start + slotMinutes * MINUTE) })
                   }}
                 />
               )}

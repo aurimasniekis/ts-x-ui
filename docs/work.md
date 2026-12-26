@@ -117,7 +117,9 @@ the end is the day after the last. `status` is `tentative`, `proposed` or
 and `renderEvent` replaces its content. Days are strings such as `2026-01-31`, so
 that no time zone moves them.
 
-Clicking on free time works only with a mouse: also offer a button. Moving events
+Clicking on free time works only with a mouse: also offer a button. A slot is
+`slotMinutes` long, also where the clock changes. To edit it in a `DateTimeInput`,
+give both the same `timeZone`, or neither. Moving events
 by dragging is not included.
 
 ## Activity feed
