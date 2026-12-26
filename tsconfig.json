@@ -5,5 +5,6 @@
     "types": ["vite/client", "vitest/globals", "@testing-library/jest-dom", "node"],
     "paths": { "@aurimasniekis/ts-x-ui": ["./src/index.ts"], "@aurimasniekis/ts-x-ui/*": ["./src/*/index.ts"] }
   },
+  "exclude": ["test/consumer"],
   "include": ["src", "test", "playground", "e2e", "*.config.ts"]
 }

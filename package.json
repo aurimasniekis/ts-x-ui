@@ -82,9 +82,9 @@
   },
   "scripts": {
     "build": "node scripts/build.mjs",
-    "dev": "vite --config playground/vite.config.ts",
-    "playground:build": "vite build --config playground/vite.config.ts",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "dev": "cd playground && vite",
+    "playground:build": "cd playground && vite build",
+    "typecheck": "tsc -p tsconfig.json --noEmit --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo",
     "lint": "eslint .",
     "test": "vitest run",
     "test:watch": "vitest",
@@ -94,28 +94,28 @@
     "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm build"
   },
   "dependencies": {
-    "@codemirror/commands": "6.11.2",
-    "@codemirror/lang-json": "6.0.2",
-    "@codemirror/lang-markdown": "6.5.3",
-    "@codemirror/language": "6.13.1",
-    "@codemirror/lint": "6.9.8",
-    "@codemirror/state": "6.7.6",
-    "@codemirror/view": "6.44.2",
-    "@fontsource-variable/inter": "5.3.1",
-    "@fontsource-variable/jetbrains-mono": "5.3.1",
-    "@lezer/highlight": "1.2.5",
-    "class-variance-authority": "0.7.1",
-    "clsx": "2.1.1",
-    "cmdk": "1.1.1",
-    "lucide-react": "1.88.0",
-    "qrcode.react": "4.2.0",
-    "radix-ui": "1.8.3",
-    "react-markdown": "10.1.0",
-    "rehype-sanitize": "6.0.0",
-    "remark-gfm": "4.0.1",
-    "sonner": "2.0.8",
-    "tailwind-merge": "3.7.3",
-    "uplot": "1.6.32"
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/lang-json": "^6.0.2",
+    "@codemirror/lang-markdown": "^6.5.3",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/lint": "^6.9.8",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.2",
+    "@fontsource-variable/inter": "^5.3.1",
+    "@fontsource-variable/jetbrains-mono": "^5.3.1",
+    "@lezer/highlight": "^1.2.5",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "cmdk": "^1.1.1",
+    "lucide-react": "^1.88.0",
+    "qrcode.react": "^4.2.0",
+    "radix-ui": "^1.8.3",
+    "react-markdown": "^10.1.0",
+    "rehype-sanitize": "^6.0.0",
+    "remark-gfm": "^4.0.1",
+    "sonner": "^2.0.8",
+    "tailwind-merge": "^3.7.3",
+    "uplot": "^1.6.32"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
@@ -130,7 +130,6 @@
     "@tanstack/react-query-devtools": "5.108.6",
     "@tanstack/react-router": "1.171.0",
     "@tanstack/react-router-devtools": "1.167.5",
-    "@tanstack/react-store": "0.11.4",
     "@tanstack/react-table": "9.3.1",
     "@tanstack/react-virtual": "3.14.32",
     "@tanstack/router-plugin": "1.170.1",
@@ -155,5 +154,99 @@
     "vite": "8.4.1",
     "vite-plugin-pwa": "2.0.0",
     "vitest": "5.1.2"
+  },
+  "peerDependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "@tanstack/react-form": "^1.33.6",
+    "@tanstack/react-query": "^5.108.6",
+    "@tanstack/react-router": "^1.171.0",
+    "@tanstack/react-table": "^9.3.1",
+    "@tanstack/react-virtual": "^3.14.32",
+    "@tanstack/react-devtools": "^0.10.15",
+    "@tanstack/react-form-devtools": "^0.2.35",
+    "@tanstack/react-query-devtools": "^5.108.6",
+    "@tanstack/react-router-devtools": "^1.167.5",
+    "@tanstack/router-plugin": "^1.170.1",
+    "@vitejs/plugin-react": "^6.3.1",
+    "@tailwindcss/vite": "^4.3.5",
+    "tailwindcss": "^4.3.5",
+    "vite": "^8.4.1",
+    "vite-plugin-pwa": "^2.0.0",
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.16.0",
+    "eslint-plugin-jsx-a11y": "^6.10.2",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.0",
+    "typescript-eslint": "^8.74.0",
+    "@types/react": "^19.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@tanstack/react-form": {
+      "optional": true
+    },
+    "@tanstack/react-query": {
+      "optional": true
+    },
+    "@tanstack/react-router": {
+      "optional": true
+    },
+    "@tanstack/react-table": {
+      "optional": true
+    },
+    "@tanstack/react-virtual": {
+      "optional": true
+    },
+    "@tanstack/react-devtools": {
+      "optional": true
+    },
+    "@tanstack/react-form-devtools": {
+      "optional": true
+    },
+    "@tanstack/react-query-devtools": {
+      "optional": true
+    },
+    "@tanstack/react-router-devtools": {
+      "optional": true
+    },
+    "@tanstack/router-plugin": {
+      "optional": true
+    },
+    "@vitejs/plugin-react": {
+      "optional": true
+    },
+    "@tailwindcss/vite": {
+      "optional": true
+    },
+    "tailwindcss": {
+      "optional": true
+    },
+    "vite": {
+      "optional": true
+    },
+    "vite-plugin-pwa": {
+      "optional": true
+    },
+    "@eslint/js": {
+      "optional": true
+    },
+    "eslint": {
+      "optional": true
+    },
+    "eslint-plugin-jsx-a11y": {
+      "optional": true
+    },
+    "eslint-plugin-react-hooks": {
+      "optional": true
+    },
+    "globals": {
+      "optional": true
+    },
+    "typescript-eslint": {
+      "optional": true
+    },
+    "@types/react": {
+      "optional": true
+    }
   }
 }
