@@ -15,6 +15,13 @@ pnpm verify:consumer   # packs the library and uses it in a new application
 commit; they are the review. They are kept per operating system, and only
 macOS has some so far.
 
+## The playground on GitHub Pages
+
+`.github/workflows/playground.yml` publishes the playground from `main`. Turn it
+on once: in the repository's Settings, Pages, choose "GitHub Actions" as the
+source, then run the workflow by hand. It gets the folder it is served from in
+`PLAYGROUND_BASE`, so links in the playground must go through the router.
+
 ## An application with a checkout
 
 Applications name a version in `package.json`. To try changes that are not

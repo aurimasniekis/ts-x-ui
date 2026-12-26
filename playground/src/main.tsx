@@ -7,7 +7,7 @@ import { routeTree } from './routeTree.gen'
 import { usePlaygroundTheme } from './theme-state'
 import './index.css'
 
-const router = createRouter({ ...routerDefaults, routeTree })
+const router = createRouter({ ...routerDefaults, routeTree, basepath: import.meta.env.BASE_URL })
 declare module '@tanstack/react-router' {
   interface Register {
     router: typeof router

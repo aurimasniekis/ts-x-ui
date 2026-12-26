@@ -13,6 +13,9 @@ is a running application made of both.
 > Version 0.1 is not published to npm yet. See
 > [Local development](docs/local-development.md) for using it from a checkout.
 
+The [playground](https://aurimasniekis.github.io/ts-x-ui/) shows every component
+with its code.
+
 ## Start
 
 ```sh
