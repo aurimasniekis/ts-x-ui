@@ -18,9 +18,13 @@ export const test = base.extend<{ noErrors: void }>({
 })
 export { expect }
 
+/** noViolations checks accessibility. Colours in the middle of a transition are not the page's colours, so it looks again before it fails. */
 export async function noViolations(page: Page) {
-  const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()
-  expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => `${n.target.join(' ')} ${n.failureSummary ?? ''}`).join('\n   ')}`)).toEqual([])
+  const violations = async () => {
+    const found = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()
+    return found.violations.map((v) => `${v.id}: ${v.nodes.map((n) => `${n.target.join(' ')} ${n.failureSummary ?? ''}`).join('\n   ')}`)
+  }
+  await expect.poll(violations, { timeout: 5000 }).toEqual([])
 }
 
 export const setMode = (page: Page, mode: 'dark' | 'light') => page.addInitScript((m) => localStorage.setItem('ts-x-ui.theme', JSON.stringify({ mode: m })), mode)
