@@ -1,0 +1,169 @@
+# Forms
+
+Four entries, so that an application only loads what it uses:
+
+| Entry | Holds | Needs |
+| --- | --- | --- |
+| `@aurimasniekis/ts-x-ui/inputs` | Combobox, dates, durations, secrets, uploads and other richer inputs | nothing more |
+| `@aurimasniekis/ts-x-ui/forms` | TanStack Form with bound fields, server errors, SchemaForm | `@tanstack/react-form` |
+| `@aurimasniekis/ts-x-ui/editor` | CodeEditor, JSONEditor, MarkdownEditor | the CodeMirror packages |
+| `@aurimasniekis/ts-x-ui/markdown` | Markdown, sanitised | `react-markdown`, `rehype-sanitize`, `remark-gfm` |
+
+All inputs are controlled with `value` and `onValueChange` (the plain text
+inputs of `components` keep the native `onChange`). None of the inputs know
+about forms, so they also work with plain state.
+
+## A form
+
+```tsx
+import { FormActions, serverSubmit, useAppForm } from '@aurimasniekis/ts-x-ui/forms'
+
+const form = useAppForm({
+  defaultValues: { name: '', url: '' },
+  ...serverSubmit((v: Values) => save.mutateAsync(v), ['name', 'url']),
+  onSubmit: close, // only once the server accepted
+})
+
+<form.AppForm>
+  <form.FormRoot>
+    <form.FormErrors />
+    <form.AppField name="name">{(f) => <f.TextField label="Name" required />}</form.AppField>
+    <form.AppField name="url">{(f) => <f.URLField label="Address" />}</form.AppField>
+    <FormActions>
+      <form.ResetButton />
+      <form.SubmitButton requireChanges />
+    </FormActions>
+  </form.FormRoot>
+</form.AppForm>
+```
+
+`useAppForm` returns TanStack's own form: `form.Field`, `form.Subscribe`,
+validators and `form.store` work as its documentation says. `withForm` and
+`withFieldGroup` split large forms.
+
+**Server errors.** `serverSubmit` sends the values as the submit validator.
+Messages of an `ApiError` for the listed fields appear at those fields;
+everything else appears in `FormErrors`. `submitTo` and `serverErrors` are the
+parts it is made of. An unexpected error shows a general sentence, never its
+own text. Use the parsed values you send, not the raw ones, when a schema
+library changes them.
+
+**Bound fields.** Text, Password, Textarea, URL, Cron, Color, Number, Duration,
+Date, Time, DateTime, NativeSelect, Select, Combobox, MultiSelect, Timezone,
+Tags, KeyValue, Secret, Retention, Radio, CheckboxGroup, Slider, Checkbox and
+Switch, each with `Field` at the end. They take `label`, `hint`, `required`
+and the other props of their control; `controlClassName` reaches the control.
+
+An unreadable duration is shown as wrong but its value is `undefined`; add a
+validator that refuses `undefined` when the field may not be left out.
+
+**Your own fields.** Wrap a control with `bindField` and make your own hook:
+
+```tsx
+const RegionField = bindField<string, RegionPickerProps>((control, props) => <RegionPicker {...props} {...control} />)
+
+export const { useAppForm } = createFormHook({
+  fieldContext, formContext, formComponents,
+  fieldComponents: { ...fieldComponents, RegionField },
+})
+```
+
+**Lists.** `FieldArray` draws the rows of a `mode="array"` field with buttons to
+add, remove and (with `sortable`) move them.
+
+**Unsaved changes.** `useUnsavedChanges(changed, useBlocker?)` asks before the
+page closes. The library does not import a router; pass a hook that blocks
+navigation. Define it outside the component, since it is called as a hook:
+
+```tsx
+const useRouteBlocker = (when: boolean) =>
+  useBlocker({ shouldBlockFn: () => when && !window.confirm('Leave without saving?') })
+```
+
+## Secrets
+
+The server never returns a secret, only `has_<name>`. `SecretInput` therefore
+has three outcomes, and starts with the first:
+
+| Value | Request | Effect |
+| --- | --- | --- |
+| `{ action: 'keep' }` | field left out | the stored secret stays |
+| `{ action: 'replace', value }` | `<name>: value` | it is replaced |
+| `{ action: 'clear' }` | `clear_<name>: true` | it is removed |
+
+```tsx
+<form.AppField name="token">{(f) => <f.SecretField label="Token" stored={hasSecret(hook, 'token')} />}</form.AppField>
+
+const { token, ...rest } = value
+send({ ...rest, ...secretFields('token', token) })
+```
+
+Replacing with an empty text keeps the secret: only the explicit "Remove"
+erases it. The input never claims to know the stored value.
+
+## Combobox
+
+```tsx
+<Combobox options={options} value={id} onValueChange={(id, option) => …} clearable />
+<Combobox load={(q, signal) => search(q, signal)} minChars={2} selectedOption={current} />
+```
+
+`load` is debounced, and its signal is aborted when the text changes. Give
+`selectedOption` when the chosen one may not be loaded yet. `renderOption`,
+`renderValue`, `renderEmpty`, `renderFooter`, `onCreate`, `classNames`, `slots`
+and `slotProps` change the look; `useCombobox` is the behaviour alone.
+`MultiSelect` takes the same options for several values.
+
+## Uploads
+
+`useFileUpload({ path, field, accept, maxSize, multiple })` sends through the
+API client of `ApiProvider` and gives `items`, `add`, `retry` and `remove`;
+hand it to `FileDropzone` as `uploads` with `onFiles={uploads.add}`. Without
+`field` the file itself is the body, with its name in `X-File-Name`
+(URI-encoded). `useUploads` takes any upload function. Type and size are
+checked for the user's sake; the server must check them again.
+
+## SchemaForm
+
+A form from a JSON Schema:
+
+```tsx
+const form = useSchemaForm({ schema, value, validate })
+<SchemaForm {...form.props} />
+const clean = await form.check() // undefined when errors are shown
+```
+
+- **Understood:** `type`, `enum`, `const`, `default`, `format`, ranges,
+  `pattern`, `required`, `readOnly`, `writeOnly`, nested objects, arrays of
+  scalars, enums and objects, local `$ref`, `allOf`, `if`/`then`/`else`,
+  `dependentRequired`, `dependentSchemas`.
+- **Edited as JSON in place:** everything else, such as `oneOf`. The editor is
+  loaded only when such a field appears.
+- **Validation:** `checkValue` finds what is plainly wrong. For a full check
+  pass `validate`, which may use any validator and answers messages by path
+  (`steps.0.name`). The server decides in the end; `fieldPath` turns its field
+  names into form paths.
+- **Hidden conditional fields** lose their value in `cleanValue`, so a field
+  that no longer applies is not sent.
+
+Hints in the schema, or by path in the `hints` prop when the schema is not
+yours: `x-widget`, `x-multiline`, `x-placeholder`, `x-unit`, `x-labels`,
+`x-hidden`, `x-order`, `x-columns` (on an object) and `x-span` (on a field).
+
+Widgets are looked up by `x-widget`, then `format`, then the kind of the
+schema. Built in: `string text secret number integer boolean enum choices list
+tags json markdown duration date time date-time uri url color cron timezone`.
+Add or replace them with the `widgets` prop, or for a whole application with
+`SchemaWidgetsProvider`. The `fields` prop replaces or wraps a single field
+by path (`steps.*.name` for any row) and gets the default as `children`.
+
+A `writeOnly` text is a password field whose empty value is left out. For the
+three outcomes of a stored secret, use `SecretInput` in a widget of your own.
+
+## Editors
+
+`CodeEditor` (`json`, `markdown`, `text`) takes its colours from CSS variables
+and hands the page's CSP nonce to CodeMirror. `JSONEditor` holds a parsed value
+and keeps the last valid one while the text is broken. `MarkdownEditor` loads
+the renderer with the first preview. Load editors with `React.lazy` in routes
+that are opened often; `@aurimasniekis/ts-x-ui/forms` already does.

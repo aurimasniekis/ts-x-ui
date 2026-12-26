@@ -1,14 +1,23 @@
-import ReactMarkdown from 'react-markdown'
+import ReactMarkdown, { type Components } from 'react-markdown'
 import rehypeSanitize from 'rehype-sanitize'
 import remarkGfm from 'remark-gfm'
 import { cn } from '../core/cn.js'
+import { useThemeClasses } from '../theme/parts.js'
+
+export interface MarkdownProps {
+  source: string
+  className?: string
+  /** Replaces how single elements are drawn, on top of the defaults here. */
+  components?: Components
+}
 
 /**
  * Markdown renders untrusted GitHub-flavoured Markdown: no raw HTML, and no
  * remote images, which would tell their server who is looking. An image
  * becomes a link.
  */
-export function Markdown({ source, className }: { source: string; className?: string }) {
+export function Markdown({ source, className, components }: MarkdownProps) {
+  const themed = useThemeClasses('Markdown')
   return (
     <div
       className={cn(
@@ -18,9 +27,10 @@ export function Markdown({ source, className }: { source: string; className?: st
         '[&_.contains-task-list]:list-none [&_.contains-task-list]:pl-0 [&_.task-list-item_input]:mr-2 [&_.task-list-item_input]:accent-[var(--accent-primary)]',
         '[&_a]:text-accent-fg [&_a]:underline [&_a]:decoration-accent/40 [&_a]:underline-offset-2',
         '[&_code]:rounded-xs [&_code]:bg-surface-hover [&_code]:px-1 [&_code]:py-px [&_code]:font-mono [&_code]:text-[12.5px]',
-        '[&_pre]:my-3 [&_pre]:overflow-x-auto [&_pre]:rounded-md [&_pre]:border [&_pre]:border-subtle [&_pre]:bg-canvas [&_pre]:p-3 [&_pre]:leading-5 [&_pre_code]:bg-transparent [&_pre_code]:p-0',
+        '[&_pre]:my-3 [&_pre]:overflow-x-auto [&_pre]:rounded-md [&_pre]:border [&_pre]:border-subtle [&_pre]:bg-code [&_pre]:p-3 [&_pre]:leading-5 [&_pre_code]:bg-transparent [&_pre_code]:p-0',
         '[&_blockquote]:my-3 [&_blockquote]:border-l-2 [&_blockquote]:border-strong [&_blockquote]:pl-3 [&_blockquote]:text-secondary [&_hr]:my-4 [&_hr]:border-subtle',
         '[&_td]:border [&_td]:border-subtle [&_td]:px-2 [&_td]:py-1 [&_th]:border [&_th]:border-subtle [&_th]:bg-surface-hover [&_th]:px-2 [&_th]:py-1 [&_th]:text-left [&_th]:font-medium',
+        themed,
         className,
       )}
     >
@@ -47,10 +57,17 @@ export function Markdown({ source, className }: { source: string; className?: st
               <table className="text-[13px]">{children}</table>
             </div>
           ),
+          ...components,
         }}
       >
         {source}
       </ReactMarkdown>
     </div>
   )
+}
+
+declare module '../theme/registry.js' {
+  interface ComponentThemes {
+    Markdown: ComponentTheme<MarkdownProps, 'root'>
+  }
 }
