@@ -127,6 +127,24 @@ For another frame, use the parts. What you leave out takes no room:
 
 `useSidebar()` reads and changes its state.
 
+## Which link is marked
+
+A link of the library (`NavLink`, the sidebar, the tab bar) has
+`data-status="active"` and `aria-current="page"` on its address and on the pages
+below it. With `exact` it has them on the address alone; `/` is always exact.
+Search parameters and the hash do not count. A navigation item with `match` is
+marked on those addresses too. An address may be written encoded
+(`/guide/caf%C3%A9`) or not.
+
+`tabListClass` and `tabClass` give a row of links the look of tabs:
+
+```tsx
+<nav aria-label="Guide" className={tabListClass}>
+  <NavLink to="/guide" exact className={tabClass}>Overview</NavLink>
+  <NavLink to="/guide/timeline" className={tabClass}>Timeline</NavLink>
+</nav>
+```
+
 ## Pages
 
 | Layout | For |

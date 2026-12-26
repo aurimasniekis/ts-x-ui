@@ -1,6 +1,7 @@
 import * as React from 'react'
 import { Archive, Bot, Copy, Inbox, Plus, Settings, Trash2 } from 'lucide-react'
 import * as UI from '@aurimasniekis/ts-x-ui'
+import { NavLink } from '@aurimasniekis/ts-x-ui/navigation'
 import { bool, number, Row, Stack, story, text, variants } from '../story'
 
 const { Button, IconButton, Card, Badge, Chip, Text, Heading } = UI
@@ -228,7 +229,7 @@ export default [
     id: 'navigation',
     group: 'Navigation',
     title: 'Tabs, Segmented, Accordion',
-    description: 'Switches between parts of one page.',
+    description: 'Switches between parts of one page, and links that look like tabs for separate pages.',
     render: function Nav() {
       const [v, setV] = React.useState<'list' | 'board'>('list')
       return (
@@ -241,6 +242,18 @@ export default [
             <UI.Tabs.Content value="a" className="pt-3">The overview</UI.Tabs.Content>
             <UI.Tabs.Content value="b" className="pt-3">The runs</UI.Tabs.Content>
           </UI.Tabs>
+          <nav aria-label="Pages that look like tabs" className={UI.tabListClass}>
+            {/* Without `exact` this one would be marked on every page below it. */}
+            <NavLink to="/components" exact className={UI.tabClass}>
+              All components
+            </NavLink>
+            <NavLink to="/components/navigation" className={UI.tabClass}>
+              This page
+            </NavLink>
+            <NavLink to="/theme" className={UI.tabClass}>
+              Theme
+            </NavLink>
+          </nav>
           <Row>
             <UI.Segmented label="View" value={v} onValueChange={setV} options={[{ value: 'list', label: 'List' }, { value: 'board', label: 'Board' }]} />
           </Row>

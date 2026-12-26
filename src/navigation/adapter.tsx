@@ -28,10 +28,20 @@ export interface NavigationBlocker {
   reset: () => void
 }
 
+// A router's path is decoded and an address usually is not. A `%` that starts no character stays.
+const plain = (path: string) =>
+  path.replace(/(%[\da-f]{2})+/gi, (run) => {
+    try {
+      return decodeURI(run)
+    } catch {
+      return run
+    }
+  }).replace(/\/$/, '') || '/'
+
 /** isActive is true on the address and, unless `exact`, below it. */
 export function isActive(pathname: string, to: string, exact?: boolean): boolean {
-  const path = to.split(/[?#]/)[0]!.replace(/\/$/, '') || '/'
-  const here = pathname.replace(/\/$/, '') || '/'
+  const path = plain(to.split(/[?#]/)[0]!)
+  const here = plain(pathname)
   return here === path || (!exact && path !== '/' && here.startsWith(`${path}/`))
 }
 

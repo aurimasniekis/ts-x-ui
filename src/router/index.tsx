@@ -15,7 +15,9 @@ function RouterLink({ to, exact, ...props }: NavLinkProps) {
   const [address = '', hash] = to.split('#')
   const [path, query] = address.split('?')
   const search = query ? defaultParseSearch(`?${query}`) : undefined
-  return <Anchor to={path} search={search} hash={hash} activeProps={{}} data-status={active ? 'active' : undefined} aria-current={active ? 'page' : undefined} {...props} />
+  // TanStack marks a link by its own rule, over the props given here. These options make it the rule of `isActive`.
+  const activeOptions = { exact: !!exact, includeSearch: false }
+  return <Anchor to={path} search={search} hash={hash} activeOptions={activeOptions} activeProps={{}} data-status={active ? 'active' : undefined} aria-current={active ? 'page' : undefined} {...props} />
 }
 
 function useBlocker(dirty: boolean) {

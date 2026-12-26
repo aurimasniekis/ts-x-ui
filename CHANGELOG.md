@@ -5,6 +5,10 @@ below 1.0, a minor version can break things; such changes are marked.
 
 ## Unreleased
 
+- Fixed: with TanStack Router, a link with `exact` (and a navigation item that is
+  exact) is no longer marked as active on the pages below its address.
+- Fixed: a navigation item's `match`, the tab bar's "More" and links without a
+  router find addresses with encoded characters, such as `caf%C3%A9`.
 - One time zone for the times on a page: `TimeZoneProvider`, `useTimeFormat`,
   `useTimeZone` and, without React, `timeFormat(zone)`. `AuthProvider` takes the
   zone from the server (`timezone` of `GET /features`). `RelativeTime` and the
