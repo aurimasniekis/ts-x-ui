@@ -1,9 +1,9 @@
 import * as React from 'react'
-import { ChevronRight } from 'lucide-react'
-import { renderIcon } from '../components/feedback.js'
+import { ChevronRight, Lock } from 'lucide-react'
+import { EmptyState, renderIcon } from '../components/feedback.js'
 import { useIsMobile } from '../core/platform.js'
 import { NavLink, useNavigation } from '../navigation/adapter.js'
-import { usePermissions } from '../permissions/index.js'
+import { meets, usePermissions } from '../permissions/index.js'
 import { splitParts, useComponentProps, useParts, type Customizable } from '../theme/parts.js'
 import { SettingsContext } from './page.js'
 import type { SettingsRegistry } from './registry.js'
@@ -98,6 +98,8 @@ export interface SettingsLayoutProps extends Customizable<SettingsLayoutPart> {
   nav?: React.ReactNode
   /** Replaces the list on phones. */
   index?: React.ReactNode
+  /** Shown instead of a registered page whose permission or feature is missing. */
+  forbidden?: React.ReactNode
   className?: string
   /** The open page: the router's outlet. */
   children?: React.ReactNode
@@ -105,13 +107,15 @@ export interface SettingsLayoutProps extends Customizable<SettingsLayoutPart> {
 
 /** SettingsLayout puts the navigation beside the open page. On phones the navigation is a page of its own. */
 export function SettingsLayout(given: SettingsLayoutProps) {
-  const [custom, { registry, basePath = '/settings', title = 'Settings', account, navBefore, navAfter, nav, index, children }] = splitParts(useComponentProps('SettingsLayout', given))
+  const [custom, { registry, basePath = '/settings', title = 'Settings', account, navBefore, navAfter, nav, index, forbidden, children }] = splitParts(useComponentProps('SettingsLayout', given))
   const part = useParts<SettingsLayoutPart, object>('SettingsLayout', custom)
   const { usePathname, navigate } = useNavigation()
   const { access } = usePermissions()
   const pathname = usePathname()
   const mobile = useIsMobile()
   const atBase = pathname.replace(/\/$/, '') === basePath.replace(/\/$/, '')
+  const open = registry.find(pathname)
+  const allowed = !open || meets(access, open)
   const first = registry.visible(access)[0]?.pages[0]?.to
   React.useEffect(() => {
     if (atBase && !mobile && first) navigate(first, { replace: true })
@@ -124,7 +128,7 @@ export function SettingsLayout(given: SettingsLayoutProps) {
         'div',
         { className: 'flex w-full items-start gap-10 px-4 pt-4 pb-(--space-section) sm:px-6 md:pt-(--space-page-top) lg:px-(--space-page-x)' },
         part('aside', 'aside', { className: 'sticky top-[calc(var(--shell-top,0px)+1.5rem)] max-h-[calc(100dvh-var(--shell-top,0px)-3rem)] w-(--settings-nav-width) shrink-0 overflow-y-auto max-md:hidden' }, navBefore, nav ?? <SettingsNav key="nav" registry={registry} label={title} />, navAfter),
-        part('content', 'div', { className: 'min-w-0 flex-1 md:max-w-[1080px]' }, atBase ? (mobile ? (index ?? <SettingsIndex key="index" registry={registry} title={title} account={account} />) : null) : children),
+        part('content', 'div', { className: 'min-w-0 flex-1 md:max-w-[1080px]' }, atBase ? (mobile ? (index ?? <SettingsIndex key="index" registry={registry} title={title} account={account} />) : null) : allowed ? children : (forbidden ?? <EmptyState key="forbidden" icon={Lock} title="You may not open this page" description="Ask an administrator if you need it, or it is turned off on this server." />)),
       )}
     </SettingsContext.Provider>
   )

@@ -15,6 +15,7 @@ import { Route as ThemeRouteImport } from './routes/theme'
 import { Route as ComponentsIdRouteImport } from './routes/components.$id'
 import { Route as ScreensCalendarRouteImport } from './routes/screens.calendar'
 import { Route as ScreensLoginRouteImport } from './routes/screens.login'
+import { Route as ScreensStorageRouteImport } from './routes/screens.storage'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -46,6 +47,11 @@ const ScreensLoginRoute = ScreensLoginRouteImport.update({
   path: '/screens/login',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ScreensStorageRoute = ScreensStorageRouteImport.update({
+  id: '/screens/storage',
+  path: '/screens/storage',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -54,6 +60,7 @@ export interface FileRoutesByFullPath {
   '/components/$id': typeof ComponentsIdRoute
   '/screens/calendar': typeof ScreensCalendarRoute
   '/screens/login': typeof ScreensLoginRoute
+  '/screens/storage': typeof ScreensStorageRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -62,6 +69,7 @@ export interface FileRoutesByTo {
   '/components/$id': typeof ComponentsIdRoute
   '/screens/calendar': typeof ScreensCalendarRoute
   '/screens/login': typeof ScreensLoginRoute
+  '/screens/storage': typeof ScreensStorageRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -71,6 +79,7 @@ export interface FileRoutesById {
   '/components/$id': typeof ComponentsIdRoute
   '/screens/calendar': typeof ScreensCalendarRoute
   '/screens/login': typeof ScreensLoginRoute
+  '/screens/storage': typeof ScreensStorageRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -81,6 +90,7 @@ export interface FileRouteTypes {
     | '/components/$id'
     | '/screens/calendar'
     | '/screens/login'
+    | '/screens/storage'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -89,6 +99,7 @@ export interface FileRouteTypes {
     | '/components/$id'
     | '/screens/calendar'
     | '/screens/login'
+    | '/screens/storage'
   id:
     | '__root__'
     | '/'
@@ -97,6 +108,7 @@ export interface FileRouteTypes {
     | '/components/$id'
     | '/screens/calendar'
     | '/screens/login'
+    | '/screens/storage'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -106,6 +118,7 @@ export interface RootRouteChildren {
   ComponentsIdRoute: typeof ComponentsIdRoute
   ScreensCalendarRoute: typeof ScreensCalendarRoute
   ScreensLoginRoute: typeof ScreensLoginRoute
+  ScreensStorageRoute: typeof ScreensStorageRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -152,6 +165,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ScreensLoginRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/screens/storage': {
+      id: '/screens/storage'
+      path: '/screens/storage'
+      fullPath: '/screens/storage'
+      preLoaderRoute: typeof ScreensStorageRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -162,6 +182,7 @@ const rootRouteChildren: RootRouteChildren = {
   ComponentsIdRoute: ComponentsIdRoute,
   ScreensCalendarRoute: ScreensCalendarRoute,
   ScreensLoginRoute: ScreensLoginRoute,
+  ScreensStorageRoute: ScreensStorageRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

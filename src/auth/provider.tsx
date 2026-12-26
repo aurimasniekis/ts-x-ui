@@ -7,6 +7,7 @@ import { Center } from '../components/layout.js'
 import { Spinner } from '../components/spinner.js'
 import { announce } from '../core/announce.js'
 import { useNavigation } from '../navigation/adapter.js'
+import { AppInfoProvider, useAppInfo } from '../navigation/app-info.js'
 import { AccessProvider, usePermissions, type Access, type Requirement } from '../permissions/index.js'
 import { clearUserData, goxAuth, serverInfoQuery, sessionQuery, signInHref, storeSession, type AuthAdapter, type Me } from './adapter.js'
 import { AuthContext, useAuth, type Auth, type AuthStatus } from './context.js'
@@ -108,14 +109,20 @@ export function AuthProvider({ children, adapter: own, features, loginPath = '/s
     }),
     [adapter, status, me, info.data, info.isPending, session.error, refetch, store, signOut, expired, signedIn, left, loginPath, reauth],
   )
+  // An installation may have a name of its own.
+  const given = useAppInfo()
+  const name = info.data?.name
+  const app = React.useMemo(() => (name ? { ...given, name } : given), [given, name])
   const access = React.useMemo<Access | undefined>(() => (signedIn ? { grants: me?.permissions ?? [], features: { ...info.data?.features, ...features } } : undefined), [signedIn, me, info.data, features])
   return (
     <AuthContext.Provider value={value}>
       <AccessProvider value={access}>
         <MutationGuardContext.Provider value={reauth.guard}>
-          {children}
-          {reauthDialog}
-          {expiredDialog}
+          <AppInfoProvider app={app}>
+            {children}
+            {reauthDialog}
+            {expiredDialog}
+          </AppInfoProvider>
         </MutationGuardContext.Provider>
       </AccessProvider>
     </AuthContext.Provider>

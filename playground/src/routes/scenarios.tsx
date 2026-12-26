@@ -48,13 +48,16 @@ function Scenarios() {
       <Scenario id="cards" title="A list of cards from the table's logic" how="useDataTable without any of its markup.">
         <CardList />
       </Scenario>
-      <Scenario id="screens" title="Whole screens" how="A different shell and a sign-in page, from the same parts.">
+      <Scenario id="screens" title="Whole screens" how="A different shell, a sign-in page and a settings page, from the same parts.">
         <div className="flex gap-3">
           <Button asChild>
             <Link to="/screens/calendar">Calendar shell</Link>
           </Button>
           <Button asChild>
             <Link to="/screens/login">Sign-in page</Link>
+          </Button>
+          <Button asChild>
+            <Link to="/screens/storage">Storage settings</Link>
           </Button>
         </div>
       </Scenario>

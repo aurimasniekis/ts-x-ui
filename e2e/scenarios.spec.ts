@@ -58,3 +58,18 @@ test('the theme editor changes and exports the theme', async ({ page }) => {
   await page.reload()
   await expect.poll(() => page.evaluate(() => document.documentElement.style.getPropertyValue('--accent-primary'))).toBe('#dc2626')
 })
+
+test('a storage page changed by its application', async ({ page }) => {
+  await page.goto('/screens/storage')
+  await expect(page.getByRole('button', { name: 'Archive now' })).toHaveCount(1)
+  await expect(page).toHaveScreenshot('storage.png')
+  await noViolations(page)
+  await page.getByRole('button', { name: 'Clean up Recordings' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('button', { name: 'Check what would go' }).click()
+  const remove = dialog.getByRole('button', { name: /^Remove 1/ })
+  await expect(remove).toBeDisabled()
+  await dialog.getByLabel('Type Recordings to confirm').fill('Recordings')
+  await remove.click()
+  await expect(page.getByText(/Recordings: 1.204 removed/)).toBeVisible()
+})
