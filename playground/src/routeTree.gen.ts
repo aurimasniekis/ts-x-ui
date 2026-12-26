@@ -13,6 +13,8 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as ScenariosRouteImport } from './routes/scenarios'
 import { Route as ThemeRouteImport } from './routes/theme'
 import { Route as ComponentsIdRouteImport } from './routes/components.$id'
+import { Route as ScreensCalendarRouteImport } from './routes/screens.calendar'
+import { Route as ScreensLoginRouteImport } from './routes/screens.login'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -34,18 +36,32 @@ const ComponentsIdRoute = ComponentsIdRouteImport.update({
   path: '/components/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ScreensCalendarRoute = ScreensCalendarRouteImport.update({
+  id: '/screens/calendar',
+  path: '/screens/calendar',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ScreensLoginRoute = ScreensLoginRouteImport.update({
+  id: '/screens/login',
+  path: '/screens/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/scenarios': typeof ScenariosRoute
   '/theme': typeof ThemeRoute
   '/components/$id': typeof ComponentsIdRoute
+  '/screens/calendar': typeof ScreensCalendarRoute
+  '/screens/login': typeof ScreensLoginRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/scenarios': typeof ScenariosRoute
   '/theme': typeof ThemeRoute
   '/components/$id': typeof ComponentsIdRoute
+  '/screens/calendar': typeof ScreensCalendarRoute
+  '/screens/login': typeof ScreensLoginRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -53,13 +69,34 @@ export interface FileRoutesById {
   '/scenarios': typeof ScenariosRoute
   '/theme': typeof ThemeRoute
   '/components/$id': typeof ComponentsIdRoute
+  '/screens/calendar': typeof ScreensCalendarRoute
+  '/screens/login': typeof ScreensLoginRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/scenarios' | '/theme' | '/components/$id'
+  fullPaths:
+    | '/'
+    | '/scenarios'
+    | '/theme'
+    | '/components/$id'
+    | '/screens/calendar'
+    | '/screens/login'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/scenarios' | '/theme' | '/components/$id'
-  id: '__root__' | '/' | '/scenarios' | '/theme' | '/components/$id'
+  to:
+    | '/'
+    | '/scenarios'
+    | '/theme'
+    | '/components/$id'
+    | '/screens/calendar'
+    | '/screens/login'
+  id:
+    | '__root__'
+    | '/'
+    | '/scenarios'
+    | '/theme'
+    | '/components/$id'
+    | '/screens/calendar'
+    | '/screens/login'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -67,6 +104,8 @@ export interface RootRouteChildren {
   ScenariosRoute: typeof ScenariosRoute
   ThemeRoute: typeof ThemeRoute
   ComponentsIdRoute: typeof ComponentsIdRoute
+  ScreensCalendarRoute: typeof ScreensCalendarRoute
+  ScreensLoginRoute: typeof ScreensLoginRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -99,6 +138,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ComponentsIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/screens/calendar': {
+      id: '/screens/calendar'
+      path: '/screens/calendar'
+      fullPath: '/screens/calendar'
+      preLoaderRoute: typeof ScreensCalendarRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/screens/login': {
+      id: '/screens/login'
+      path: '/screens/login'
+      fullPath: '/screens/login'
+      preLoaderRoute: typeof ScreensLoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -107,6 +160,8 @@ const rootRouteChildren: RootRouteChildren = {
   ScenariosRoute: ScenariosRoute,
   ThemeRoute: ThemeRoute,
   ComponentsIdRoute: ComponentsIdRoute,
+  ScreensCalendarRoute: ScreensCalendarRoute,
+  ScreensLoginRoute: ScreensLoginRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

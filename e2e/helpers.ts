@@ -6,6 +6,8 @@ export const test = base.extend<{ noErrors: void }>({
   noErrors: [
     async ({ page }, use) => {
       const errors: string[] = []
+      // Relative times and previews of schedules must not change from day to day.
+      await page.clock.setFixedTime('2026-01-06T09:30:00Z')
       page.on('pageerror', (e) => errors.push(e.message))
       page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
       await use()

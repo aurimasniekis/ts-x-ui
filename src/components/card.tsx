@@ -27,7 +27,7 @@ export interface CardProps extends Omit<React.ComponentProps<'div'>, 'title'>, C
   level?: 2 | 3 | 4 | 5 | 6
 }
 
-const variants: Record<keyof CardVariants, string> = {
+const variants: Partial<Record<keyof CardVariants, string>> = {
   surface: 'border-card-line bg-card',
   elevated: 'border-default bg-elevated shadow-card',
   outline: 'border-default bg-transparent',

@@ -206,29 +206,6 @@ export function EditorLayout({ toolbar, children, inspector, className }: { tool
   )
 }
 
-/** The page around a sign-in form: centred, optionally with something beside it. */
-export function AuthLayout({ children, logo, title, description, footer, side, background, className }: { children: React.ReactNode; logo?: React.ReactNode; title?: React.ReactNode; description?: React.ReactNode; footer?: React.ReactNode; /** Fills the left half from the desktop width on. */ side?: React.ReactNode; background?: React.ReactNode; className?: string }) {
-  return (
-    <div className={cn('relative isolate grid min-h-dvh bg-canvas text-primary', side && 'lg:grid-cols-2', className)}>
-      {background && (
-        <div aria-hidden="true" className="absolute inset-0 -z-10 overflow-hidden">
-          {background}
-        </div>
-      )}
-      {side && <div className="relative overflow-hidden border-r border-subtle bg-sidebar max-lg:hidden">{side}</div>}
-      <main className="flex min-w-0 flex-col items-center justify-center px-4 py-10">
-        <div className="w-full max-w-(--dialog-width-sm)">
-          {logo && <div className="mb-6 flex justify-center">{logo}</div>}
-          {title && <h1 className="text-center text-title text-primary">{title}</h1>}
-          {description && <p className="mt-1.5 text-center text-[13px] leading-5 text-muted">{description}</p>}
-          <div className={cn((title || description) && 'mt-6')}>{children}</div>
-          {footer && <div className="mt-6 text-center text-meta font-normal text-muted">{footer}</div>}
-        </div>
-      </main>
-    </div>
-  )
-}
-
 declare module '../theme/registry.js' {
   interface ComponentThemes {
     PageHeader: ComponentTheme<PageHeaderProps, PageHeaderPart>

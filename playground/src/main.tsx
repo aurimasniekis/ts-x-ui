@@ -5,7 +5,6 @@ import { createRouter, RouterProvider } from '@tanstack/react-router'
 import { mockClient } from './mock'
 import { routeTree } from './routeTree.gen'
 import { usePlaygroundTheme } from './theme-state'
-import { ThemeProvider } from '@aurimasniekis/ts-x-ui/theme'
 import './index.css'
 
 const router = createRouter({ ...routerDefaults, routeTree })
@@ -15,17 +14,12 @@ declare module '@tanstack/react-router' {
   }
 }
 
-/** The theme that the editor changes applies to the whole playground. */
-function Themed() {
-  const { theme, density } = usePlaygroundTheme()
-  return (
-    <ThemeProvider theme={theme} density={density}>
-      <RouterProvider router={router} />
-    </ThemeProvider>
-  )
-}
-
-createApplication({ app: { name: 'ts-x-ui', description: 'Component playground', logo: <Logo /> }, client: mockClient, queryClient: createQueryClient(), render: () => <Themed /> }).mount()
+createApplication({ app: { name: 'ts-x-ui', description: 'Component playground', logo: <Logo /> }, client: mockClient, queryClient: createQueryClient(), // The theme that the editor changes applies to the whole playground.
+  theme: () => {
+    const { theme, density } = usePlaygroundTheme()
+    return { theme, density }
+  },
+  render: () => <RouterProvider router={router} /> }).mount()
 
 function Logo() {
   return (

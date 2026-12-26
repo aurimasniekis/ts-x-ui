@@ -14,13 +14,22 @@ import { ThemeProvider, type ThemeProviderProps } from '../theme/provider.js'
 
 export { cspNonce } from '../core/csp.js'
 
+type ThemeOptions = Omit<ThemeProviderProps, 'children'>
+
+function HookedTheme({ use, children }: { use: () => ThemeOptions; children: React.ReactNode }) {
+  return <ThemeProvider {...use()}>{children}</ThemeProvider>
+}
+
 export interface ApplicationOptions {
   app: AppInfo
   /** From createClient. */
   client: BaseClient
   queryClient?: QueryClient
-  /** Props of the ThemeProvider: theme, defaultMode, storage … */
-  theme?: Omit<ThemeProviderProps, 'children'>
+  /**
+   * Props of the ThemeProvider: theme, defaultMode, storage … A function is
+   * called while rendering and may use hooks, for a theme that people choose.
+   */
+  theme?: ThemeOptions | (() => ThemeOptions)
   /** Prefix of the keys in localStorage (default: the name in lower case). */
   storageNamespace?: string
   /** Adds the application's own providers, inside the library's. */
@@ -32,19 +41,20 @@ export interface ApplicationOptions {
 /** ApplicationProviders is what createApplication wraps around the application, for one that renders itself. */
 export function ApplicationProviders({ app, client, queryClient, theme, storageNamespace, providers, toaster = <Toaster />, children }: ApplicationOptions & { children: React.ReactNode }) {
   const [qc] = React.useState(() => queryClient ?? createQueryClient())
+  const inside = (
+    <TooltipGroup>
+      <ConfirmProvider>
+        {providers ? providers(children) : children}
+        {toaster}
+      </ConfirmProvider>
+    </TooltipGroup>
+  )
   return (
     <QueryClientProvider client={qc}>
       <ApiProvider client={client}>
         <AppInfoProvider app={app}>
           <PreferencesNamespace name={storageNamespace ?? app.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}>
-            <ThemeProvider {...theme}>
-              <TooltipGroup>
-                <ConfirmProvider>
-                  {providers ? providers(children) : children}
-                  {toaster}
-                </ConfirmProvider>
-              </TooltipGroup>
-            </ThemeProvider>
+            {typeof theme === 'function' ? <HookedTheme use={theme}>{inside}</HookedTheme> : <ThemeProvider {...theme}>{inside}</ThemeProvider>}
           </PreferencesNamespace>
         </AppInfoProvider>
       </ApiProvider>

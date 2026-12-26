@@ -1,0 +1,60 @@
+import { expect, noViolations, setMode, test } from './helpers'
+
+for (const mode of ['dark', 'light'] as const)
+  test(`every customization in ${mode}`, async ({ page }) => {
+    await setMode(page, mode)
+    await page.goto('/scenarios')
+    for (const id of ['theme', 'table', 'combobox', 'card', 'chart', 'cards']) await expect(page.getByTestId(`scenario-${id}`)).toHaveScreenshot(`scenario-${id}-${mode}.png`)
+    await noViolations(page)
+  })
+
+test('a customized table keeps its behaviour', async ({ page }) => {
+  await page.goto('/scenarios')
+  const s = page.getByTestId('scenario-table')
+  await s.getByPlaceholder('Find an agent').fill('gard')
+  await expect(s.getByRole('rowheader').first()).toContainText('gardener')
+  await expect(s.getByRole('row').nth(1)).toHaveAttribute('data-status', /.+/)
+  const tokens = s.getByRole('columnheader', { name: 'Tokens' })
+  await expect(tokens).toHaveAttribute('aria-sort', 'descending')
+  await tokens.getByRole('button').click()
+  await expect(tokens).not.toHaveAttribute('aria-sort', 'descending')
+})
+
+test('a customized picker works with the keyboard', async ({ page }) => {
+  await page.goto('/scenarios')
+  const box = page.getByRole('combobox', { name: 'Provider' })
+  await box.click()
+  await expect(page.getByRole('listbox')).toHaveScreenshot('picker-open.png')
+  await box.fill('machine')
+  await page.keyboard.press('Enter')
+  await expect(box).toHaveValue('On this machine')
+})
+
+test('another shell', async ({ page }) => {
+  await page.goto('/screens/calendar')
+  await expect(page.getByRole('heading', { name: 'January 2026' })).toBeVisible()
+  await expect(page).toHaveScreenshot('calendar.png')
+  await noViolations(page)
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.getByRole('button', { name: 'Open navigation' }).click()
+  await expect(page.getByRole('dialog').getByRole('link', { name: /Requests/ })).toBeVisible()
+})
+
+test('another sign-in page', async ({ page }) => {
+  await page.goto('/screens/login')
+  await expect(page.getByRole('heading', { name: 'Welcome to Harbour' })).toBeVisible()
+  await expect(page).toHaveScreenshot('login.png')
+  await noViolations(page)
+})
+
+test('the theme editor changes and exports the theme', async ({ page }) => {
+  await page.goto('/theme')
+  await page.getByRole('textbox', { name: 'Brand colour', exact: true }).fill('#dc2626')
+  await expect.poll(() => page.evaluate(() => document.documentElement.style.getPropertyValue('--accent-primary'))).toBe('#dc2626')
+  await expect(page).toHaveScreenshot('theme-editor.png')
+  await noViolations(page)
+  await page.getByRole('tab', { name: 'createTheme' }).click()
+  await expect(page.getByText('brand: "#dc2626"')).toBeVisible()
+  await page.reload()
+  await expect.poll(() => page.evaluate(() => document.documentElement.style.getPropertyValue('--accent-primary'))).toBe('#dc2626')
+})
