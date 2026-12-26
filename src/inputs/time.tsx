@@ -107,6 +107,26 @@ const inputText = (y: number, m: number, d: number, h: number, min: number) => {
   return `${p(y, 4)}-${p(m)}-${p(d)}T${p(h)}:${p(min)}`
 }
 
+/**
+ * fieldText is toZoneInput for a field with a step: seconds, and below them,
+ * when the step asks for them. Zeros are left out as the browser does, or
+ * writing the field again would make it forget the digits typed so far.
+ */
+function fieldText(iso: string | undefined, timeZone: string | undefined, step: InputProps['step']): string {
+  const text = toZoneInput(iso, timeZone)
+  const seconds = step === 'any' ? Number.NaN : Number(step ?? 60)
+  // As the browser reads it: a step that is no positive number is the minute.
+  if (!text || !(step === 'any' || (seconds > 0 && seconds % 60 !== 0))) return text
+  const at = new Date(iso!)
+  const zone = timeFormatIn(timeZone).timeZone
+  const s = zone ? zoned(at.getTime(), zone).s : at.getSeconds()
+  // Offsets are whole seconds, so these are the same in every zone.
+  const ms = Number.isInteger(seconds) ? 0 : at.getUTCMilliseconds()
+  if (!s && !ms) return text
+  const two = String(s).padStart(2, '0')
+  return ms ? `${text}:${two}.${String(ms).padStart(3, '0').replace(/0+$/, '')}` : `${text}:${two}`
+}
+
 /** toLocalInput writes an instant for <input type="datetime-local"> in the browser's zone. For another one there is toZoneInput. */
 export function toLocalInput(iso: string | undefined): string {
   const d = iso ? new Date(iso) : undefined
@@ -167,7 +187,8 @@ const sameInstant = (a: string | undefined, b: string | undefined) => Object.is(
  * Every change is reported at once, a time that summer time skips as the one it
  * moves to. The field shows the moved time when it is left or Enter is pressed:
  * half of a time can be in the skipped hour, and a browser forgets the digits
- * typed so far when the field is written.
+ * typed so far when the field is written. It shows seconds when `step` asks for
+ * them; stored ones are kept either way.
  */
 export function DateTimeInput({ value, onValueChange, min, max, timeZone, className, onBlur, onKeyDown, ...props }: DateTimeInputProps) {
   const id = React.useId()
@@ -183,16 +204,22 @@ export function DateTimeInput({ value, onValueChange, min, max, timeZone, classN
   const settle = () => {
     if (typed) setLast(value ? { ...typed, text: undefined } : undefined)
   }
+  // A field that is disabled while it has the focus is left too, but React hears no blur of it.
+  // The element is asked, because a fieldset around it can disable it as well.
+  const box = React.useRef<HTMLDivElement>(null)
+  React.useLayoutEffect(() => {
+    if (typed?.text !== undefined && box.current?.querySelector('input:disabled')) settle()
+  })
   // The elements stay the same when a zone arrives, or the field would lose the focus and a half-typed time.
   return (
-    <div className={foreign ? cn('flex flex-col gap-1.5', className) : 'contents'}>
+    <div ref={box} className={foreign ? cn('flex flex-col gap-1.5', className) : 'contents'}>
       <Input
         {...props}
         className={foreign ? undefined : className}
         type="datetime-local"
-        min={toZoneInput(min, zone) || undefined}
-        max={toZoneInput(max, zone) || undefined}
-        value={typed?.text ?? toZoneInput(value, zone)}
+        min={fieldText(min, zone, props.step) || undefined}
+        max={fieldText(max, zone, props.step) || undefined}
+        value={typed?.text ?? fieldText(value, zone, props.step)}
         onChange={(e) => {
           const next = fromZoneInput(e.target.value, zone)
           // A change without the focus, such as from an extension, is not followed by leaving the field. On the button of the calendar :focus does not match.
