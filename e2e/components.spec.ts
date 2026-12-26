@@ -89,6 +89,60 @@ test('a column that is switched on after a resize has a width', async ({ page })
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(600)
 })
 
+for (const screen of [900, 360])
+  test(`a column is resized step by step beside columns that ${screen} px leaves out`, async ({ page }) => {
+    await page.setViewportSize({ width: screen, height: 1000 })
+    await page.goto('/components/table-filters')
+    const stage = page.getByTestId('stage')
+    await stage.getByRole('button', { name: 'Columns' }).click()
+    for (const name of ['Hour', 'Thousands', 'Day', 'Month']) await page.getByRole('dialog', { name: 'Columns' }).getByRole('checkbox', { name, exact: true }).click()
+    await page.keyboard.press('Escape')
+    // Not the first column: on a phone that one starts below the narrowest width a handle gives.
+    const column = stage.locator('thead th[data-column="agent"]')
+    const width = () => column.evaluate((el: HTMLElement) => el.offsetWidth)
+    const handle = stage.getByRole('separator', { name: 'Width of Agent' })
+    const start = await width()
+    const press = async (key: string, expected: number) => {
+      await handle.press(key)
+      await expect.poll(width).toBe(expected)
+    }
+    await press('ArrowRight', start + 10)
+    await press('ArrowRight', start + 20)
+    await press('ArrowRight', start + 30)
+    await press('ArrowLeft', start + 20)
+    await press('ArrowLeft', start + 10)
+    await press('ArrowLeft', start)
+
+    const drag = async (by: number) => {
+      const box = (await handle.boundingBox())!
+      const [x, y] = [box.x + box.width / 2, box.y + box.height / 2]
+      await page.mouse.move(x, y)
+      await page.mouse.down()
+      await page.mouse.move(x + by, y, { steps: 4 })
+      await page.mouse.up()
+    }
+    await drag(20)
+    await expect.poll(width).toBe(start + 20)
+    await drag(-10)
+    await expect.poll(width).toBe(start + 10)
+
+    await page.reload()
+    await expect.poll(width).toBe(start + 10)
+    await page.setViewportSize({ width: 1280, height: 1000 })
+    await expect(stage.locator('thead th[data-column="month"]')).toBeVisible()
+    await expect.poll(width).toBe(start + 10)
+  })
+
+test('columns that are switched on after a resize each get their own width', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 1000 })
+  await page.goto('/components/table-filters')
+  const stage = page.getByTestId('stage')
+  await stage.getByRole('separator', { name: 'Width of Run' }).press('ArrowRight')
+  await stage.getByRole('button', { name: 'Columns' }).click()
+  for (const name of ['Started', 'Note']) await page.getByRole('dialog', { name: 'Columns' }).getByRole('checkbox', { name, exact: true }).click()
+  for (const [id, expected] of [['started', 160], ['note', 240]] as const) await expect.poll(() => stage.locator(`thead th[data-column="${id}"]`).evaluate((el: HTMLElement) => el.offsetWidth)).toBe(expected)
+})
+
 test('the shell on a desktop, a tablet and a phone', async ({ page }) => {
   await page.goto('/')
   await expect(page).toHaveScreenshot('shell-desktop.png')

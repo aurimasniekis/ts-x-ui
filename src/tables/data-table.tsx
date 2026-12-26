@@ -344,12 +344,6 @@ function Grid<T extends RowData>({ p, t, part, below, actionsOf }: GridProps<T>)
     else heads.current.delete(id)
   }
   const widthOf = (c: Column<T>) => (t.layout.value.widths[c.id] ? `${t.layout.value.widths[c.id]}px` : c.width)
-  // In a sized table the columns without a width share what the others leave, which can be nothing:
-  // a column that is switched on after a resize. The table grows instead.
-  const least =
-    sized && visible.some((c) => !widthOf(c))
-      ? [...visible.map((c) => widthOf(c) ?? `${Math.max(160, c.minWidth ?? 0)}px`), t.selection.enabled && '36px', expandable && '36px', p.rowActions && '48px'].filter(Boolean).join(' + ')
-      : undefined
   /** Fixes the widths of all columns the first time one is changed, so that the others stay. */
   const currentWidths = () => (sized ? {} : Object.fromEntries(visible.map((c) => [c.id, heads.current.get(c.id)?.offsetWidth ?? 0]).filter(([, w]) => w)))
   const cellClass = (c: Column<T>) => cn(alignment[c.align ?? 'left'], c.from && hiddenBelow[c.from], c.className)
@@ -371,7 +365,9 @@ function Grid<T extends RowData>({ p, t, part, below, actionsOf }: GridProps<T>)
         scope: 'col',
         'data-column': c.id,
         'data-dragged': dragged === c.id || undefined,
-        style: { width: widthOf(c), ...pin.style },
+        // In a sized table a column without a width gets what the others leave, which can be nothing:
+        // one that is switched on after a resize. On its own cell, a column that the screen size hides asks for no room.
+        style: { width: widthOf(c) ?? (sized ? `${Math.max(160, c.minWidth ?? 0)}px` : undefined), ...pin.style },
         'aria-sort': now ? (now.desc ? 'descending' : 'ascending') : undefined,
         className: cn(headBase, 'relative data-dragged:opacity-50', alignment[c.align ?? 'left'], c.from && hiddenBelow[c.from], c.className, c.headerClassName, pin.className && 'sticky z-[6]', c.id === lastStart && 'border-r', c.id === firstEnd && 'border-l'),
         ...(movable && {
@@ -427,7 +423,7 @@ function Grid<T extends RowData>({ p, t, part, below, actionsOf }: GridProps<T>)
             'aria-label': label,
             'aria-busy': busy || t.loading || undefined,
             'aria-rowcount': virtualHeight ? t.rows.length + 1 : undefined,
-            style: sized ? { tableLayout: 'fixed', ...(least && { minWidth: `calc(${least})` }) } : undefined,
+            style: sized ? { tableLayout: 'fixed' } : undefined,
             className: 'w-full border-separate border-spacing-0 text-[13px]',
           },
           part(

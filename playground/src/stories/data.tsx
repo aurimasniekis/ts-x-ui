@@ -17,6 +17,12 @@ const filterColumns: Column<Run>[] = [
   ...columns,
   // Off until it is switched on in the columns menu.
   { id: 'started', header: 'Started', cell: (r) => r.started.slice(0, 10), sortable: true, hidden: true },
+  // `from` also leaves a column out on narrower screens.
+  { id: 'hour', header: 'Hour', cell: (r) => r.started.slice(11, 16), hidden: true, from: 'sm' },
+  { id: 'thousands', header: 'Thousands', cell: (r) => Math.round(r.tokens / 1000), align: 'right', hidden: true, from: 'md' },
+  { id: 'day', header: 'Day', cell: (r) => r.started.slice(8, 10), hidden: true, from: 'lg' },
+  { id: 'month', header: 'Month', cell: (r) => r.started.slice(5, 7), hidden: true, from: 'lg' },
+  { id: 'note', header: 'Note', cell: (r) => `${r.agent}, ${r.status}`, minWidth: 240, hidden: true },
   // Never shown: they are there for the filters.
   { id: 'region', header: 'Region', cell: () => null, filterOnly: true, value: (r) => (r.tokens % 2 ? 'north' : 'south') },
   { id: 'size', header: 'Size', cell: () => null, filterOnly: true, filter: (r, wanted) => (r.tokens > 20_000) === (wanted === 'large') },
@@ -78,6 +84,7 @@ export default [
         rowId={(r) => r.id}
         defaultPage={{ index: 0, size: 5 }}
         resizable
+        saveAs="runs-to-filter"
         toolbar={
           <>
             <DataTable.Search />

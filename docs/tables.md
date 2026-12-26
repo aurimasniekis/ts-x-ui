@@ -62,7 +62,7 @@ The table has no export of its own. One that you write from `t.matching()` and `
 
 On phones the filters wrap below the search field, two in a row.
 
-In a `resizable` table, a column without a saved or own `width` shares the room the others leave. When that is too little, it gets 160 px (or its `minWidth`, if larger) and the table scrolls.
+In a `resizable` table, the first change of a width saves the widths of the columns on the page. From then on, a column without a saved or own `width`, such as one that is switched on later or one that `from` had left out, starts at 160 px (or its `minWidth`, if larger). The table scrolls when the columns need more room than it has, and spreads spare room over them when they need less.
 
 ## Client or server
 
