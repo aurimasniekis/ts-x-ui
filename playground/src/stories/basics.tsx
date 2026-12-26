@@ -194,7 +194,7 @@ export default [
     group: 'Display',
     title: 'Time zone',
     description: 'TimeZoneProvider sets the zone of every time inside; useTimeFormat writes times of your own in it, and DateTimeInput reads what is typed in it. What is not in the zone of the browser says so.',
-    controls: { timeZone: variants(['Europe/Vilnius', 'America/New_York', 'UTC']) },
+    controls: { timeZone: variants(['Europe/Vilnius', 'America/New_York', 'UTC', '']) },
     render: function Zones({ timeZone }) {
       return (
         <Stack>

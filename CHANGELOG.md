@@ -17,16 +17,28 @@ below 1.0, a minor version can break things; such changes are marked.
 - These follow the zone: `RelativeTime`, the date columns of `cells`, the times
   in the account, users, tokens, credentials, webhooks and audit pages, the
   activity feed, `LogViewer`, `VersionBadge`, the next runs of `CronInput`, the
-  calendar, and the dialog of `useConfirm`. Charts do not yet. **A server that already names a zone changes what these
-  show.** Without a zone the times are written as before.
+  calendar, and the dialog of `useConfirm`. Charts do not yet. **A server that
+  already names a zone changes what these show.** Without a zone the times are
+  written as before.
 - **Breaking: `DateTimeInput` stores another instant for the same typed time**
   when a zone is set, by the server or by `TimeZoneProvider`, that is not the
   browser's. It shows, limits (`min`, `max`) and reads times in that zone, and
   names the zone below the field. Before, 09:30 typed in New York was 09:30 in New
   York; with `Europe/Vilnius` it is now 09:30 in Vilnius. The same goes for
   `DateTimeField` and `date-time` in `SchemaForm`. Values already stored are
-  not changed, nor is one that is saved without an edit. Give the input
-  `timeZone=""` to keep the browser's zone. Without a zone nothing changes.
+  not changed, nor is one that is saved without an edit. Check stored times that
+  were typed in a browser outside the zone of the page: they were read in the
+  browser's zone and now show another clock time. Give the input `timeZone=""` to
+  keep the browser's zone. Without a zone the same instants are stored as before.
+- Fixed: typing over a filled `DateTimeInput` on the day summer time starts could
+  store a time hours off, such as 04:05 for `2045`. A time in the skipped hour now
+  stays as it is typed, and the field shows the moved one when it is left or Enter
+  is pressed. The moved time is reported at once, as before.
+- `DateTimeInput` keeps the focus and what is half typed when the zone arrives
+  late. A time already typed stays as it is, in the browser's zone, which is then
+  named below. For this the input always has an element around it; without a zone
+  to name it is `display: contents` and changes no layout, but a CSS selector for
+  a direct child no longer finds the input.
 - `toZoneInput` and `fromZoneInput` are the two directions for an input of your
   own. `toLocalInput` stays in the browser's zone.
 - The presets of `DateRangeInput` take today from the zone; `range` of a preset
