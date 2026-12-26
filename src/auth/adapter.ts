@@ -74,7 +74,7 @@ export interface ServerInfo {
   /** Name of this installation. */
   name: string
   version: string
-  /** IANA name; empty is the browser's own. */
+  /** IANA name; empty is the browser's own. Times are shown in it, unless a TimeZoneProvider says otherwise. */
   timezone?: string
   features: Record<string, boolean>
 }

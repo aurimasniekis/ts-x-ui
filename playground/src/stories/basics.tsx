@@ -6,6 +6,21 @@ import { bool, number, Row, Stack, story, text, variants } from '../story'
 
 const { Button, IconButton, Card, Badge, Chip, Text, Heading } = UI
 
+function Departure({ title, at }: { title: string; at: string }) {
+  const { formatTime, formatExact } = UI.useTimeFormat()
+  return (
+    <Card title={title}>
+      <UI.KVList
+        items={[
+          { label: 'Departs', value: formatTime(at) },
+          { label: 'Exact time', value: formatExact(at) },
+          { label: 'Relative', value: <UI.RelativeTime value={at} /> },
+        ]}
+      />
+    </Card>
+  )
+}
+
 export default [
   story({
     id: 'button',
@@ -169,6 +184,25 @@ export default [
         <UI.CodeBlock caption="config.json" language="json" code={JSON.stringify({ name: 'starter', port: 8090, tls: false, tags: ['a', 'b'] }, null, 2)} />
       </Stack>
     ),
+  }),
+  story({
+    id: 'time-zone',
+    group: 'Display',
+    title: 'Time zone',
+    description: 'TimeZoneProvider sets the zone of every time inside; useTimeFormat writes times of your own in it. What is not in the zone of the browser says so.',
+    controls: { timeZone: variants(['Europe/Vilnius', 'America/New_York', 'UTC']) },
+    render: function Zones({ timeZone }) {
+      return (
+        <Stack>
+          <UI.TimeZoneProvider timeZone={timeZone}>
+            <Departure title="Ferry" at="2026-01-06T12:15:00Z" />
+            <UI.TimeZoneProvider timeZone="Asia/Tokyo">
+              <Departure title="Night train, in its own zone" at="2026-01-06T12:15:00Z" />
+            </UI.TimeZoneProvider>
+          </UI.TimeZoneProvider>
+        </Stack>
+      )
+    },
   }),
   story({
     id: 'feedback',

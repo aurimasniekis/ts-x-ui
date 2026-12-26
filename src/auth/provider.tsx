@@ -5,6 +5,7 @@ import { MutationGuardContext } from '../api/mutation.js'
 import { ErrorState } from '../components/feedback.js'
 import { Center } from '../components/layout.js'
 import { Spinner } from '../components/spinner.js'
+import { ServerTimeZone } from '../components/time-zone.js'
 import { announce } from '../core/announce.js'
 import { useNavigation } from '../navigation/adapter.js'
 import { AppInfoProvider, useAppInfo } from '../navigation/app-info.js'
@@ -30,8 +31,9 @@ export interface AuthProviderProps {
 
 /**
  * AuthProvider knows who is signed in. It provides the permissions and server
- * features to the gates, asks for the password again when a change needs a
- * recent sign-in and repeats that change, and notices a session that ended.
+ * features to the gates and the server's time zone to everything that shows
+ * times, asks for the password again when a change needs a recent sign-in and
+ * repeats that change, and notices a session that ended.
  * Put it inside ApiProvider, QueryClientProvider and the navigation adapter.
  */
 export function AuthProvider({ children, adapter: own, features, loginPath = '/sign-in', reauthDialog = <ReauthDialog />, expiredDialog = <SessionExpiredDialog /> }: AuthProviderProps) {
@@ -119,9 +121,11 @@ export function AuthProvider({ children, adapter: own, features, loginPath = '/s
       <AccessProvider value={access}>
         <MutationGuardContext.Provider value={reauth.guard}>
           <AppInfoProvider app={app}>
-            {children}
-            {reauthDialog}
-            {expiredDialog}
+            <ServerTimeZone timeZone={info.data?.timezone}>
+              {children}
+              {reauthDialog}
+              {expiredDialog}
+            </ServerTimeZone>
           </AppInfoProvider>
         </MutationGuardContext.Provider>
       </AccessProvider>

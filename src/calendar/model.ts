@@ -1,5 +1,6 @@
 import type * as React from 'react'
-import { addDays, browserZone, DAY_MINUTES, dayStart, daysBetween, keyAt, parseHHMM, parseKey, validZone, weekday, type DateKey, type WeekStart } from './time.js'
+import { browserZone, validZone, zoneFormat as fmt, zoneLabel } from '../core/time-zone.js'
+import { addDays, DAY_MINUTES, dayStart, daysBetween, keyAt, parseHHMM, parseKey, weekday, type DateKey, type WeekStart } from './time.js'
 
 /** CalendarEvent is what the views draw. */
 export interface CalendarEvent {
@@ -98,13 +99,6 @@ export const byStart = (a: Item, b: Item) => Number(!!b.bar) - Number(!!a.bar) |
 
 // ---- Text ---------------------------------------------------------------------
 
-const formats = new Map<string, Intl.DateTimeFormat>()
-function fmt(tz: string, o: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
-  const key = tz + JSON.stringify(o)
-  let f = formats.get(key)
-  if (!f) formats.set(key, (f = new Intl.DateTimeFormat('en-GB', { timeZone: tz, ...o })))
-  return f
-}
 /** A day through UTC, where its key and its instant agree. */
 const civil = (k: DateKey) => {
   const { y, m, d } = parseKey(k)
@@ -138,8 +132,6 @@ export function rangeTitle(first: DateKey, last: DateKey): string {
   if (a.m !== b.m) return `${fmt('UTC', { day: 'numeric', month: 'short' }).format(civil(first))} – ${full.format(civil(last))}`
   return `${a.d} – ${full.format(civil(last))}`
 }
-/** EET, or GMT+2 */
-export const zoneLabel = (ms: number, tz: string) => fmt(tz, { timeZoneName: 'short' }).formatToParts(new Date(ms)).find((x) => x.type === 'timeZoneName')?.value ?? tz
 
 export const isWorkingDay = (k: DateKey, p: Prefs) => p.workingDays.includes(weekday(k))
 /** The n days from the first. */
@@ -152,4 +144,4 @@ export function eventLabel(i: Item, p: Prefs, startFirst = false): string {
   return [startFirst && !i.bar ? `${clock(i.startAt, p)} ${e.title}` : e.title, startFirst && !i.bar ? i.endAt > i.startAt && `until ${clock(i.endAt, p)}` : when, e.location, e.calendar, e.status && e.status !== 'confirmed' ? e.status : ''].filter(Boolean).join(', ')
 }
 
-export { DAY_MINUTES }
+export { DAY_MINUTES, zoneLabel }
