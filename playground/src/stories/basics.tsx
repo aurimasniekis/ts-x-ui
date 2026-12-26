@@ -1,11 +1,14 @@
 import * as React from 'react'
 import { Archive, Bot, Copy, Inbox, Plus, Settings, Trash2 } from 'lucide-react'
 import * as UI from '@aurimasniekis/ts-x-ui'
+import { TimeChart } from '@aurimasniekis/ts-x-ui/charts-time'
 import { DateTimeInput } from '@aurimasniekis/ts-x-ui/inputs'
 import { NavLink } from '@aurimasniekis/ts-x-ui/navigation'
 import { bool, number, Row, Stack, story, text, variants } from '../story'
 
 const { Button, IconButton, Card, Badge, Chip, Text, Heading } = UI
+
+const departures = [6, 9, 12, 15].map((h) => Date.UTC(2026, 0, 6, h))
 
 function Departure({ title, planned }: { title: string; planned: string }) {
   const [at, setAt] = React.useState<string | undefined>(planned)
@@ -194,8 +197,8 @@ export default [
     group: 'Display',
     title: 'Time zone',
     description: 'TimeZoneProvider sets the zone of every time inside; useTimeFormat writes times of your own in it, and DateTimeInput reads what is typed in it. What is not in the zone of the browser says so.',
-    controls: { timeZone: variants(['Europe/Vilnius', 'America/New_York', 'UTC']) },
-    render: function Zones({ timeZone }) {
+    controls: { timeZone: variants(['Europe/Vilnius', 'America/New_York', 'America/Argentina/Buenos_Aires', 'UTC', '']), chart: bool() },
+    render: function Zones({ timeZone, chart }) {
       return (
         <Stack>
           <UI.TimeZoneProvider timeZone={timeZone}>
@@ -204,6 +207,7 @@ export default [
               <Departure title="Night train, in its own zone" planned="2026-01-06T12:15:00Z" />
             </UI.TimeZoneProvider>
           </UI.TimeZoneProvider>
+          {chart && <TimeChart title="Passengers" timeZone={timeZone} times={departures} series={[{ label: 'Aboard', values: [42, 87, 64, 9] }]} />}
         </Stack>
       )
     },

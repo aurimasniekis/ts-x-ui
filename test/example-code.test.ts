@@ -23,7 +23,7 @@ const defaults: Record<string, Record<string, unknown>> = {
   button: { variant: 'primary', size: 'md', loading: true, disabled: false, label: 'Save' },
   card: { variant: 'surface', title: 'T', footer: true },
   badge: { dot: true },
-  'time-zone': { timeZone: 'Europe/Vilnius' },
+  'time-zone': { timeZone: 'Europe/Vilnius', chart: true },
   feedback: { tone: 'info', progress: 40 },
   inputs: { error: true, disabled: false, size: 'md' },
   overlays: { size: 'md' },

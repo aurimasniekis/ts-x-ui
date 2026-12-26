@@ -26,6 +26,12 @@ export function zoneTicks(from: number, to: number, step: number, space: number,
   // A tick is where the clocks show a multiple of the step. A repeated time has two, a skipped one none.
   const all: number[] = []
   for (const o of offsets) for (let t = Math.ceil((from + o) / step) * step - o; t <= to; t += step) if (offset(t) === o) all.push(t)
+  // Where the clocks skip a midnight, the day starts later. That moment gets a tick for its date.
+  if (offsets.size > 1)
+    for (let day = keyAt(from, timeZone), t = instantOf(day, 0, timeZone); t <= to; day = addDays(day, 1), t = instantOf(day, 0, timeZone)) {
+      const { h, min } = zoned(t, timeZone)
+      if (t >= from && (h || min)) all.push(t)
+    }
   all.sort((a, b) => a - b)
 
   let last = -Infinity
@@ -52,6 +58,7 @@ function dayTicks(from: number, to: number, step: number, tz: string): number[] 
   }
   if (instantOf(day, 0, tz) < from) day = next()
   const ticks: number[] = []
-  for (let t = instantOf(day, 0, tz); t <= to; day = next(), t = instantOf(day, 0, tz)) ticks.push(t)
+  // A day that the zone skipped altogether starts when the next one does.
+  for (let t = instantOf(day, 0, tz); t <= to; day = next(), t = instantOf(day, 0, tz)) if (t !== ticks.at(-1)) ticks.push(t)
   return ticks
 }

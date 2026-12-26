@@ -271,7 +271,6 @@ export function TimeChart(given: TimeChartProps) {
   const zone = useTimeZone(p.timeZone)
   // The exact form names a zone that is not the browser's, and tells a repeated hour apart.
   const formatTime = p.formatTime ?? timeFormatIn(zone).formatExact
-  const formatTick = p.formatTick ?? ((ms: number, spanMs: number) => formatTimeTick(ms, spanMs, zone))
   const fmt = p.formatValue ?? defaultFormat(unit)
   const [zoom, setOwnZoom] = useControlled<TimeRange | null>({ value: p.zoom, defaultValue: null, onChange: p.onZoomChange })
   const [toggled, setToggled] = React.useState<Readonly<Record<string, boolean>>>({})
@@ -301,9 +300,9 @@ export function TimeChart(given: TimeChartProps) {
   const full = range ?? (times?.length ? { from: times[0]! - room, to: times.at(-1)! + room } : { from: 0, to: 1 })
   const span = zoom ?? full
   // What the callbacks of uPlot read; they outlive a render.
-  const latest = React.useRef({ onCursor: p.onCursor, onPlot: p.onPlot, formatTick, fmt, setZoom, setOwnZoom, span, data, hidden: list.map((s) => s.hidden), overlay: { thresholds, annotations, showNow } as Overlay })
+  const latest = React.useRef({ onCursor: p.onCursor, onPlot: p.onPlot, formatTick: p.formatTick, fmt, setZoom, setOwnZoom, span, data, hidden: list.map((s) => s.hidden), overlay: { thresholds, annotations, showNow } as Overlay })
   React.useLayoutEffect(() => {
-    latest.current = { onCursor: p.onCursor, onPlot: p.onPlot, formatTick, fmt, setZoom, setOwnZoom, span, data, hidden: list.map((s) => s.hidden), overlay: { thresholds, annotations, showNow } }
+    latest.current = { onCursor: p.onCursor, onPlot: p.onPlot, formatTick: p.formatTick, fmt, setZoom, setOwnZoom, span, data, hidden: list.map((s) => s.hidden), overlay: { thresholds, annotations, showNow } }
   })
 
   // A change of these makes a new plot; numbers, zoom and visibility are changed in place.
@@ -364,7 +363,14 @@ export function TimeChart(given: TimeChartProps) {
           space: 64,
           // Without a zone uPlot places them, on the browser's clocks.
           ...(zone && { splits: (_u: uPlot, _axis: number, min: number, max: number, step: number, space: number) => zoneTicks(min, max, step, space, zone) }),
-          values: (u, at) => at.map((v) => latest.current.formatTick(v, u.scales.x!.max! - u.scales.x!.min!)),
+          values: (u, at, _axis, _space, step) => {
+            const shown = u.scales.x!.max! - u.scales.x!.min!
+            const own = latest.current.formatTick
+            if (own) return at.map((v) => own(v, shown))
+            // Ticks within a day would all have the same date: then only the start of a day has it.
+            const span = step < DAY ? Math.min(shown, 2 * DAY) : shown
+            return at.map((v) => formatTimeTick(v, span, zone))
+          },
         },
         {
           ...axis,

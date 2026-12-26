@@ -203,7 +203,7 @@ export function ChartTooltip({ part, x, y, above, width, title, rows, footer, ch
     },
     children ?? (
       <>
-        {title && <p className="mb-1 text-primary">{title}</p>}
+        {title && <p className="mb-1 wrap-anywhere text-primary">{title}</p>}
         <ul className="flex flex-col gap-0.5">
           {rows?.map((r, i) => (
             <li key={i} className="flex items-center gap-2 font-normal">

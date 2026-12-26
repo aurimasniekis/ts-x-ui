@@ -79,6 +79,33 @@ describe('TimeChart in a time zone', () => {
     expect(formatTimeTick(ms('2026-09-06T04:00:00Z'), 86_400_000, 'America/Santiago')).toBe('6 Sept')
   })
 
+  it.each([undefined, 'Asia/Kolkata'])('writes the date once a day when the ticks are hours apart over several days (%s)', async (zone) => {
+    const offset = zone ? '+05:30' : '-05:00'
+    const { labels } = await ticks(zone, `2026-01-05T00:00:00${offset}`, `2026-01-08T00:00:00${offset}`)
+    expect(labels).toEqual(['5 Jan', '06:00', '12:00', '18:00', '6 Jan', '06:00', '12:00', '18:00', '7 Jan', '06:00', '12:00', '18:00', '8 Jan'])
+  })
+
+  it('has a date on a day whose midnight is skipped, between ticks hours apart', async () => {
+    const { at, labels } = await ticks('America/Santiago', '2026-09-05T12:00:00-04:00', '2026-09-06T12:00:00-03:00', 450)
+    expect(labels).toContain('6 Sept')
+    expect(at[labels.indexOf('6 Sept')]).toBe('09-06 04:00')
+  })
+
+  it('has one tick for a day that the zone skipped altogether', async () => {
+    // Samoa went from 29 December 2011 to 31 December.
+    const { at, labels } = await ticks('Pacific/Apia', '2011-12-28T00:00:00-10:00', '2012-01-02T00:00:00+14:00', 450)
+    expect(labels).toEqual(['28 Dec', '29 Dec', '31 Dec', '1 Jan', '2 Jan'])
+    expect(new Set(at).size).toBe(at.length)
+  })
+
+  it('gives uPlot the zone for what it writes itself', async () => {
+    let u!: uPlot
+    const range = between('2026-01-05T00:00:00Z', '2026-01-05T06:00:00Z')
+    render(<Chart range={range} timeZone="Asia/Kolkata" options={(o) => ({ ...o, width: 900, axes: [{ ...o.axes![0], values: '{HH}:{mm}' }, o.axes![1]!] })} onPlot={(x) => (u = x)} />)
+    await act(async () => {})
+    expect(axis(u).labels[0]).toBe('05:30')
+  })
+
   it('places months and years on their first day', async () => {
     const months = await ticks('Asia/Kolkata', '2026-01-15T00:00:00Z', '2026-12-15T00:00:00Z')
     expect(months.labels.slice(0, 2)).toEqual(['Feb 2026', 'Mar 2026'])
