@@ -74,7 +74,7 @@ export function JobsTable({ columns: change, rowActions, empty }: JobsTableProps
       ),
     },
     { id: 'status', header: 'State', width: '6.5rem', cell: (j) => <JobStatus job={j} /> },
-    { id: 'interval', header: 'Every', width: '6rem', from: 'md', cell: (j) => <span className="tabular">{formatDuration(j.interval_seconds * 1000)}</span> },
+    { id: 'interval', header: 'Every', width: '6rem', from: 'md', cell: (j) => <span className="tabular whitespace-nowrap">{formatDuration(j.interval_seconds * 1000)}</span> },
     {
       id: 'last',
       header: 'Last run',
