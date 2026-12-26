@@ -36,7 +36,8 @@ jobs:
             echo "This version is on npm already."; exit 0 # a second run after a later step failed
           fi
           case "$GITHUB_REF_NAME" in *-*) tag=next ;; *) tag=latest ;; esac
-          npm publish release/*.tgz --access public --tag "$tag"
+          # Without ./ npm takes the path for a repository on GitHub.
+          npm publish ./release/*.tgz --access public --tag "$tag"
       - name: GitHub release
         run: |
           flags=(--verify-tag --generate-notes)
