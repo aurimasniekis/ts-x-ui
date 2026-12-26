@@ -2,23 +2,10 @@ import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type uPlot from 'uplot'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
+import { stubCanvas } from '../../test/canvas.js'
 import { formatTimeTick, TimeChart, type TimeChartProps } from './index.js'
 
-// jsdom has no canvas: accept every call.
-beforeAll(() => {
-  const ctx = new Proxy({} as Record<string | symbol, unknown>, { get: (t, k) => (k in t ? t[k] : k === 'canvas' ? document.createElement('canvas') : k === 'measureText' ? () => ({ width: 10 }) : () => {}), set: (t, k, v) => ((t[k] = v), true) })
-  HTMLCanvasElement.prototype.getContext = (() => ctx) as never
-  globalThis.Path2D ??= class {
-    moveTo() {}
-    lineTo() {}
-    rect() {}
-    arc() {}
-    arcTo() {}
-    closePath() {}
-    addPath() {}
-    bezierCurveTo() {}
-  } as never
-})
+beforeAll(stubCanvas)
 
 const start = Date.UTC(2026, 0, 1)
 const times = [0, 1, 2, 3, 4].map((h) => start + h * 3_600_000)
