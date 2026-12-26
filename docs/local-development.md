@@ -1,0 +1,47 @@
+# Local development
+
+## This repository
+
+```sh
+pnpm install
+pnpm dev               # playground on http://localhost:5180, uses the sources
+pnpm check             # types, lint, unit tests, build
+pnpm e2e               # browser tests, accessibility and pictures
+pnpm size              # what kinds of applications download (after a build)
+pnpm verify:consumer   # packs the library and uses it in a new application
+```
+
+`pnpm e2e --update-snapshots` writes new pictures. Look at them before you
+commit; they are the review. They are kept per operating system, and only
+macOS has some so far.
+
+## An application with a checkout
+
+Applications name a version in `package.json`. To try changes that are not
+published, do not commit a path of your machine. Two ways:
+
+**A tarball**, the same files as a release:
+
+```sh
+pnpm build && pnpm pack --pack-destination ../harbour/web/vendor
+cd ../harbour/web && pnpm add ./vendor/aurimasniekis-ts-x-ui-0.1.0.tgz
+```
+
+**A link**, to see changes at once:
+
+```sh
+cd ../harbour/web && pnpm link ../../ts-x-ui
+# in ts-x-ui, after each change:
+pnpm build
+```
+
+`pnpm link` writes an override into the application; undo it with
+`pnpm unlink @aurimasniekis/ts-x-ui` before committing. `createSPAConfig`
+makes sure that React and TanStack are loaded once although the linked checkout
+has its own copies.
+
+## Release
+
+1. Move the entries in `CHANGELOG.md` below the new version and set it in `package.json`.
+2. `pnpm check && pnpm e2e && pnpm size && pnpm verify:consumer`
+3. Tag, then `pnpm publish`.

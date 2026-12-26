@@ -1,0 +1,110 @@
+# Application, shell and layouts
+
+## createApplication
+
+```tsx
+import { createClient, createQueryClient } from '@aurimasniekis/ts-x-ui/api'
+import { createApplication } from '@aurimasniekis/ts-x-ui/application'
+import { routerDefaults } from '@aurimasniekis/ts-x-ui/router'
+
+const queryClient = createQueryClient()
+const router = createRouter({ ...routerDefaults, routeTree, context: { queryClient } })
+
+createApplication({
+  app: { name: 'Harbour', logo: <Logo /> },
+  client: createClient<paths>({ appName: 'Harbour' }),
+  queryClient,
+  theme: { theme, defaultMode: 'system' },
+  render: () => <RouterProvider router={router} />,
+}).mount()
+```
+
+It joins providers and nothing else: Query, API client, application name,
+preferences, theme, tooltips, confirmations and toasts. `providers` adds yours
+inside. To render yourself, use `ApplicationProviders`, or the single providers
+in the order of `src/application/index.tsx`.
+
+`app.name` is used in the document's title, messages and storage keys, so it is
+written once.
+
+## AppShell
+
+Give it the navigation:
+
+```tsx
+const navigation: Navigation = [
+  { id: 'home', label: 'Home', to: '/', icon: House, shortcut: 'g h' },
+  { id: 'ships', label: 'Ships', to: '/ships', icon: Ship, permission: 'ships:read', badge: 3 },
+  {
+    id: 'manage',
+    label: 'Manage',
+    items: [{ id: 'hooks', label: 'Webhooks', to: '/webhooks', icon: Webhook, feature: 'webhooks', secondary: true }],
+  },
+]
+
+<AppShell navigation={navigation} sidebarFooter={<UserMenu />}>
+  <Outlet />
+</AppShell>
+```
+
+From this list come the sidebar (from 1024 px), an icon rail (from 768 px), a
+tab bar with "More" on phones, the entries of the command palette (⌘K) and the
+shortcuts. Entries with a `permission`, `anyPermission` or `feature` that the
+user does not have are left out. That hides links; the server must still check.
+
+Props cover the usual places: `header`, `sidebarHeader`, `sidebarAction` (null
+removes the search), `sidebarFooter`, `secondarySidebar`, `aside`, `footer`,
+`aboveTabBar`, `mobileNavigation="tabs" | "drawer" | "none"`.
+
+For another frame, use the parts. What you leave out takes no room:
+
+```tsx
+<AppShell.Root sidebar="rail">
+  <AppShell.Sidebar header={<AppShell.Brand />} action={null} navigation={navigation} />
+  <AppShell.Header>…</AppShell.Header>
+  <AppShell.SecondarySidebar label="Calendars">…</AppShell.SecondarySidebar>
+  <AppShell.Main><Outlet /></AppShell.Main>
+  <AppShell.TabBar navigation={navigation} />
+  <AppShell.Drawer navigation={navigation} />
+  <AppShell.Commands navigation={navigation} />
+</AppShell.Root>
+```
+
+`useSidebar()` reads and changes its state.
+
+## Pages
+
+| Layout | For |
+| ------ | --- |
+| `Page`, `Page.Header`, `Page.Section` | Anything; `wide` for tables and editors |
+| `ListLayout` | One table or list with a toolbar and filters |
+| `DetailLayout` | One thing, with facts beside it |
+| `DashboardLayout` | Metrics and cards |
+| `SplitLayout` | List and detail; phones show one of them |
+| `WorkspaceLayout` | Explorer, work area and inspector, resizable |
+| `EditorLayout` | A document that fills the screen |
+| `SettingsLayout` (`/settings`) | Sections with their own navigation |
+| `AuthScreen` (`/auth`) | Sign-in and similar |
+
+`ResizablePanel` keeps its width under `saveAs` and is operated with the pointer
+or the arrow keys.
+
+`NotFoundPage`, `ForbiddenPage`, `MaintenancePage`, `ServerErrorPage` and
+`ErrorBoundary` cover the rest.
+
+## Another router
+
+Only `/router` knows TanStack Router. For another one, give a
+`NavigationProvider` an adapter with `Link`, `navigate` and `usePathname`.
+
+## Vite
+
+```ts
+import { createSPAConfig } from '@aurimasniekis/ts-x-ui/vite'
+
+export default defineConfig(createSPAConfig({ outDir: '../internal/webui/dist', api: process.env.APP_API }))
+```
+
+It sets up file routes, React, Tailwind, the theme script, a proxy for `/api`,
+and a build that a strict Content-Security-Policy accepts (no inline styles or
+`data:` assets). It returns an ordinary config: change it with `mergeConfig`.

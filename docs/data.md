@@ -1,0 +1,66 @@
+# Data, realtime, preferences and permissions
+
+## API client
+
+```ts
+const client = createClient<paths>({ appName: 'Harbour' }) // paths: from openapi-typescript
+const ship = await client.api.get('/ships/{id}', { path: { id } })
+const { data, etag } = await client.api.getVersioned('/ships/{id}', { path: { id } })
+await client.api.put('/ships/{id}', { path: { id }, body, ifMatch: etag })
+```
+
+Failures are `ApiError`s with `status`, `code`, `message`, `requestId` and
+`fieldErrors()`. The defaults follow go-x: problem+json, an `X-CSRF-Token`
+renewed once when it is stale, `If-Match` for versions. Set `parseError`,
+`headers` or `csrfPath` for another server. Nothing is retried behind your back
+except that token; TanStack Query decides about the rest.
+
+`useAppMutation` adds a success toast, an error toast, invalidation and the
+question for the password when the server asks for it. `QueryBoundary` shows the
+loading, failed and empty states of a query.
+
+## Realtime
+
+One `EventSource` for the application, with back-off and a check of the session.
+A change invalidates the queries that `affected` names:
+
+```tsx
+<RealtimeProvider affected={{ ship: [['ships']], user: (e) => [['users'], ['user', e.id]] }}>
+
+useLiveEvent('ship', (e) => …)
+const { state } = useRealtimeConnection()
+```
+
+After a gap in the stream everything is invalidated, because changes may have
+been missed.
+
+## Preferences
+
+```ts
+const prefs = createPreferences({ key: 'harbour.list', version: 2, defaults: { wide: false }, migrate: (old, v) => … })
+const wide = usePreferences(prefs, (p) => p.wide)
+prefs.set({ wide: true })
+```
+
+Values of an older version are migrated or dropped, broken ones ignored, and
+other tabs follow. `storage` replaces localStorage, for example with the
+server. Never keep secrets in them.
+
+## Permissions
+
+```tsx
+<PermissionGate permission="ships:write" fallback={<ReadOnly />}>…</PermissionGate>
+<FeatureGate name="webhooks">…</FeatureGate>
+```
+
+`AuthProvider` fills them from the session; `AccessProvider` does it by hand.
+They decide what is shown. The server decides what is allowed.
+
+## Messages
+
+`toast.success('Saved')` with an optional `action`; `useConfirm()` asks:
+
+```ts
+const confirm = useConfirm()
+if (await confirm({ title: 'Delete the ship?', tone: 'danger', typeToConfirm: 'Aurora' })) …
+```

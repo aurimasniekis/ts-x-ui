@@ -29,7 +29,8 @@ function ThemeEditor() {
   const colors = draft[resolvedMode]?.colors ?? {}
   // The values in force now, read from the page.
   const [current, setCurrent] = React.useState<Record<string, string>>({})
-  React.useLayoutEffect(() => {
+  // After the ThemeProvider above has written them.
+  React.useEffect(() => {
     const s = getComputedStyle(document.documentElement)
     setCurrent(Object.fromEntries(Object.entries(colorTokens).map(([k, v]) => [k, s.getPropertyValue(v).trim()])))
   }, [draft, resolvedMode])
