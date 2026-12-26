@@ -173,7 +173,7 @@ export function createTheme(o: ThemeOptions): Theme {
   }
 }
 
-/** The look of styles/tokens.css: Foreman's dark and light themes. */
+/** The look of styles/tokens.css, in dark and light. */
 export const defaultTheme: Theme = { name: 'default', vars: {}, dark: {}, light: {}, components: {} }
 
 /** themeToCSS writes a theme as a stylesheet, to ship it without a provider or to paste it from the theme editor. */
