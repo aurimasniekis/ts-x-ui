@@ -1,6 +1,19 @@
 import type { IconLike } from '../components/feedback.js'
 import { isActive } from '../navigation/adapter.js'
+import type { PaletteContext, PaletteEntry } from '../navigation/palette.js'
 import { meets, type Access, type Requirement } from '../permissions/index.js'
+
+/** SettingsEntrySection is a section of a page that the command palette finds. */
+export interface SettingsEntrySection extends Requirement {
+  /** Its title on the page. */
+  label: string
+  /** The id of its SettingsSection (default: made from the label, as SettingsSection does). */
+  id?: string
+  keywords?: readonly string[]
+}
+
+/** sectionId is the id a section with this title has, and so the address behind the `#`. */
+export const sectionId = (title: string) => title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '')
 
 /** SettingsEntry is one page of the settings. Without a requirement everyone who is signed in sees it. */
 export interface SettingsEntry extends Requirement {
@@ -15,6 +28,8 @@ export interface SettingsEntry extends Requirement {
   group: string
   /** Extra words the command palette matches. */
   keywords?: readonly string[]
+  /** Titles of its sections, which the command palette then finds too. */
+  sections?: readonly (string | SettingsEntrySection)[]
 }
 
 export interface SettingsGroup {
@@ -101,4 +116,25 @@ export function createSettingsRegistry({ groups = [], pages = [] }: { groups?: r
       return all.map((group) => ({ group, pages: pages.filter((p) => p.group === group.id && meets(access, p)) })).filter((g) => g.pages.length > 0)
     },
   }
+}
+
+function openSection({ navigate }: PaletteContext, to: string, id: string) {
+  // A router asked for the address that is open goes to the top of the page.
+  const { pathname, hash } = window.location
+  if (pathname.endsWith(to) && hash === `#${encodeURIComponent(id)}`) document.getElementById(id)?.scrollIntoView()
+  else navigate(`${to}#${id}`)
+}
+
+/** settingsPaletteEntries are the pages somebody may open and their sections, for the command palette. AppShell does this with its `settings`. */
+export function settingsPaletteEntries(registry: SettingsRegistry, access: Access | undefined): PaletteEntry[] {
+  const pages = registry.visible(access).flatMap(({ group, pages }) => pages.map((page) => ({ page, group })))
+  return [
+    ...pages.map(({ page: p, group }): PaletteEntry => ({ id: `settings.${p.id}`, group: 'Settings', label: p.label, icon: p.icon, description: p.description, keywords: ['settings', group.label, ...(p.keywords ?? [])], perform: (c) => c.navigate(p.to) })),
+    ...pages.flatMap(({ page: p }) =>
+      (p.sections ?? [])
+        .map((s): SettingsEntrySection => (typeof s === 'string' ? { label: s } : s))
+        .filter((s) => meets(access, s))
+        .map(({ label, id = sectionId(label), keywords = [] }): PaletteEntry => ({ id: `settings.${p.id}.${id}`, group: 'Settings', label: `${p.label} › ${label}`, icon: p.icon, keywords: ['settings', ...keywords], searchOnly: true, perform: (c) => openSection(c, p.to, id) })),
+    ),
+  ]
 }

@@ -14,7 +14,9 @@ export const settings = createSettingsRegistry({
 })
 ```
 
-A registry never changes; every method returns a new one: `add(page, { before | after })`, `remove(...ids)`, `replace(id, change)`, `reorder(ids)`, `group(id, label)`, `reorderGroups(ids)`. `visible(access)` is what somebody may open, for a command palette.
+A registry never changes; every method returns a new one: `add(page, { before | after })`, `remove(...ids)`, `replace(id, change)`, `reorder(ids)`, `group(id, label)`, `reorderGroups(ids)`. `visible(access)` is what somebody may open.
+
+Give the registry to the shell, `<AppShell settings={settings}>`, and ⌘K finds every page somebody may open. With `sections: ['Usage', 'Clean up storage']` on a page it finds those too and scrolls to them. A `SettingsSection` with a text title has an address of its own, such as `/settings/storage#clean-up-storage`; a section can also be an object with `keywords`, `id`, `permission` or `feature`.
 
 `<SettingsLayout registry={settings}>{outlet}</SettingsLayout>` draws the navigation. On phones `/settings` is the list and every page links back to it.
 

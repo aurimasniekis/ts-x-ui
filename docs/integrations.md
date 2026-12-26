@@ -16,7 +16,7 @@ Pages for what connects a server to others. They work like the pages in [setting
 
 **Webhooks.** The signing secret is shown once, after creating a webhook or replacing its secret. Give `header="Starter"` (what the server's delivery headers start with) to explain the format to those who write a receiver.
 
-**TerraLink.** The example reads the token from a variable. `config` replaces the example.
+**TerraLink.** The example reads the token from a variable. `config` replaces the example. Each resource opens to its attributes, an example and the import command, as far as `/terralink` describes them; `TerraLinkSchema` shows one type anywhere else.
 
 ## Credentials
 

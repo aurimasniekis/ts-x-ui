@@ -11,7 +11,7 @@ describe('presets', () => {
   it.each(presets.map((p) => [p.id, p] as const))('%s can be read on every surface', (id, p) => {
     const vars = presetTheme(id)[p.mode]
     for (const ground of ['canvas', 'sidebar', 'surface', 'surface-hover', 'elevated', 'elevated-hover'].map((g) => vars[`--bg-${g}`]!)) {
-      for (const text of ['--text-primary', '--text-secondary', '--text-muted', '--accent-success-fg', '--accent-warning-fg', '--accent-danger-fg', '--accent-info-fg'] as const) expect(contrast(vars[text]!, ground), `${text} on ${ground}`).toBeGreaterThanOrEqual(4.5)
+      for (const text of ['--text-primary', '--text-secondary', '--text-muted', '--accent-success-fg', '--accent-warning-fg', '--accent-danger-fg', '--accent-info-fg', ...['keyword', 'string', 'number', 'property', 'comment', 'link'].map((k) => `--syntax-${k}` as '--syntax-link')] as const) expect(contrast(vars[text]!, ground), `${text} on ${ground}`).toBeGreaterThanOrEqual(4.5)
     }
     for (const s of ['success', 'warning', 'danger', 'info']) {
       const soft = toHex(mix(parseColor(vars[`--accent-${s}`]!), parseColor(vars['--bg-elevated']!), p.mode === 'dark' ? 0.15 : 0.12))

@@ -65,7 +65,7 @@ export function SettingsIndex({ registry, title = 'Settings', account }: { regis
           <ul className="divide-y divide-subtle overflow-hidden rounded-lg border border-card-line bg-card">
             {pages.map((p) => (
               <li key={p.id}>
-                <NavLink to={p.to} className="flex min-h-14 items-center gap-3 px-4 py-2.5 hover:bg-surface-hover">
+                <NavLink to={p.to} className="flex min-h-14 items-center gap-3 px-4 py-2.5 -outline-offset-2 hover:bg-surface-hover">
                   {renderIcon(p.icon, { className: 'size-5 shrink-0 text-muted' })}
                   <span className="min-w-0 flex-1">
                     <span className="block text-[14px] text-primary">{p.label}</span>
@@ -127,7 +127,7 @@ export function SettingsLayout(given: SettingsLayoutProps) {
         'root',
         'div',
         { className: 'mx-auto flex w-full max-w-(--page-width-wide) items-start justify-center gap-8 px-4 pt-4 pb-(--space-section) sm:px-6 md:pt-(--space-page-top) lg:gap-10 lg:px-(--space-page-x)' },
-        part('aside', 'aside', { className: 'sticky top-[calc(var(--shell-top,0px)+1.5rem)] max-h-[calc(100dvh-var(--shell-top,0px)-3rem)] w-(--settings-nav-width) shrink-0 overflow-y-auto max-md:hidden' }, navBefore, nav ?? <SettingsNav key="nav" registry={registry} label={title} />, navAfter),
+        part('aside', 'aside', { className: 'sticky top-[calc(var(--shell-top,0px)+1.5rem)] max-h-[calc(100dvh-var(--shell-top,0px)-3rem)] -m-1 box-content w-(--settings-nav-width) shrink-0 overflow-y-auto p-1 max-md:hidden' }, navBefore, nav ?? <SettingsNav key="nav" registry={registry} label={title} />, navAfter),
         part('content', 'div', { className: 'min-w-0 flex-1 md:max-w-[1080px]' }, atBase ? (mobile ? (index ?? <SettingsIndex key="index" registry={registry} title={title} account={account} />) : null) : allowed ? children : (forbidden ?? <EmptyState key="forbidden" icon={Lock} title="You may not open this page" description="Ask an administrator if you need it, or it is turned off on this server." />)),
       )}
     </SettingsContext.Provider>

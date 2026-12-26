@@ -45,7 +45,8 @@ export function CommandPalette({ placeholder = 'Jump to a page or run a commandâ
 
   const env = React.useMemo(() => ({ access, layout }), [access, layout])
   const asyncEntries = useAsyncPaletteEntries(query, env, open)
-  const groups = React.useMemo(() => groupEntries([...collectPaletteEntries(env, providers), ...asyncEntries]), [env, providers, asyncEntries])
+  const typed = query.trim() !== ''
+  const groups = React.useMemo(() => groupEntries([...collectPaletteEntries(env, providers), ...asyncEntries].filter((e) => typed || !e.searchOnly)), [env, providers, asyncEntries, typed])
 
   const run = (e: PaletteEntry) => {
     closePalette()

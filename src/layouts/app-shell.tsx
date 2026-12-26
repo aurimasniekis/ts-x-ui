@@ -14,7 +14,8 @@ import { isActive, NavLink, useNavigation } from '../navigation/adapter.js'
 import { useAppInfo } from '../navigation/app-info.js'
 import { CommandPalette } from '../navigation/command-palette.js'
 import { flatNavigation, visibleNavigation, type NavGroup, type NavItem, type Navigation } from '../navigation/items.js'
-import { openPalette, togglePalette, usePaletteEntries, type PaletteEntry } from '../navigation/palette.js'
+import { settingsPaletteEntries, type SettingsRegistry } from '../settings/registry.js'
+import { openPalette, togglePalette, usePaletteEntries, type PaletteEntry, type PaletteProvider } from '../navigation/palette.js'
 import { ShortcutsHelp } from '../navigation/shortcuts-help.js'
 import { usePermissions } from '../permissions/index.js'
 import { createPreferences, usePreferenceKey, usePreferences } from '../preferences/index.js'
@@ -419,7 +420,7 @@ export function ShellDrawer({ navigation, footer }: { navigation: Navigation; fo
 }
 
 /** ShellCommands registers the navigation with the palette and the shortcuts, and holds both dialogs. */
-export function ShellCommands({ navigation = [], palette = true }: { navigation?: Navigation; palette?: boolean }) {
+export function ShellCommands({ navigation = [], settings, palette = true }: { navigation?: Navigation; settings?: SettingsRegistry; palette?: boolean }) {
   const { access } = usePermissions()
   const { navigate } = useNavigation()
   const items = React.useMemo(() => flatNavigation(visibleNavigation(navigation, access)), [navigation, access])
@@ -431,6 +432,8 @@ export function ShellCommands({ navigation = [], palette = true }: { navigation?
     [items],
   )
   usePaletteEntries('shell', entries)
+  const settingsEntries = React.useCallback<PaletteProvider>((env) => (settings ? settingsPaletteEntries(settings, env.access) : []), [settings])
+  usePaletteEntries('settings', settingsEntries)
   useShortcut('mod+k', togglePalette, { description: 'Command palette', scope: 'General', allowInOverlay: true }, palette)
   useShortcut('?', openShortcutsHelp, { description: 'Keyboard shortcuts', scope: 'General' })
   React.useEffect(() => {
@@ -465,6 +468,8 @@ export interface AppShellProps extends Omit<ShellRootProps, 'children'> {
   mobileNavigation?: 'tabs' | 'drawer' | 'none'
   /** On top of the tab bar. */
   aboveTabBar?: React.ReactNode
+  /** The settings pages, for the command palette. */
+  settings?: SettingsRegistry
   /** Command palette on ⌘K (default true). */
   palette?: boolean
 }
@@ -472,7 +477,7 @@ export interface AppShellProps extends Omit<ShellRootProps, 'children'> {
 /** The whole frame from props. For anything the props do not reach, compose the same parts yourself. */
 function AppShellComplete(given: AppShellProps) {
   const p = useComponentProps('AppShell', given)
-  const { navigation, children, sidebarHeader, sidebarAction, sidebarContent, sidebarFooter, header, secondarySidebar, aside, footer, mobileNavigation = 'tabs', aboveTabBar, palette = true, ...root } = p
+  const { navigation, settings, children, sidebarHeader, sidebarAction, sidebarContent, sidebarFooter, header, secondarySidebar, aside, footer, mobileNavigation = 'tabs', aboveTabBar, palette = true, ...root } = p
   return (
     <ShellRoot {...root}>
       <ShellSidebar navigation={navigation} header={sidebarHeader} action={sidebarAction ?? (palette && sidebarAction !== null ? undefined : null)} footer={sidebarFooter}>
@@ -485,7 +490,7 @@ function AppShellComplete(given: AppShellProps) {
       {footer && <ShellFooter>{footer}</ShellFooter>}
       {mobileNavigation === 'tabs' && <ShellTabBar navigation={navigation} above={aboveTabBar} />}
       {mobileNavigation !== 'none' && <ShellDrawer navigation={navigation} footer={sidebarFooter} />}
-      <ShellCommands navigation={navigation} palette={palette} />
+      <ShellCommands navigation={navigation} settings={settings} palette={palette} />
     </ShellRoot>
   )
 }

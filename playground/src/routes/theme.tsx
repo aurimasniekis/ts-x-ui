@@ -125,10 +125,10 @@ function ThemeEditor() {
               </Grid>
             </Tabs.Content>
             <Tabs.Content value="ts" className="pt-4">
-              <CodeBlock caption="theme.ts" code={code} />
+              <CodeBlock caption="theme.ts" language="ts" code={code} />
             </Tabs.Content>
             <Tabs.Content value="css" className="pt-4">
-              <CodeBlock caption="theme.css" code={themeToCSS(theme) || '/* the default theme */'} />
+              <CodeBlock caption="theme.css" language="css" code={themeToCSS(theme) || '/* the default theme */'} />
             </Tabs.Content>
           </Tabs>
         </div>

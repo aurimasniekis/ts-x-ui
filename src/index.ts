@@ -1,5 +1,6 @@
 export { cn, type ClassValue } from './core/cn.js'
 export * from './core/format.js'
+export { codeLanguage, highlightCode, type CodeLanguage, type CodeToken, type CodeTokenKind } from './core/highlight.js'
 export { lineDiff } from './core/line-diff.js'
 export * from './components/avatar.js'
 export * from './components/badge.js'

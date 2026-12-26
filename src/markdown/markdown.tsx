@@ -1,7 +1,9 @@
 import ReactMarkdown, { type Components } from 'react-markdown'
 import rehypeSanitize from 'rehype-sanitize'
 import remarkGfm from 'remark-gfm'
+import { HighlightedCode } from '../components/code-block.js'
 import { cn } from '../core/cn.js'
+import { codeLanguage } from '../core/highlight.js'
 import { useThemeClasses } from '../theme/parts.js'
 
 export interface MarkdownProps {
@@ -51,6 +53,10 @@ export function Markdown({ source, className, components }: MarkdownProps) {
             ) : (
               <>{alt}</>
             ),
+          code: ({ node: _, children, ...props }) => {
+            const language = codeLanguage(/language-([\w-]+)/.exec(props.className ?? '')?.[1])
+            return <code {...props}>{language && typeof children === 'string' ? <HighlightedCode code={children} language={language} /> : children}</code>
+          },
           input: ({ node: _, ...props }) => <input {...props} disabled aria-label={props.checked ? 'Done' : 'Not done'} />,
           table: ({ children }) => (
             <div className="my-3 overflow-x-auto">

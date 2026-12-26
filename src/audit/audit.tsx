@@ -184,7 +184,7 @@ export function AuditDetail({ event: e }: { event: AuditEvent }) {
           { label: 'Number', value: e.seq, mono: true },
         ]}
       />
-      {details ? details(e) : raw && <CodeBlock caption="Details" code={raw} />}
+      {details ? details(e) : raw && <CodeBlock caption="Details" language="json" code={raw} />}
       {actions && <div className="flex flex-wrap gap-2">{actions(e)}</div>}
     </div>
   )

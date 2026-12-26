@@ -33,6 +33,8 @@ export interface PaletteEntry extends Requirement {
   keywords?: string[]
   /** Shortcut shown on the right, such as "g r". */
   shortcut?: string
+  /** Left out until something is typed, for entries that would make the list long. */
+  searchOnly?: boolean
   perform: (ctx: PaletteContext) => void
 }
 

@@ -85,7 +85,7 @@ export function TokenDialog({ onClose, lifetimes, usage }: TokenDialogProps) {
   if (issued)
     return (
       <SecretOnceDialog title="Copy your token now" description={`It is shown only once. Anyone who has it can act as you${issued.expires_at ? ` until ${formatDate(issued.expires_at)}` : ''}.`} label={issued.name} secret={issued.token} onClose={onClose}>
-        {usage ? usage(issued) : <CodeBlock caption="Try it" code={`curl -H "Authorization: Bearer $TOKEN" ${window.location.origin}${client.url('/version')}`} copyLabel="Copy" />}
+        {usage ? usage(issued) : <CodeBlock caption="Try it" language="shell" code={`curl -H "Authorization: Bearer $TOKEN" ${window.location.origin}${client.url('/version')}`} copyLabel="Copy" />}
       </SecretOnceDialog>
     )
   return (

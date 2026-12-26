@@ -8,7 +8,7 @@ export const Route = createFileRoute('/')({
     <Page>
       <Page.Header title="ts-x-ui" description="Components, theming and application modules for small self-hosted web applications." />
       <div className="mb-8">
-        <CodeBlock caption="Install" code="pnpm add @aurimasniekis/ts-x-ui" />
+        <CodeBlock caption="Install" language="shell" code="pnpm add @aurimasniekis/ts-x-ui" />
       </div>
       <Grid columns="15rem">
         {groups.map((g) => (

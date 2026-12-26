@@ -145,7 +145,7 @@ export default [
     id: 'data',
     group: 'Display',
     title: 'Lists of facts',
-    description: 'KVList, Timeline, Avatar, RelativeTime and CodeBlock.',
+    description: 'KVList, Timeline, Avatar, RelativeTime and CodeBlock with its colours.',
     render: () => (
       <Stack>
         <UI.KVList
@@ -163,7 +163,9 @@ export default [
           ]}
         />
         <UI.AvatarGroup people={['Ada Lovelace', 'Alan Turing', 'Grace Hopper', 'Edsger Dijkstra', 'Barbara Liskov'].map((name) => ({ name }))} max={3} />
-        <UI.CodeBlock caption="Shell" code="pnpm add @aurimasniekis/ts-x-ui" />
+        <UI.CodeBlock caption="Shell" language="shell" code="pnpm add @aurimasniekis/ts-x-ui" />
+        <UI.CodeBlock caption="main.tf" language="hcl" code={'# A webhook\nresource "tl_starter_webhook" "automation" {\n  name    = "Automation"\n  url     = "https://${var.host}/events"\n  enabled = true\n  retries = 8\n}'} />
+        <UI.CodeBlock caption="config.json" language="json" code={JSON.stringify({ name: 'starter', port: 8090, tls: false, tags: ['a', 'b'] }, null, 2)} />
       </Stack>
     ),
   }),

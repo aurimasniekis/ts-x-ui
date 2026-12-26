@@ -132,8 +132,8 @@ export function McpConnect({ name: given, endpoint = `${window.location.origin}/
             { label: 'Header', value: <Code>Authorization: Bearer {TOKEN}</Code> },
           ]}
         />
-        <CodeBlock caption="Claude Code" code={claudeCodeCommand(c)} copyLabel="Copy command" />
-        <CodeBlock caption="Clients that start a command, such as Claude Desktop" code={mcpRemoteConfig(c)} copyLabel="Copy configuration" />
+        <CodeBlock caption="Claude Code" language="shell" code={claudeCodeCommand(c)} copyLabel="Copy command" />
+        <CodeBlock caption="Clients that start a command, such as Claude Desktop" language="json" code={mcpRemoteConfig(c)} copyLabel="Copy configuration" />
         {children}
       </div>
     </SettingsSection>

@@ -130,3 +130,7 @@ A preset is made for one mode. In the other mode only its accent applies.
 as the section `theme` of `AppearancePage`; the template's `web/src/theme.ts`
 keeps the choice and gives it to `createApplication`. Presets cost about 3 kB,
 and only applications that import them pay it.
+
+## Code
+
+`<CodeBlock caption="main.tf" language="hcl" code={code} />` colours `json`, `yaml`, `hcl`, `shell`, `http`, `css` and `ts` with the theme's `syntaxKeyword`, `syntaxString`, `syntaxNumber`, `syntaxProperty`, `syntaxComment` and `syntaxLink`. Presets bring their own. `HighlightedCode` is the same without the frame, and fenced code in `Markdown` uses it.

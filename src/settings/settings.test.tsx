@@ -498,6 +498,27 @@ describe('the other pages', () => {
     expect(matchesPattern('[', 'x')).toBe(false)
   })
 
+  it('opens a Terraform resource to its schema', async () => {
+    const user = userEvent.setup()
+    const attributes = [
+      { name: 'id', type: 'string', description: 'Its ID.' },
+      { name: 'enabled', type: 'bool', optional: true, default: 'true' },
+      { name: 'name', type: 'string', required: true, min_length: 1, max_length: 100, replaces: true },
+      { name: 'secrets_wo', type: 'map(string)', optional: true, sensitive: true, write_only: true },
+    ]
+    setup(<TerraLinkPage />, { 'GET /terralink': () => [200, { id: 'x', name: 'X', version: '1', endpoint: 'https://x.example', data_sources: null, resources: [{ name: 'tl_x_hook', summary: 'A hook.', description: 'Uses `hooks`.', attributes, example: 'resource "tl_x_hook" "a" {}', import_id: "the hook's ID" }, { name: 'tl_x_old', summary: 'Without a schema.' }] }] })
+    const row = await screen.findByRole('button', { name: /tl_x_hook/ })
+    expect(screen.queryByRole('button', { name: /tl_x_old/ })).toBeNull()
+    expect(row.getAttribute('aria-expanded')).toBe('false')
+    await user.click(row)
+    expect(within(screen.getByRole('region', { name: 'Required attributes' })).getByText('1 to 100 characters')).toBeTruthy()
+    expect(within(screen.getByRole('region', { name: 'Optional attributes' })).getByText('Not stored in state')).toBeTruthy()
+    expect(within(screen.getByRole('region', { name: 'Read-only attributes' })).getByText('Its ID.')).toBeTruthy()
+    expect(screen.getByText('hooks').tagName).toBe('CODE')
+    expect(screen.getByText(/Import, by the hook/)).toBeTruthy()
+    await user.click(row)
+    expect(screen.queryByText('Its ID.')).toBeNull()
+  })
   it('describes Terraform without a token in the file', async () => {
     setup(<TerraLinkPage />, { 'GET /terralink': () => [200, { id: 'starter', name: 'Starter', version: '1', endpoint: 'https://app.example', resources: [{ name: 'tl_starter_user', summary: 'A user' }], data_sources: [] }] })
     expect(await screen.findByText('tl_starter_user')).toBeInTheDocument()

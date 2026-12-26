@@ -6,7 +6,7 @@ const white: RGB = { r: 1, g: 1, b: 1 }
 const black: RGB = { r: 0, g: 0, b: 0 }
 const rgba = ({ r, g, b }: RGB, a: number) => `rgba(${[r, g, b].map((x) => Math.round(x * 255)).join(', ')}, ${a})`
 
-/** presetColors derives the surfaces, borders, text and status colours of a preset. Text is moved until it can be read (4.5:1) on every surface. */
+/** presetColors derives the surfaces, borders, text, status and code colours of a preset. Text is moved until it can be read (4.5:1) on every surface. */
 export function presetColors({ mode, colors }: ThemePreset): Colors {
   const dark = mode === 'dark'
   const canvas = parseColor(colors.canvas)
@@ -38,6 +38,12 @@ export function presetColors({ mode, colors }: ThemePreset): Colors {
     textSecondary: toHex(readable(mix(text, canvas, 0.8), 5.5)),
     textMuted: toHex(readable(mix(text, canvas, 0.62), 4.6)),
     textFaint: toHex(readable(mix(text, canvas, 0.45), 3)),
+    syntaxKeyword: toHex(readable(parseColor(colors.accent), 4.6)),
+    syntaxString: toHex(readable(parseColor(colors.green), 4.6)),
+    syntaxNumber: toHex(readable(parseColor(colors.yellow), 4.6)),
+    syntaxProperty: toHex(readable(parseColor(colors.blue), 4.6)),
+    syntaxComment: toHex(readable(mix(text, canvas, 0.62), 4.6)),
+    syntaxLink: toHex(readable(parseColor(colors.red), 4.6)),
     ...status('success', colors.green),
     ...status('warning', colors.yellow),
     ...status('danger', colors.red),

@@ -333,8 +333,8 @@ export function WebhookFormat({ header, ...props }: Partial<SettingsSectionProps
       {...props}
     >
       <div className="flex flex-col gap-4">
-        <CodeBlock caption="Headers" code={headers} copyLabel="Copy headers" />
-        <CodeBlock caption="Example body" code={body} copyLabel="Copy example" />
+        <CodeBlock caption="Headers" language="http" code={headers} copyLabel="Copy headers" />
+        <CodeBlock caption="Example body" language="json" code={body} copyLabel="Copy example" />
       </div>
     </SettingsSection>
   )

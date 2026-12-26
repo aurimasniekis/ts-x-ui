@@ -3,6 +3,7 @@ import { ChevronLeft } from 'lucide-react'
 import { cn } from '../core/cn.js'
 import { NavLink } from '../navigation/adapter.js'
 import { useDocumentTitle } from '../navigation/app-info.js'
+import { sectionId } from './registry.js'
 import { splitParts, useComponentProps, useParts, type Customizable } from '../theme/parts.js'
 
 /** What SettingsLayout tells the pages inside it. */
@@ -78,6 +79,27 @@ export function SectionedPage<Section extends string>({ page, sections, ...defau
   )
 }
 
+/**
+ * holdInView scrolls to a section that the address names. The router looks for
+ * it too, but often before its data arrived; and sections above it that load
+ * later push it away. So it is held until the user does something, or 3 s.
+ */
+function holdInView(id: string) {
+  const show = () => document.getElementById(id)?.scrollIntoView()
+  const events = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const
+  const grown = new ResizeObserver(show)
+  const stop = () => {
+    clearTimeout(timer)
+    grown.disconnect()
+    events.forEach((e) => window.removeEventListener(e, stop, true))
+  }
+  const timer = setTimeout(stop, 3000)
+  events.forEach((e) => window.addEventListener(e, stop, { capture: true, passive: true }))
+  grown.observe(document.body)
+  show()
+  return stop
+}
+
 export type SettingsSectionPart = 'root' | 'header' | 'title' | 'description' | 'actions' | 'content'
 
 export interface SettingsSectionProps extends Customizable<SettingsSectionPart> {
@@ -86,6 +108,7 @@ export interface SettingsSectionProps extends Customizable<SettingsSectionPart> 
   actions?: React.ReactNode
   /** Without the card around the content, for lists and tables that bring their own. */
   bare?: boolean
+  /** Its address behind the `#` (default: made from a title that is text). */
   id?: string
   className?: string
   children?: React.ReactNode
@@ -93,13 +116,17 @@ export interface SettingsSectionProps extends Customizable<SettingsSectionPart> 
 
 /** SettingsSection is a titled group; its content sits in a card unless `bare`. */
 export function SettingsSection(given: SettingsSectionProps) {
-  const [custom, { title, description, actions, bare, id, children }] = splitParts(useComponentProps('SettingsSection', given))
+  const [custom, { title, description, actions, bare, id: ownId, children }] = splitParts(useComponentProps('SettingsSection', given))
   const part = useParts<SettingsSectionPart, object>('SettingsSection', custom, {}, { bare })
   const heading = React.useId()
+  const id = ownId ?? (typeof title === 'string' ? sectionId(title) || undefined : undefined)
+  React.useEffect(() => {
+    if (id && window.location.hash.slice(1) === encodeURIComponent(id)) return holdInView(id)
+  }, [id])
   return part(
     'root',
     'section',
-    { id, 'aria-labelledby': title ? heading : undefined, className: 'min-w-0' },
+    { id, 'aria-labelledby': title ? heading : undefined, className: 'min-w-0 scroll-mt-[calc(var(--shell-top,0px)+1.5rem)]' },
     title || actions
       ? part(
           'header',
