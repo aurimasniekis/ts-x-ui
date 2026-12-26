@@ -33,7 +33,7 @@ export function RelativeTime({ value, className }: { value: string | null | unde
   if (!value) return <span className={className}>–</span>
   return (
     <Tooltip content={formatDateTime(value)}>
-      <time dateTime={value} className={className}>
+      <time dateTime={value} className={className ? `whitespace-nowrap ${className}` : 'whitespace-nowrap'}>
         {text}
       </time>
     </Tooltip>

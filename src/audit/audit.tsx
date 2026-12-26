@@ -218,7 +218,7 @@ export function AuditTable({ filters, onChange, columns: change, known = [], emp
       ),
     },
     { id: 'actor', header: 'Actor', width: '10rem', cell: (e) => <span className="block truncate">{actorName(e)}</span> },
-    { id: 'target', header: 'Target', from: 'md', cell: (e) => <span className="block truncate text-secondary"><AuditTarget event={e} /></span> },
+    { id: 'target', header: 'Target', from: 'md', cell: (e) => <span className="block max-w-52 truncate text-secondary"><AuditTarget event={e} /></span> },
     { id: 'ip', header: 'Address', width: '9rem', from: 'lg', cell: (e) => <span className="font-mono text-[12px] text-muted">{e.meta?.ip ?? '–'}</span> },
     { id: 'outcome', header: 'Outcome', width: '6.5rem', from: 'sm', cell: (e) => <AuditOutcome outcome={e.outcome} /> },
   ]

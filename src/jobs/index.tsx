@@ -66,7 +66,7 @@ export function JobsTable({ columns: change, rowActions, empty }: JobsTableProps
       header: 'Job',
       rowHeader: true,
       cell: (j) => (
-        <div className="min-w-0 py-1.5">
+        <div className="min-w-48 py-1.5">
           <span className="block truncate font-mono text-[12.5px] text-primary">{j.name}</span>
           <span className="block text-meta font-normal text-muted">{j.description}</span>
           {j.last_error && <span className="block text-meta font-normal break-words text-danger-fg">{j.last_error}</span>}
