@@ -1,0 +1,258 @@
+import * as React from 'react'
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { cells, DataTable, useDataTable, useTableURLState, type Column, type DataTableProps } from './index.js'
+
+interface Item {
+  id: string
+  name: string
+  size: number
+  kind: string | null
+}
+const items: Item[] = [
+  { id: 'a', name: 'Item 10', size: 5, kind: 'disk' },
+  { id: 'b', name: 'Item 2', size: 30, kind: null },
+  { id: 'c', name: 'Item 1', size: 20, kind: 'tape' },
+  { id: 'd', name: 'Other', size: 1, kind: 'disk' },
+]
+const columns: Column<Item>[] = [
+  { id: 'name', header: 'Name', sortable: true, cell: (r) => <button type="button">{r.name}</button> },
+  { id: 'size', header: 'Size', sortable: true, align: 'right', footer: 'sum', cell: (r) => r.size },
+  { id: 'kind', header: 'Kind', sortable: true, cell: cells.status((r) => r.kind) },
+]
+const Table = (p: Partial<DataTableProps<Item>>) => <DataTable label="Items" columns={columns} rows={items} rowId={(r) => r.id} {...(p as object)} />
+const names = () => within(screen.getByRole('table')).getAllByRole('button').map((b) => b.textContent).filter((t) => /^(Item|Other)/.test(t ?? ''))
+const click = (name: string | RegExp, role = 'button') => userEvent.click(screen.getByRole(role, { name }))
+
+beforeEach(() => localStorage.clear())
+
+describe('DataTable', () => {
+  it('sorts in the client, numbers in text by value and empty values last both ways', async () => {
+    render(<Table />)
+    await click('Name')
+    expect(names()).toEqual(['Item 1', 'Item 2', 'Item 10', 'Other'])
+    expect(screen.getByRole('columnheader', { name: 'Name' })).toHaveAttribute('aria-sort', 'ascending')
+    await click('Kind')
+    expect(names().at(-1)).toBe('Item 2')
+    await click('Kind')
+    expect(names()[0]).toBe('Item 1')
+    expect(names().at(-1)).toBe('Item 2')
+  })
+
+  it('leaves sorting to the server when it is told about it', async () => {
+    const onSortChange = vi.fn()
+    render(<Table sort={{ id: 'size', desc: false }} onSortChange={onSortChange} />)
+    await click('Size')
+    expect(onSortChange).toHaveBeenCalledWith({ id: 'size', desc: true }, [{ id: 'size', desc: true }])
+    expect(names()).toEqual(items.map((i) => i.name))
+  })
+
+  it('sorts by several columns with Shift', async () => {
+    const user = userEvent.setup()
+    render(<Table multiSort />)
+    await user.click(screen.getByRole('button', { name: 'Kind' }))
+    await user.keyboard('{Shift>}')
+    await user.click(screen.getByRole('button', { name: /^Size/ }))
+    await user.keyboard('{/Shift}')
+    expect(names()).toEqual(['Other', 'Item 10', 'Item 1', 'Item 2'])
+  })
+
+  it('searches, says when nothing matches and clears', async () => {
+    render(<Table toolbar />)
+    await userEvent.type(screen.getByRole('searchbox'), 'other')
+    await waitFor(() => expect(names()).toEqual(['Other']))
+    await userEvent.type(screen.getByRole('searchbox'), 'x')
+    await screen.findByText('Nothing matches')
+    await click(/Clear search and filters/)
+    expect(names()).toHaveLength(4)
+    expect(screen.getByRole('searchbox')).toHaveValue('')
+  })
+
+  it('pages, and starts over when the question changes', async () => {
+    render(<Table defaultPage={{ index: 0, size: 3 }} toolbar={<DataTable.Filter column="kind" label="Kind" options={[{ value: 'disk', label: 'Disk' }]} />} />)
+    expect(names()).toHaveLength(3)
+    await click('Next page')
+    expect(names()).toEqual(['Other'])
+    expect(screen.getByText('4–4 of 4')).toBeInTheDocument()
+    await userEvent.selectOptions(screen.getByLabelText('Kind'), 'disk')
+    expect(names()).toEqual(['Item 10', 'Other'])
+  })
+
+  it('selects rows, ranges and all, and offers actions for them', async () => {
+    const user = userEvent.setup()
+    const remove = vi.fn()
+    render(<Table selectable={(r) => r.id !== 'd'} bulkActions={({ ids }) => <button type="button" onClick={() => remove(ids)}>Delete</button>} />)
+    expect(screen.queryByRole('checkbox', { name: 'Select Other' })).toBeNull()
+    await user.click(screen.getByRole('checkbox', { name: 'Select Item 10' }))
+    await user.keyboard('{Shift>}')
+    await user.click(screen.getByRole('checkbox', { name: 'Select Item 1' }))
+    await user.keyboard('{/Shift}')
+    expect(screen.getByText('3 selected')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Delete' }))
+    expect(remove).toHaveBeenCalledWith(['a', 'b', 'c'])
+    await user.click(screen.getByRole('checkbox', { name: 'Select all rows' }))
+    expect(screen.queryByText(/selected/)).toBeNull()
+  })
+
+  it('hides and moves columns and remembers it', async () => {
+    const first = render(<Table toolbar saveAs="items" />)
+    await click('Columns')
+    await click('Size', 'checkbox')
+    await click('Move Kind up')
+    await click('Move Kind up')
+    const heads = () => screen.getAllByRole('columnheader', { hidden: true }).map((h) => h.textContent)
+    expect(heads()).toEqual(['Kind', 'Name'])
+    first.unmount()
+    expect(JSON.parse(localStorage.getItem('app.table.items')!).value.visible).toEqual({ size: false })
+    render(<Table saveAs="items" />)
+    expect(heads()).toEqual(['Kind', 'Name'])
+  })
+
+  it('resizes a column with the keyboard', async () => {
+    const onLayoutChange = vi.fn()
+    render(<Table resizable onLayoutChange={onLayoutChange} />)
+    screen.getByRole('separator', { name: 'Width of Name' }).focus()
+    await userEvent.keyboard('{ArrowRight}')
+    expect(onLayoutChange.mock.calls[0]![0].widths.name).toBe(60) // never below the least width
+  })
+
+  it('opens rows by mouse, but not from a control in them', async () => {
+    const open = vi.fn()
+    render(<Table onRowClick={open} rowActions={(r) => [{ label: 'Edit', onSelect: () => open(`edit ${r.id}`) }, false]} />)
+    await userEvent.click(screen.getByText('30'))
+    expect(open).toHaveBeenCalledExactlyOnceWith(items[1])
+    await click('Item 10')
+    expect(open).toHaveBeenCalledTimes(1)
+    await click('Actions for Item 10')
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Edit' }))
+    expect(open).toHaveBeenLastCalledWith('edit a')
+  })
+
+  it('expands details, and moves between rows with the arrows', async () => {
+    render(<Table renderExpanded={(r) => <p>About {r.name}</p>} />)
+    await click('Show details of Item 2')
+    expect(screen.getByText('About Item 2')).toBeInTheDocument()
+    screen.getByRole('button', { name: 'Item 10' }).focus()
+    await userEvent.keyboard('{ArrowDown}')
+    expect(screen.getByRole('button', { name: 'Item 2' })).toHaveFocus()
+  })
+
+  it('shows trees', async () => {
+    render(<DataTable label="Tree" columns={columns} rows={[items[0]!]} rowId={(r) => r.id} subRows={(r) => (r.id === 'a' ? [items[1]!] : undefined)} />)
+    expect(names()).toEqual(['Item 10'])
+    await click('Show details of Item 10')
+    expect(names()).toEqual(['Item 10', 'Item 2'])
+  })
+
+  it('sums what matches in the footer', () => {
+    render(<Table defaultFilters={{ kind: 'disk' }} />)
+    expect(within(screen.getAllByRole('rowgroup')[2]!).getByText('6')).toBeInTheDocument()
+  })
+
+  it('shows loading, error and empty', async () => {
+    const retry = vi.fn()
+    const { rerender } = render(<Table rows={undefined} />)
+    expect(screen.getByRole('table')).toHaveAttribute('aria-busy', 'true')
+    rerender(<Table rows={undefined} error={new Error('x')} onRetry={retry} />)
+    await click(/Try again/)
+    expect(retry).toHaveBeenCalled()
+    rerender(<Table rows={[]} empty={<p>No items yet</p>} />)
+    expect(screen.getByText('No items yet')).toBeInTheDocument()
+  })
+
+  it('draws cards, with the same rows', async () => {
+    render(<Table view="cards" selectable defaultSort={{ id: 'size', desc: true }} renderCard={(r, o) => <button type="button" aria-pressed={o.selected} onClick={o.toggleSelected}>{r.name}</button>} />)
+    expect(screen.getAllByRole('listitem').map((l) => l.textContent)).toEqual(['Item 2', 'Item 1', 'Item 10', 'Other'])
+    await click('Other')
+    expect(screen.getByRole('button', { name: 'Other' })).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('renders only the rows in view when virtual', async () => {
+    // jsdom has no layout
+    vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(360)
+    const many = Array.from({ length: 2000 }, (_, i) => ({ id: String(i), name: `Item ${i}`, size: i, kind: null }))
+    render(<Table rows={many} virtualHeight="360px" />)
+    await waitFor(() => expect(names()).toContain('Item 0'))
+    expect(names().length).toBeLessThan(60)
+    expect(screen.getByRole('table')).toHaveAttribute('aria-rowcount', '2001')
+    vi.restoreAllMocks()
+  })
+
+  it('lets a caller change parts', () => {
+    render(<Table classNames={{ row: 'my-row' }} slots={{ cell: (p: object) => <td {...p} data-mine="" /> }} />)
+    const row = screen.getAllByRole('row')[1]!
+    expect(row).toHaveClass('my-row')
+    expect(within(row).getAllByRole('cell')[0]).toHaveAttribute('data-mine')
+  })
+
+  it('composes: View takes the table and the parts from Root and draws no second toolbar or pages', async () => {
+    function Page() {
+      const t = useDataTable({ columns, rows: items, rowId: (r) => r.id, defaultPage: { index: 0, size: 3 } })
+      return (
+        <DataTable.Root table={t} classNames={{ row: 'from-root', headerCell: 'from-root' }} slotProps={{ cell: { 'data-root': '' } }}>
+          <DataTable.Toolbar>
+            <DataTable.Search />
+          </DataTable.Toolbar>
+          <DataTable.View<Item> label="Items" classNames={{ row: 'from-view' }} rowProps={(r) => ({ 'data-kind': r.kind })} />
+          <DataTable.Pagination />
+        </DataTable.Root>
+      )
+    }
+    render(<Page />)
+    expect(screen.getAllByRole('search')).toHaveLength(1)
+    expect(screen.getAllByRole('navigation', { name: 'Pages' })).toHaveLength(1)
+    const row = screen.getAllByRole('row')[1]!
+    expect(row).toHaveClass('from-view')
+    expect(row).not.toHaveClass('from-root')
+    expect(row).toHaveAttribute('data-kind', 'disk')
+    expect(within(row).getAllByRole('cell')[0]).toHaveAttribute('data-root')
+    expect(screen.getAllByRole('columnheader')[0]).toHaveClass('from-root')
+    await click('Next page')
+    expect(names()).toEqual(['Other'])
+    await userEvent.type(screen.getByRole('searchbox'), 'item')
+    await waitFor(() => expect(names()).toHaveLength(3))
+  })
+
+  it('says what is missing when View stands alone', () => {
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => {})
+    expect(() => render(<DataTable.View label="Items" />)).toThrow(/DataTable\.Root/)
+    quiet.mockRestore()
+  })
+
+  it('works without its looks, and takes new columns while shown', async () => {
+    function List({ cols }: { cols: Column<Item>[] }) {
+      const t = useDataTable({ columns: cols, rows: items, rowId: (r) => r.id, defaultSort: { id: 'size', desc: false } })
+      return (
+        <DataTable.Root table={t}>
+          <DataTable.Search />
+          <ul>
+            {t.rows.map((r) => (
+              <li key={r.id}>{t.columns.map((c) => (c.id === 'kind' ? r.original.kind : String(r.original[c.id as 'name']))).join(' ')}</li>
+            ))}
+          </ul>
+        </DataTable.Root>
+      )
+    }
+    const { rerender } = render(<List cols={columns.slice(0, 1)} />)
+    await userEvent.type(screen.getByRole('searchbox'), 'item')
+    await waitFor(() => expect(screen.getAllByRole('listitem')).toHaveLength(3))
+    rerender(<List cols={columns.slice(0, 2)} />)
+    expect(screen.getAllByRole('listitem').map((l) => l.textContent)).toEqual(['Item 10 5', 'Item 1 20', 'Item 2 30'])
+  })
+})
+
+it('useTableURLState keeps the view in the address', async () => {
+  let current: Record<string, string | undefined> = {}
+  function Page() {
+    const [search, setSearch] = React.useState<Record<string, string | undefined>>({ sort: '-size', page: '2', size: '2' })
+    current = search
+    const url = useTableURLState({ get: (k) => search[k], set: (p) => setSearch((s) => ({ ...s, ...p })), pageSize: 50, filters: { kind: 'many' } })
+    return <Table {...url} mode="client" />
+  }
+  render(<Page />)
+  expect(names()).toEqual(['Item 10', 'Other'])
+  await click('Name')
+  expect(current).toMatchObject({ sort: 'name', page: undefined, size: '2' })
+  expect(names()).toEqual(['Item 1', 'Item 2'])
+})

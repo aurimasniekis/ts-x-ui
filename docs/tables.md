@@ -1,0 +1,88 @@
+# Tables
+
+`@aurimasniekis/ts-x-ui/tables` draws dense tables on TanStack Table and Virtual. A table needs a label, columns, rows and a row id:
+
+```tsx
+import { cells, DataTable, type Column } from '@aurimasniekis/ts-x-ui/tables'
+
+const columns: Column<Volume>[] = [
+  { id: 'name', header: 'Name', sortable: true, cell: cells.link((v) => v.name, { to: (v) => `/volumes/${v.id}` }) },
+  { id: 'status', header: 'Status', cell: cells.status((v) => v.status, { ok: { label: 'OK', tone: 'success' } }) },
+  { id: 'size', header: 'Size', sortable: true, align: 'right', cell: cells.bytes((v) => v.size) },
+  { id: 'created_at', header: 'Created', from: 'md', cell: cells.relative((v) => v.created_at) },
+]
+
+<DataTable label="Volumes" columns={columns} rows={query.data} rowId={(v) => v.id} error={query.error} onRetry={query.refetch} />
+```
+
+`rows={undefined}` is loading. Keep `columns` stable: outside the component, or in `useMemo` when they depend on data. They may change while the table is shown.
+
+A column sorts, searches, filters and sums by the row's property with its `id`; give `value` when that is something else.
+
+## What a prop turns on
+
+| Prop | Effect |
+| --- | --- |
+| `sortable` on a column, `multiSort` | Sorting; Shift and a click add a column |
+| `toolbar` | A search field and the column menu; or your own toolbar |
+| `defaultPage={{ index: 0, size: 50 }}` | Pages |
+| `cursor`, `loadMore`, `autoLoad` | Previous and next by cursor, or "Load more" (an infinite query fits `loadMore`) |
+| `selectable`, `bulkActions` | Checkboxes, Shift for a range, and a bar for the selected rows |
+| `rowActions` | A menu at the end of each row |
+| `renderExpanded`, `subRows` | Details below a row, or a tree |
+| `resizable`, `reorderable`, `pin` on a column | Widths, order and columns that stay in view |
+| `saveAs="volumes"` | Remembers the layout of the columns |
+| `virtualHeight="60vh"` | Renders only the rows in view; rows then have one height |
+| `maxHeight` | A scroll area with the header in view |
+| `renderCard` | Cards on phones |
+| `footer` on a column | `sum`, `average`, `min`, `max`, `count` or a function; `format` writes it |
+| `density`, `rowHeight` | Height of the rows of this table |
+
+`onRowClick` makes the whole row a target for the mouse. The keyboard needs a link or button in the first column as well.
+
+## Client or server
+
+Without handlers the table sorts, searches, filters and pages the rows it has. With `onSortChange`, `onSearchChange`, `onFiltersChange` or `onPageChange` it leaves that to you and shows the rows as they come; give `total` for the number of pages. `mode` overrides the guess.
+
+To keep the view in the address, give `useTableURLState` functions of your router:
+
+```tsx
+const url = useTableURLState({
+  get: (k) => search[k],
+  set: (patch) => navigate({ search: (s) => ({ ...s, ...patch }), replace: true }),
+  filters: { status: 'many' },
+  pageSize: 50,
+})
+const list = useQuery(volumes({ sort: url.sort, q: url.search, ...url.filters, page: url.page }))
+<DataTable {...url} total={list.data?.total} rows={list.data?.items} … />
+```
+
+It has handlers, so the server is in charge; add `mode="client"` to only keep the address.
+
+## Your own layout
+
+`useDataTable` is the table without its looks. Put the pieces where you want them:
+
+```tsx
+const t = useDataTable({ columns, rows, rowId: (v) => v.id, defaultPage: { index: 0, size: 24 } })
+
+<DataTable.Root table={t} classNames={{ row: 'my-row' }}>
+  <DataTable.Toolbar>
+    <DataTable.Search />
+    <DataTable.Filter column="status" label="Status" options={statuses} />
+    <DataTable.ClearFilters />
+  </DataTable.Toolbar>
+  <DataTable.View<Volume> label="Volumes" />
+  <DataTable.Pagination />
+</DataTable.Root>
+```
+
+`View` takes the table and the changed parts from `Root`. In its place you can draw cards from `t.rows`: each has the row as `original`. `<DataTable table={t} label="Volumes" />` draws the usual table from it. `useSorting`, `useFilters`, `useSelection` and `usePagination` also work alone. `t.table` is the TanStack instance.
+
+## Changing parts
+
+`classNames`, `styles`, `slots` and `slotProps` take these parts: root, toolbar, scroll, table, head, headerCell, body, row, cell, expandedRow, footer, footerCell, empty, error, cards, card, bulkActions, pagination. `rowProps` gives one row its own class or attributes.
+
+## Keyboard
+
+Tab goes through the controls. Up and down move to the same control in the next row. On the edge of a header, left and right change the width (Shift: more). The column menu moves, pins and hides columns, so nothing depends on dragging.
