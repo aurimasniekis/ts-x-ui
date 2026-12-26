@@ -7,13 +7,40 @@ pnpm install
 pnpm dev               # playground on http://localhost:5180, uses the sources
 pnpm check             # types, lint, unit tests, build
 pnpm e2e               # browser tests, accessibility and pictures
+pnpm e2e:linux         # the same in the Linux environment of CI (needs Docker)
 pnpm size              # what kinds of applications download (after a build)
 pnpm verify:consumer   # packs the library and uses it in a new application
 ```
 
-`pnpm e2e --update-snapshots` writes new pictures. Look at them before you
-commit; they are the review. They are kept per operating system, and only
-macOS has some so far.
+### Pictures
+
+Text is drawn differently on each system, so each has its own pictures in
+`e2e/pictures`. Look at new ones before you commit; they are the review.
+
+- `darwin`: compared by `pnpm e2e` on macOS, written by
+  `pnpm e2e --update-snapshots`.
+- `linux`: compared in CI. After a change of looks, or with a new test, run
+  this on any system with Docker and commit what it writes:
+
+  ```sh
+  pnpm e2e:linux --update-snapshots
+  ```
+
+CI fails when a picture differs or is missing. The files it wrote are in the
+`playwright` artifact of the failed run.
+
+`pnpm e2e:linux` runs the tests in the official Playwright image
+(`scripts/e2e-linux.mjs`), always as `linux/amd64`, so an ARM computer needs
+emulation and is slower. Pictures made on a Linux computer without the image do
+not match: use this command there too, and do not commit what `pnpm e2e` writes
+into `linux`. Other arguments go to `playwright test`, such as
+`--grep button`.
+
+**A new Playwright version.** The image has the browser of one Playwright
+version. Keep `@playwright/test` at an exact version in `package.json`; the
+script takes the image tag from it. After changing it, run
+`pnpm install` and `pnpm e2e:linux --update-snapshots`, look at what changed,
+and commit the pictures with the new version and lockfile.
 
 ## The playground on GitHub Pages
 

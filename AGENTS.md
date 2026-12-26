@@ -41,8 +41,9 @@ changelog.
 
 ## Before you finish
 
-`pnpm check` and `pnpm e2e`. Tests that write pictures pass the first time
-whatever is in them, so open the new pictures. After a change of imports or
+`pnpm check` and `pnpm e2e`. CI compares the Linux pictures, so after a change
+of looks also `pnpm e2e:linux --update-snapshots`. Writing pictures accepts
+whatever is in them, so open the new ones. After a change of imports or
 exports also `pnpm size` and `pnpm verify:consumer`.
 
 ## Writing
