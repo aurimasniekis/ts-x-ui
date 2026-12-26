@@ -63,7 +63,7 @@ export function TerraLinkConnect({ config = terralinkConfig, tokensPath = '/sett
       description={
         <>
           Terraform signs in with an{' '}
-          <NavLink to={tokensPath} className="text-accent-fg underline-offset-4 hover:underline">
+          <NavLink to={tokensPath} className="text-accent-fg underline underline-offset-4">
             API token
           </NavLink>
           , and may do what it allows.

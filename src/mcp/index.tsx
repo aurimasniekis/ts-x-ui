@@ -14,6 +14,7 @@ import { RelativeTime } from '../components/time.js'
 import { Code } from '../components/typography.js'
 import { formatDuration } from '../core/format.js'
 import { NavLink } from '../navigation/adapter.js'
+import { useAppInfo } from '../navigation/app-info.js'
 import { SettingsField, SettingsSwitchField } from '../settings/fields.js'
 import { SectionedPage, SettingsSection, type PageProps, type SettingsSectionProps } from '../settings/page.js'
 import { SectionForm } from '../settings/section-form.js'
@@ -96,7 +97,9 @@ export interface McpConnectProps extends Partial<SettingsSectionProps> {
 }
 
 /** McpConnect says how to connect an assistant: the address and ready-made snippets. */
-export function McpConnect({ name = window.location.hostname.split('.')[0] || 'server', endpoint = `${window.location.origin}/mcp`, tokensPath = '/settings/tokens', children, ...props }: McpConnectProps) {
+export function McpConnect({ name: given, endpoint = `${window.location.origin}/mcp`, tokensPath = '/settings/tokens', children, ...props }: McpConnectProps) {
+  const app = useAppInfo().name
+  const name = given ?? (app.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'server')
   const c = { name, endpoint }
   return (
     <SettingsSection
@@ -104,7 +107,7 @@ export function McpConnect({ name = window.location.hostname.split('.')[0] || 's
       description={
         <>
           Assistants call the server&apos;s API as tools. They sign in with an{' '}
-          <NavLink to={tokensPath} className="text-accent-fg underline-offset-4 hover:underline">
+          <NavLink to={tokensPath} className="text-accent-fg underline underline-offset-4">
             API token
           </NavLink>{' '}
           and may do what it allows.

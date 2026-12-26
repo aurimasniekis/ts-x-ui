@@ -122,8 +122,8 @@ export function SettingsLayout(given: SettingsLayoutProps) {
       {part(
         'root',
         'div',
-        { className: 'flex items-start gap-10' },
-        part('aside', 'aside', { className: 'sticky top-6 max-h-[calc(100dvh-3rem)] w-(--settings-nav-width) shrink-0 overflow-y-auto max-md:hidden' }, navBefore, nav ?? <SettingsNav key="nav" registry={registry} label={title} />, navAfter),
+        { className: 'flex w-full items-start gap-10 px-4 pt-4 pb-(--space-section) sm:px-6 md:pt-(--space-page-top) lg:px-(--space-page-x)' },
+        part('aside', 'aside', { className: 'sticky top-[calc(var(--shell-top,0px)+1.5rem)] max-h-[calc(100dvh-var(--shell-top,0px)-3rem)] w-(--settings-nav-width) shrink-0 overflow-y-auto max-md:hidden' }, navBefore, nav ?? <SettingsNav key="nav" registry={registry} label={title} />, navAfter),
         part('content', 'div', { className: 'min-w-0 flex-1 md:max-w-[1080px]' }, atBase ? (mobile ? (index ?? <SettingsIndex key="index" registry={registry} title={title} account={account} />) : null) : children),
       )}
     </SettingsContext.Provider>

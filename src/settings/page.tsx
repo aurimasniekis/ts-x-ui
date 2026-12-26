@@ -2,6 +2,7 @@ import * as React from 'react'
 import { ChevronLeft } from 'lucide-react'
 import { cn } from '../core/cn.js'
 import { NavLink } from '../navigation/adapter.js'
+import { useDocumentTitle } from '../navigation/app-info.js'
 import { splitParts, useComponentProps, useParts, type Customizable } from '../theme/parts.js'
 
 /** What SettingsLayout tells the pages inside it. */
@@ -28,6 +29,7 @@ export function SettingsPage(given: SettingsPageProps) {
   const [custom, { title, description, actions, before, after, back, children }] = splitParts(useComponentProps('SettingsPage', given))
   const part = useParts<SettingsPagePart, object>('SettingsPage', custom)
   const layout = React.useContext(SettingsContext)
+  useDocumentTitle(typeof title === 'string' ? title : undefined)
   const link = back === false ? undefined : (back ?? (layout && { to: layout.basePath, label: layout.title }))
   return part(
     'root',
