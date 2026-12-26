@@ -131,8 +131,20 @@ place of an event; `timeZone=""` is always the browser's.
   second of two equal times at the end of summer time.
 - **A typed time that exists twice** is the first of the two. The text below the
   field tells them apart, such as `EEST` and `EET`.
-- **A typed time that summer time skips** moves forward, 03:30 to 04:30, and the
-  field shows that.
+- **A typed time that summer time skips** moves forward, 03:30 to 04:30.
+  `onValueChange` gets the moved time at once; the field shows it when it is left,
+  or when Enter or a shortcut with Ctrl or Command is pressed. Until then the typed
+  text stays, because half of a time can be in the skipped hour: the 2 of 20:45.
+- **A value from outside** that is another instant replaces what is being typed.
+- **A zone that arrives late**, such as with an answer of the server, does not
+  touch a time that somebody typed before it: the time and its value stay, and the
+  field names the browser's zone, in which it was typed, until it is emptied or gets
+  another value. What was not typed is shown in the new zone. A changed `timeZone`
+  prop applies to every time once the field is left. To avoid two zones in one form,
+  show the form when the zone is known.
+- **`min` and `max` are a help, not a check.** The browser compares clock times, so
+  in the hour that exists twice it can refuse a right time or let a wrong one pass.
+  The server must check the limits.
 
 For an input of your own, `toZoneInput(iso, zone)` and `fromZoneInput(text, zone)`
 are the two directions; use both with the same zone, from `useTimeZone()`.

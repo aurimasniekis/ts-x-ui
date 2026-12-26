@@ -112,6 +112,7 @@ test('a time typed into the field is in the zone of the page, not of the browser
   await expect(field).toHaveAccessibleDescription('EEST (Europe/Vilnius)')
   // Summer time skips 03:30 on this day.
   await field.fill('2026-03-29T03:30')
+  await field.blur()
   await expect(field).toHaveValue('2026-03-29T04:30')
   await expect(page.getByText('29 Mar 2026, 04:30:00 EEST (Europe/Vilnius)')).toBeVisible()
 })

@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { WeekView, type CalendarSlot } from '../calendar/index.js'
@@ -76,6 +76,84 @@ describe('DateTimeInput in a zone that is not the browser’s', () => {
     expect(at()).toHaveValue('2026-03-29T04:30')
   })
 
+  it('keeps a skipped time as it was typed until the field is left, but reports the moved one', () => {
+    const seen = vi.fn()
+    const blur = vi.fn()
+    render(vilnius(<Kept start="2026-03-29T08:00:00Z" seen={seen} onBlur={blur} />))
+    act(() => at().focus())
+    type('2026-03-29T03:30')
+    expect(seen).toHaveBeenLastCalledWith('2026-03-29T01:30:00.000Z')
+    expect(at()).toHaveValue('2026-03-29T03:30')
+    act(() => at().blur())
+    expect(at()).toHaveValue('2026-03-29T04:30')
+    expect(blur).toHaveBeenCalledOnce()
+    expect(seen).toHaveBeenCalledOnce()
+  })
+
+  it('saves with Enter what it shows then', async () => {
+    const save = vi.fn()
+    function Form() {
+      const form = useAppForm({ defaultValues: { at: undefined as string | undefined }, onSubmit: ({ value: v }) => save(v) })
+      return (
+        <form.AppForm>
+          <form.FormRoot>
+            <form.AppField name="at">{(f) => <f.DateTimeField label="At" />}</form.AppField>
+            <form.SubmitButton />
+          </form.FormRoot>
+        </form.AppForm>
+      )
+    }
+    const user = userEvent.setup()
+    render(vilnius(<Form />))
+    await user.click(at())
+    type('2026-03-29T03:30')
+    expect(at()).toHaveValue('2026-03-29T03:30')
+    await user.keyboard('{Enter}')
+    expect(save).toHaveBeenCalledExactlyOnceWith({ at: '2026-03-29T01:30:00.000Z' })
+    expect(at()).toHaveValue('2026-03-29T04:30')
+    expect(at()).toHaveFocus()
+  })
+
+  it('shows a value from outside at once, also while somebody types', () => {
+    const input = (value: string | undefined) => vilnius(<DateTimeInput aria-label="At" value={value} onValueChange={() => {}} />)
+    const { rerender } = render(input('2026-03-29T08:00:00Z'))
+    act(() => at().focus())
+    // This parent does not take what is typed.
+    type('2026-03-29T03:30')
+    expect(at()).toHaveValue('2026-03-29T11:00')
+    rerender(input('2026-07-01T08:00:00Z'))
+    expect(at()).toHaveValue('2026-07-01T11:00')
+    rerender(input(undefined))
+    expect(at()).toHaveValue('')
+  })
+
+  it('does not show what was typed again when the value comes back', () => {
+    const typed = '2026-03-29T01:30:00.000Z'
+    let set: (v: string | undefined) => void = () => {}
+    function Outside() {
+      const [value, setValue] = React.useState<string | undefined>('2026-03-29T08:00:00Z')
+      set = setValue
+      return <DateTimeInput aria-label="At" value={value} onValueChange={setValue} />
+    }
+    render(vilnius(<Outside />))
+    act(() => at().focus())
+    type('2026-03-29T03:30')
+    // The same instant in other words, as a server may write it, is no other value.
+    act(() => set('2026-03-29T04:30:00+03:00'))
+    expect(at()).toHaveValue('2026-03-29T03:30')
+    act(() => set('2026-07-01T08:00:00Z'))
+    expect(at()).toHaveValue('2026-07-01T11:00')
+    act(() => set(typed))
+    expect(at()).toHaveValue('2026-03-29T04:30')
+  })
+
+  it('puts the className around the field and the zone', () => {
+    const { container } = render(vilnius(<Kept className="max-w-64" />))
+    expect(container.firstElementChild).toHaveClass('max-w-64')
+    expect(container.firstElementChild).toContainElement(screen.getByText(VILNIUS))
+    expect(at()).not.toHaveClass('max-w-64')
+  })
+
   it('empties', () => {
     const seen = vi.fn()
     render(vilnius(<Kept start="2026-03-29T00:30:00Z" seen={seen} />))
@@ -139,16 +217,84 @@ describe('DateTimeInput in a zone that is not the browser’s', () => {
   })
 })
 
+describe('DateTimeInput when the zone arrives late', () => {
+  const page = (timeZone: string, props: React.ComponentProps<typeof Kept>) => (
+    <TimeZoneProvider timeZone={timeZone}>
+      <Kept {...props} />
+    </TimeZoneProvider>
+  )
+
+  it('keeps the element and its focus, and shows a loaded value in the zone', () => {
+    const seen = vi.fn()
+    const props = { start: '2026-07-01T12:00:42Z', seen }
+    const { rerender } = render(page('', props))
+    const before = at()
+    act(() => before.focus())
+    rerender(page(VILNIUS, props))
+    expect(at()).toBe(before)
+    expect(before).toHaveFocus()
+    expect(before).toHaveValue('2026-07-01T15:00')
+    expect(before).toHaveAccessibleDescription(/\(Europe\/Vilnius\)$/)
+    act(() => before.blur())
+    expect(seen).not.toHaveBeenCalled()
+  })
+
+  it('leaves a typed time, its value and its limits in the zone of the browser, and names that', () => {
+    const seen = vi.fn()
+    const props = { min: '2026-07-01T10:00:00Z', seen }
+    const { rerender } = render(page('', props))
+    act(() => at().focus())
+    type('2026-07-01T21:45')
+    act(() => at().blur())
+    rerender(page(VILNIUS, props))
+    expect(at()).toHaveValue('2026-07-01T21:45')
+    expect(at()).toHaveAttribute('min', '2026-07-01T06:00')
+    expect(at()).toHaveAccessibleDescription(/\(America\/New_York\)$/)
+    expect(seen).toHaveBeenCalledExactlyOnceWith('2026-07-02T01:45:00.000Z')
+    type('2026-07-01T21:50')
+    expect(seen).toHaveBeenLastCalledWith('2026-07-02T01:50:00.000Z')
+    // Emptied and left, there is no time to keep.
+    act(() => at().focus())
+    type('')
+    act(() => at().blur())
+    expect(at()).toHaveAccessibleDescription(VILNIUS)
+    type('2026-07-01T21:45')
+    expect(seen).toHaveBeenLastCalledWith('2026-07-01T18:45:00.000Z')
+  })
+
+  it('follows another zone when the first one was named, but not under the hands of somebody', () => {
+    const { rerender } = render(page(VILNIUS, {}))
+    act(() => at().focus())
+    type('2026-07-01T12:00')
+    rerender(page('Asia/Tokyo', {}))
+    expect(at()).toHaveValue('2026-07-01T12:00')
+    expect(at()).toHaveAccessibleDescription(/\(Europe\/Vilnius\)$/)
+    act(() => at().blur())
+    expect(at()).toHaveValue('2026-07-01T18:00')
+    expect(at()).toHaveAccessibleDescription(/\(Asia\/Tokyo\)$/)
+  })
+
+  it('follows its own timeZone, such as one picked beside it', () => {
+    const { rerender } = render(<Kept />)
+    type('2026-07-01T21:45')
+    rerender(<Kept timeZone={VILNIUS} />)
+    expect(at()).toHaveValue('2026-07-02T04:45')
+    expect(at()).toHaveAccessibleDescription(/\(Europe\/Vilnius\)$/)
+  })
+})
+
 describe('DateTimeInput in the zone of the browser', () => {
   it.each([
     ['no provider', (ui: React.ReactNode) => ui],
     ['the same zone', (ui: React.ReactNode) => <TimeZoneProvider timeZone="America/New_York">{ui}</TimeZoneProvider>],
     ['an unknown zone', (ui: React.ReactNode) => <TimeZoneProvider timeZone="Mars/Olympus">{ui}</TimeZoneProvider>],
-  ])('is only an input, as before: %s', (_, wrap) => {
+  ])('is only an input for the eye: %s', (_, wrap) => {
     const seen = vi.fn()
     const { container } = render(wrap(<Kept start="2026-07-01T12:00:00Z" min="2026-07-01T10:00:00Z" className="max-w-64" seen={seen} />))
     expect(container.children).toHaveLength(1)
-    expect(container.firstElementChild).toBe(at())
+    // The element around it has no box.
+    expect(container.firstElementChild).toHaveAttribute('class', 'contents')
+    expect([...container.firstElementChild!.children]).toEqual([at()])
     expect(at()).toHaveClass('max-w-64')
     expect(at()).not.toHaveAttribute('aria-describedby')
     expect(at()).toHaveValue('2026-07-01T08:00')
@@ -190,8 +336,8 @@ describe('the text of the input', () => {
 
   it('keeps seconds, and leaves out what is no time', () => {
     expect(fromZoneInput('2026-07-01T10:30:15', VILNIUS)).toBe('2026-07-01T07:30:15.000Z')
-    for (const zone of [VILNIUS, undefined]) for (const bad of ['', 'soon', '2026-13-01T10:30']) expect(fromZoneInput(bad, zone)).toBeUndefined()
-    for (const bad of ['2026-02-30T10:30', '275760-09-13T10:30']) expect(fromZoneInput(bad, VILNIUS)).toBeUndefined()
+    for (const zone of [VILNIUS, undefined]) for (const bad of ['', 'soon', '2026-13-01T10:30', '2026-02-30T10:30', '2026-07-01T24:00', '2026-07-01T25:30', '2026-07-01T10:75', '2026-07-01T10:30:60']) expect(fromZoneInput(bad, zone)).toBeUndefined()
+    expect(fromZoneInput('275760-09-13T10:30', VILNIUS)).toBeUndefined()
     expect([toZoneInput(undefined, VILNIUS), toZoneInput('soon', VILNIUS)]).toEqual(['', ''])
   })
 

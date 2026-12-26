@@ -1,7 +1,7 @@
 import * as React from 'react'
 import { cn } from '../core/cn.js'
 import { timeFormatIn } from '../core/format.js'
-import { foreignZone, zoneText } from '../core/time-zone.js'
+import { browserZone, foreignZone, zoneText } from '../core/time-zone.js'
 import { addDays, instantOf, zoned } from '../core/zoned.js'
 import { Button } from '../components/button.js'
 import { RadioGroup } from '../components/choice.js'
@@ -126,17 +126,15 @@ export function toZoneInput(iso: string | undefined, timeZone: string | undefine
 /**
  * fromZoneInput is the way back: the instant, as an ISO string in UTC, that the
  * text of such an input names in the same zone. A time skipped by summer time
- * moves forward; a repeated one is the first. Undefined for no or a broken text.
+ * moves forward; a repeated one is the first. Undefined for no or a broken text,
+ * and for a time that no clock shows, such as 25:30.
  */
 export function fromZoneInput(text: string, timeZone: string | undefined): string | undefined {
   const zone = timeFormatIn(timeZone).timeZone
-  let ms: number
-  if (zone) {
-    const [, day, h, min, s = 0] = /^(\d{4,6}-\d{2}-\d{2})T(\d{2}):(\d{2})(?::(\d{2}(?:\.\d+)?))?$/.exec(text) ?? []
-    // A day that no month has comes back as another one. Date ends in the year 275760.
-    if (!day || addDays(day, 0) !== day || Number.parseInt(day) >= 275_760) return undefined
-    ms = instantOf(day, Number(h) * 60 + Number(min), zone) + Math.round(Number(s) * 1000)
-  } else ms = text ? new Date(text).getTime() : NaN
+  const [, day, h, min, s = 0] = /^(\d{4,6}-\d{2}-\d{2})T([01]\d|2[0-3]):([0-5]\d)(?::([0-5]\d(?:\.\d+)?))?$/.exec(text) ?? []
+  // A day that no month has comes back as another one. Date ends in the year 275760.
+  if (!day || Number.parseInt(day) >= 275_760 || addDays(day, 0) !== day) return undefined
+  const ms = zone ? instantOf(day, Number(h) * 60 + Number(min), zone) + Math.round(Number(s) * 1000) : new Date(text).getTime()
   return Number.isNaN(ms) ? undefined : new Date(ms).toISOString()
 }
 
@@ -148,37 +146,77 @@ export interface DateTimeInputProps extends Omit<DateInputProps, 'min' | 'max'> 
   timeZone?: string
 }
 
+/** What somebody typed into a DateTimeInput. */
+interface Typed {
+  /** As it was typed, while they are in the field. */
+  text?: string
+  /** What was reported for it. */
+  value: string | undefined
+  /** The zone it was read in. */
+  zone: string | undefined
+}
+
+const sameInstant = (a: string | undefined, b: string | undefined) => Object.is(Date.parse(a ?? ''), Date.parse(b ?? ''))
+
 /**
  * DateTimeInput is an instant, kept as an ISO string in UTC. It is shown and
  * typed in the zone of the TimeZoneProvider, else in the browser's. Another
  * zone than the browser's is named below the field, because the field itself
  * cannot say it.
+ *
+ * Every change is reported at once, a time that summer time skips as the one it
+ * moves to. The field shows the moved time when it is left or Enter is pressed:
+ * half of a time can be in the skipped hour, and a browser forgets the digits
+ * typed so far when the field is written.
  */
-export function DateTimeInput({ value, onValueChange, min, max, timeZone, className, ...props }: DateTimeInputProps) {
+export function DateTimeInput({ value, onValueChange, min, max, timeZone, className, onBlur, onKeyDown, ...props }: DateTimeInputProps) {
   const id = React.useId()
-  const zone = useTimeZone(timeZone)
-  const foreign = foreignZone(zone)
-  const shown = toZoneInput(value, zone)
-  const input = (
-    <Input
-      {...props}
-      className={foreign ? undefined : className}
-      type="datetime-local"
-      min={toZoneInput(min, zone) || undefined}
-      max={toZoneInput(max, zone) || undefined}
-      value={shown}
-      onChange={(e) => onValueChange(fromZoneInput(e.target.value, zone))}
-      aria-describedby={[props['aria-describedby'], foreign && id].filter(Boolean).join(' ') || undefined}
-    />
-  )
-  if (!foreign) return input
+  const around = useTimeZone(timeZone)
+  const [last, setLast] = React.useState<Typed>()
+  // Another value than the one reported comes from outside, and wins.
+  const typed = last && sameInstant(value, last.value) ? last : undefined
+  if (last && !typed) setLast(undefined)
+  // A time typed while no zone was set was meant in the browser's. When a zone arrives, it stays that time, and the browser's zone is named.
+  const zone = typed && (typed.text !== undefined || (timeZone == null && typed.zone === undefined)) ? typed.zone : around
+  const foreign = foreignZone(zone) ?? (foreignZone(around) && browserZone())
+  const ms = Date.parse(value ?? '')
+  const settle = () => {
+    if (typed) setLast(value ? { ...typed, text: undefined } : undefined)
+  }
+  // The elements stay the same when a zone arrives, or the field would lose the focus and a half-typed time.
   return (
-    <div className={cn('flex flex-col gap-1.5', className)}>
-      {input}
-      <span id={id} className="text-meta font-normal text-muted">
-        {/* Summer or winter time is known only with a date. */}
-        {shown ? zoneText(Date.parse(value!), foreign) : foreign}
-      </span>
+    <div className={foreign ? cn('flex flex-col gap-1.5', className) : 'contents'}>
+      <Input
+        {...props}
+        className={foreign ? undefined : className}
+        type="datetime-local"
+        min={toZoneInput(min, zone) || undefined}
+        max={toZoneInput(max, zone) || undefined}
+        value={typed?.text ?? toZoneInput(value, zone)}
+        onChange={(e) => {
+          const next = fromZoneInput(e.target.value, zone)
+          // A change without the focus, such as from an extension, is not followed by leaving the field. On the button of the calendar :focus does not match.
+          const inside = (e.target.getRootNode() as Document | ShadowRoot).activeElement === e.target
+          setLast({ text: inside ? e.target.value : undefined, value: next, zone })
+          onValueChange(next)
+        }}
+        onBlur={(e) => {
+          settle()
+          onBlur?.(e)
+        }}
+        onKeyDown={(e) => {
+          // Enter saves, and so may a shortcut: what is stored has to be on the screen.
+          if (e.key === 'Enter' || e.ctrlKey || e.metaKey) settle()
+          onKeyDown?.(e)
+        }}
+        aria-describedby={[props['aria-describedby'], foreign && id].filter(Boolean).join(' ') || undefined}
+      />
+      {foreign && (
+        <span id={id} className="text-meta font-normal text-muted">
+          {/* Summer or winter time is known only with a date. */}
+          {Number.isNaN(ms) ? foreign : zoneText(ms, foreign)}
+        </span>
+      )}
     </div>
   )
 }
