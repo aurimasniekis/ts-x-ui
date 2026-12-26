@@ -2,6 +2,7 @@
 import { browserZone, validZone, zoneFormat, zoneLabel } from './time-zone.js'
 
 const NONE = '–'
+const DAY = /^\d{4}-\d{2}-\d{2}$/
 
 const DATE = { day: 'numeric', month: 'short', year: 'numeric' } as const
 const TIME = { hour: '2-digit', minute: '2-digit', second: '2-digit' } as const
@@ -19,7 +20,7 @@ function parse(v: Time): Date | undefined {
 export interface TimeFormat {
   /** The zone; undefined is the browser's own. */
   timeZone: string | undefined
-  /** 15 Nov 2026 */
+  /** 15 Nov 2026. A day written as `2026-11-15` stays that day in a zone. */
   formatDate: (v: Time) => string
   /** 15 Nov 2026, 09:30:05 */
   formatDateTime: (v: Time) => string
@@ -37,16 +38,26 @@ function makeTimeFormat(timeZone: string | undefined): TimeFormat {
       return d ? f.format(d) : NONE
     }
   }
-  const formatDateTime = formatter({ ...DATE, ...TIME })
+  const date = formatter(DATE)
+  // A day without a time is not an instant: a zone must not move it.
+  const civil = zoneFormat('UTC', DATE)
+  const keepDay = (write: (v: Time) => string) =>
+    timeZone === undefined
+      ? write
+      : (v: Time) => {
+          const d = typeof v === 'string' && DAY.test(v) ? parse(v) : undefined
+          return d ? civil.format(d) : write(v)
+        }
+  const formatDateTime = keepDay(formatter({ ...DATE, ...TIME }))
   // The resolved name: a zone can have several.
   const foreign = timeZone !== undefined && zoneFormat(timeZone, {}).resolvedOptions().timeZone !== browserZone()
   return {
     timeZone,
-    formatDate: formatter(DATE),
+    formatDate: keepDay(date),
     formatDateTime,
     formatTime: formatter(TIME),
     formatExact: (v) => {
-      const d = foreign && parse(v)
+      const d = foreign && !(typeof v === 'string' && DAY.test(v)) && parse(v)
       if (!d) return formatDateTime(v)
       const label = zoneLabel(d.getTime(), timeZone)
       return `${formatDateTime(v)} ${label}${label === timeZone ? '' : ` (${timeZone})`}`
@@ -57,11 +68,11 @@ function makeTimeFormat(timeZone: string | undefined): TimeFormat {
 const timeFormats = new Map<string, TimeFormat>()
 
 /**
- * timeFormat has the formats of a time zone, by its IANA name. An empty or
+ * timeFormatIn has the formats of a time zone, by its IANA name. An empty or
  * unknown name is the browser's own zone. The same zone gives the same
  * functions. In a component, useTimeFormat takes the zone around it.
  */
-export function timeFormat(timeZone?: string): TimeFormat {
+export function timeFormatIn(timeZone?: string): TimeFormat {
   const zone = timeZone && validZone(timeZone) ? timeZone : undefined
   let f = timeFormats.get(zone ?? '')
   if (!f) timeFormats.set(zone ?? '', (f = makeTimeFormat(zone)))
@@ -70,11 +81,11 @@ export function timeFormat(timeZone?: string): TimeFormat {
 
 // In the browser's zone, whatever a provider says: a function cannot know which one it is called for.
 /** 15 Nov 2026, in the browser's zone. Components use useTimeFormat. */
-export const formatDate = (v: Time): string => timeFormat().formatDate(v)
+export const formatDate = (v: Time): string => timeFormatIn().formatDate(v)
 /** 15 Nov 2026, 09:30:05, in the browser's zone. Components use useTimeFormat. */
-export const formatDateTime = (v: Time): string => timeFormat().formatDateTime(v)
+export const formatDateTime = (v: Time): string => timeFormatIn().formatDateTime(v)
 /** 09:30:05, in the browser's zone. Components use useTimeFormat. */
-export const formatTime = (v: Time): string => timeFormat().formatTime(v)
+export const formatTime = (v: Time): string => timeFormatIn().formatTime(v)
 
 /** "just now", "3 min ago", "in 2 h". */
 export function relativeTime(v: Time, now = Date.now()): string {

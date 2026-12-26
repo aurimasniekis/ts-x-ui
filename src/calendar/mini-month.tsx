@@ -3,8 +3,8 @@ import * as React from 'react'
 import { IconButton } from '../components/button.js'
 import { cn } from '../core/cn.js'
 import { splitParts, useComponentProps, useParts, type Customizable } from '../theme/parts.js'
-import { daysFrom, longDate, monthTitle, prefsOf, weekdayShort, type CalendarOptions } from './model.js'
-import { useNow } from './parts.js'
+import { daysFrom, longDate, monthTitle, weekdayShort, type CalendarOptions } from './model.js'
+import { usePrefs, useNow } from './parts.js'
 import { addDays, addMonths, keyAt, parseKey, startOfMonth, startOfWeek, type DateKey } from './time.js'
 
 export type MiniMonthPart = 'root' | 'title' | 'day'
@@ -25,7 +25,7 @@ export function MiniMonth(given: MiniMonthProps) {
   const [custom, p] = splitParts(useComponentProps('MiniMonth', given))
   const part = useParts<MiniMonthPart, object>('MiniMonth', custom)
   const { value, onValueChange, range, marked } = p
-  const { timeZone, weekStart } = prefsOf(p)
+  const { timeZone, weekStart } = usePrefs(p)
   const today = keyAt(useNow(), timeZone)
   const [month, setMonth] = React.useState(() => startOfMonth(value))
   const [focus, setFocus] = React.useState(value)

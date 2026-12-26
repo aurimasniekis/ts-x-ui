@@ -1,12 +1,13 @@
 import * as React from 'react'
 import { ArrowUpCircle } from 'lucide-react'
 import { cn } from '../core/cn.js'
-import { formatDateTime, relativeTime } from '../core/format.js'
+import { relativeTime } from '../core/format.js'
 import { Badge, type BadgeProps, type Tone } from '../components/badge.js'
 import { CopyButton } from '../components/code-block.js'
 import { Tooltip } from '../components/tooltip.js'
 import { NavLink } from '../navigation/adapter.js'
 import { useComponentProps, useThemeClasses } from '../theme/parts.js'
+import { useTimeFormat } from '../components/time-zone.js'
 
 const REASONS: Record<number, string> = {
   101: 'Switching Protocols', 200: 'OK', 201: 'Created', 202: 'Accepted', 204: 'No Content', 206: 'Partial Content',
@@ -169,10 +170,11 @@ export interface VersionBadgeProps extends Omit<BadgeProps, 'children'> {
 
 /** VersionBadge is the version, with the build in its tooltip, and a sign when a newer one exists. */
 export function VersionBadge({ version, commit, builtAt, latest, ...props }: VersionBadgeProps) {
+  const { formatExact } = useTimeFormat()
   const write = (v: string) => (/^\d/.test(v) ? `v${v}` : v)
   const same = (v: string) => v.replace(/^v/, '')
   const newer = latest && version && same(latest) !== same(version) ? write(latest) : undefined
-  const detail = [newer && `${newer} is available`, commit && `commit ${commit.slice(0, 12)}`, builtAt && `built ${formatDateTime(builtAt)}`].filter(Boolean).join(' · ')
+  const detail = [newer && `${newer} is available`, commit && `commit ${commit.slice(0, 12)}`, builtAt && `built ${formatExact(builtAt)}`].filter(Boolean).join(' · ')
   return (
     <Tooltip content={detail}>
       <Badge tone={newer ? 'accent' : 'neutral'} {...props}>

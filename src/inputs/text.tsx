@@ -3,6 +3,9 @@ import { ExternalLink as LinkIcon } from 'lucide-react'
 import { cn } from '../core/cn.js'
 import { Button } from '../components/button.js'
 import { Input, PasswordInput, type InputProps } from '../components/input.js'
+import { Timestamp } from '../components/time.js'
+import { useTimeZone } from '../components/time-zone.js'
+import { zoneFormat } from '../core/time-zone.js'
 import { describeCron, nextRuns, parseCron } from './cron.js'
 
 export interface TextInputProps extends Omit<InputProps, 'value' | 'onChange' | 'type'> {
@@ -87,16 +90,26 @@ export function RegexInput({ value, onValueChange, flags = '', samples = [], cla
 /** CronInput is a cron expression, explained in words with its next runs. */
 export function CronInput({ value, onValueChange, timeZone, runs = 3, className, ...props }: TextInputProps & { timeZone?: string; /** How many next runs are shown; 0 for none. */ runs?: number }) {
   const id = React.useId()
+  // An unknown name would make nextRuns throw; this is then the browser's zone.
+  const zone = useTimeZone(timeZone)
   const read = React.useMemo(() => {
     if (!value.trim()) return {}
     try {
       const cron = parseCron(value)
-      return { text: describeCron(cron), next: runs ? nextRuns(cron, { count: runs, timeZone }) : [] }
+      return { text: describeCron(cron), next: runs ? nextRuns(cron, { count: runs, timeZone: zone }) : [] }
     } catch (e) {
       return { error: (e as Error).message }
     }
-  }, [value, runs, timeZone])
-  const fmt = new Intl.DateTimeFormat('en-GB', { timeZone, weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+  }, [value, runs, zone])
+  const fmt = zoneFormat(zone, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+  const next = read.next?.map((d, i) => (
+    <React.Fragment key={d.getTime()}>
+      {i > 0 && ' · '}
+      <Timestamp value={d} timeZone={timeZone}>
+        {fmt.format(d)}
+      </Timestamp>
+    </React.Fragment>
+  ))
   return (
     <div className={cn('flex flex-col gap-1.5', className)}>
       <Input placeholder="0 3 * * *" {...props} spellCheck={false} autoComplete="off" className="font-mono" value={value} onChange={(e) => onValueChange(e.target.value)} aria-invalid={read.error ? true : props['aria-invalid']} aria-describedby={[props['aria-describedby'], id].filter(Boolean).join(' ')} />
@@ -107,7 +120,7 @@ export function CronInput({ value, onValueChange, timeZone, runs = 3, className,
           read.text && (
             <>
               <span className="text-secondary">{read.text}</span>
-              {read.next!.length > 0 ? <span> · next {read.next!.map((d) => fmt.format(d)).join(' · ')}</span> : runs > 0 && <span className="text-warning-fg"> · never runs</span>}
+              {next!.length > 0 ? <span> · next {next}</span> : runs > 0 && <span className="text-warning-fg"> · never runs</span>}
             </>
           )
         )}

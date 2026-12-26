@@ -2,13 +2,15 @@ import * as React from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { ArrowDownToLine, WrapText } from 'lucide-react'
 import { cn } from '../core/cn.js'
-import { formatCount, formatDateTime } from '../core/format.js'
+import { formatCount } from '../core/format.js'
 import { Button, IconButton } from '../components/button.js'
 import { CopyButton } from '../components/code-block.js'
 import { ErrorState, Skeleton } from '../components/feedback.js'
 import { NativeSelect, SearchInput } from '../components/input.js'
 import { useControlled } from '../hooks/index.js'
 import { splitParts, useComponentProps, useParts, type Customizable } from '../theme/parts.js'
+import { Timestamp } from '../components/time.js'
+import { useTimeFormat } from '../components/time-zone.js'
 
 export type LogLevel = 'trace' | 'debug' | 'info' | 'warn' | 'error' | 'fatal'
 const LEVELS: readonly LogLevel[] = ['trace', 'debug', 'info', 'warn', 'error', 'fatal']
@@ -88,7 +90,9 @@ function Marked({ text, search }: { text: string; search: string }) {
 export function LogViewer(given: LogViewerProps) {
   const [custom, p] = splitParts(useComponentProps('LogViewer', given))
   const part = useParts<LogViewerPart, object>('LogViewer', custom)
-  const { label, height = '24rem', formatTime = formatDateTime } = p
+  const { label, height = '24rem', formatTime: own } = p
+  const { formatDateTime } = useTimeFormat()
+  const formatTime = own ?? formatDateTime
   const [follow, setFollow] = useControlled({ value: p.follow, defaultValue: p.defaultFollow ?? true, onChange: p.onFollowChange })
   const [search, setSearch] = useControlled({ value: p.search, defaultValue: p.defaultSearch ?? '', onChange: p.onSearchChange })
   const [wrap, setWrap] = React.useState(p.defaultWrap ?? true)
@@ -206,7 +210,7 @@ export function LogViewer(given: LogViewerProps) {
                 className: cn('flex gap-3 px-3 hover:bg-surface-hover data-[level=error]:bg-danger-soft data-[level=fatal]:bg-danger-soft', wrap ? 'absolute inset-x-0' : 'absolute min-w-full'),
                 style: { top: v.start },
               },
-              hasTimes ? part('time', 'span', { className: 'shrink-0 text-muted tabular' }, l.time === undefined ? '' : formatTime(l.time)) : null,
+              hasTimes ? part('time', 'span', { className: 'shrink-0 text-muted tabular' }, l.time === undefined ? '' : own ? own(l.time) : <Timestamp value={l.time} />) : null,
               hasLevels ? part('level', 'span', { className: cn('w-10 shrink-0 uppercase', l.severity && levelClass[l.severity]) }, l.severity ?? '') : null,
               l.source ? part('source', 'span', { className: 'shrink-0 text-muted' }, l.source) : null,
               part('text', 'span', { className: cn('text-primary', wrap ? 'min-w-0 [overflow-wrap:anywhere] whitespace-pre-wrap' : 'whitespace-pre') }, p.renderText ? p.renderText(l) : <Marked text={l.text || ' '} search={search.trim()} />),

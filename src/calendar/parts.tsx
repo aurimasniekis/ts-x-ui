@@ -1,7 +1,13 @@
 import * as React from 'react'
+import { useTimeZone } from '../components/time-zone.js'
 import { cn } from '../core/cn.js'
-import type { CalendarEvent, CalendarOptions, Item } from './model.js'
+import { prefsOf, type CalendarEvent, type CalendarOptions, type Item, type Prefs } from './model.js'
 import type { DateKey } from './time.js'
+
+/** The options of a component, with the zone around it when it names none. */
+export function usePrefs(o: CalendarOptions): Prefs {
+  return prefsOf({ ...o, timeZone: useTimeZone(o.timeZone) })
+}
 
 /** What every view takes. */
 export interface CalendarViewProps extends CalendarOptions {

@@ -2,8 +2,8 @@ import * as React from 'react'
 import { cn } from '../core/cn.js'
 import { splitParts, useComponentProps, useParts, type Customizable } from '../theme/parts.js'
 import { layoutBars } from './layout.js'
-import { clock, daysFrom, eventLabel, isWorkingDay, itemsOf, longDate, monthTitle, prefsOf, weekdayShort } from './model.js'
-import { eventClass, eventStyle, EventTitle, useNow, type CalendarViewProps } from './parts.js'
+import { clock, daysFrom, eventLabel, isWorkingDay, itemsOf, longDate, monthTitle, weekdayShort } from './model.js'
+import { usePrefs, eventClass, eventStyle, EventTitle, useNow, type CalendarViewProps } from './parts.js'
 import { addDays, daysBetween, keyAt, parseKey, startOfMonth, startOfWeek, type DateKey } from './time.js'
 
 /** Where the first line of events starts in a day, and the distance between lines: targets need 24 pixels. */
@@ -27,7 +27,7 @@ export function MonthView(given: MonthViewProps) {
   const [custom, p] = splitParts(useComponentProps('MonthView', given))
   const part = useParts<MonthViewPart, object>('MonthView', custom)
   const { month, events, onSelectDay, onSelectEvent, maxPerDay = 3, selected, busy, renderEvent = (_, own) => own } = p
-  const prefs = prefsOf(p)
+  const prefs = usePrefs(p)
   const tz = prefs.timeZone
   const today = keyAt(useNow(), tz)
   const first = startOfWeek(startOfMonth(month), prefs.weekStart)

@@ -104,7 +104,7 @@ export interface AuditFilterBarProps {
 
 /** AuditFilterBar chooses action, outcome and period; the actor and target chosen from an event are chips. */
 export function AuditFilterBar({ filters: f, onChange, known = [], children }: AuditFilterBarProps) {
-  const { formatDateTime } = useTimeFormat()
+  const { formatExact } = useTimeFormat()
   const set = (change: AuditFilters) => onChange(Object.fromEntries(Object.entries({ ...f, ...change }).filter(([, v]) => v)))
   // The start is fixed when it is chosen, so loading more does not move it.
   const [period, setPeriod] = React.useState<{ value: string; since: string }>()
@@ -131,7 +131,7 @@ export function AuditFilterBar({ filters: f, onChange, known = [], children }: A
         <option value="">Any time</option>
         {shown === 'own' && (
           <option value="own" disabled>
-            Since {formatDateTime(f.since)}
+            Since {formatExact(f.since)}
           </option>
         )}
         {periods.map((p) => (

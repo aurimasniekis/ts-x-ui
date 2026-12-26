@@ -12,8 +12,8 @@ import { ConfirmDialog } from '../components/dialog.js'
 import { Field } from '../components/field.js'
 import { Notice } from '../components/feedback.js'
 import { PasswordInput } from '../components/input.js'
-import { RelativeTime } from '../components/time.js'
-import { clientName, formatDateTime } from '../core/format.js'
+import { RelativeTime, Timestamp } from '../components/time.js'
+import { clientName } from '../core/format.js'
 import { SectionedPage, SettingsList, SettingsRow, SettingsSection, type PageProps, type SettingsSectionProps } from '../settings/page.js'
 import { useRoles } from './access.js'
 import { identitiesQuery, sessionsQuery, ssoErrorText, type AuthSession, type LinkedIdentity } from './adapter.js'
@@ -95,7 +95,7 @@ export function SessionsList(props: Partial<SettingsSectionProps>) {
                     {clientName(s.user_agent)} {s.current && <Badge tone="success">This session</Badge>}
                   </>
                 }
-                description={[s.ip && <span className="font-mono">{s.ip}</span>, <span>active <RelativeTime value={s.last_seen_at} /></span>, `signed in ${formatDateTime(s.created_at)}`, s.method !== 'password' && (s.provider_label || s.provider || s.method)]}
+                description={[s.ip && <span className="font-mono">{s.ip}</span>, <span>active <RelativeTime value={s.last_seen_at} /></span>, <span>signed in <Timestamp value={s.created_at} /></span>, s.method !== 'password' && (s.provider_label || s.provider || s.method)]}
                 actions={
                   !s.current && (
                     <Button size="sm" disabled={revoke.isPending} aria-label={`Sign out ${clientName(s.user_agent)}`} onClick={() => revoke.mutate(s)}>
@@ -145,7 +145,7 @@ export function SingleSignOn({ error = new URLSearchParams(window.location.searc
                   key={i.id}
                   icon={<KeyRound />}
                   title={name(i)}
-                  description={[<span className="font-mono">{i.issuer}</span>, `linked ${formatDateTime(i.linked_at)}`]}
+                  description={[<span className="font-mono">{i.issuer}</span>, <span>linked <Timestamp value={i.linked_at} /></span>]}
                   actions={
                     <Button size="sm" onClick={() => setAsk(i)} aria-label={`Unlink ${name(i)}`}>
                       Unlink
