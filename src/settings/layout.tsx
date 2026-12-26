@@ -38,8 +38,8 @@ export function SettingsNav(given: SettingsNavProps) {
               {part(
                 'link',
                 NavLink,
-                { to: p.to, className: 'flex h-(--control-md) items-center gap-2.5 rounded-md px-2.5 text-[13px] text-secondary transition-colors hover:bg-surface-hover hover:text-primary data-[status=active]:bg-surface-hover data-[status=active]:font-medium data-[status=active]:text-primary' },
-                renderIcon(p.icon, { className: 'size-4 shrink-0 text-muted' }),
+                { to: p.to, className: 'group flex h-(--control-md) items-center gap-2.5 rounded-md px-2.5 text-[14px] font-medium text-secondary transition-colors hover:bg-surface-hover hover:text-primary data-[status=active]:bg-surface-hover data-[status=active]:text-primary' },
+                renderIcon(p.icon, { className: 'size-4 shrink-0 text-muted group-data-[status=active]:text-accent-fg' }),
                 <span key="l" className="truncate">
                   {p.label}
                 </span>,
@@ -126,7 +126,7 @@ export function SettingsLayout(given: SettingsLayoutProps) {
       {part(
         'root',
         'div',
-        { className: 'flex w-full items-start gap-10 px-4 pt-4 pb-(--space-section) sm:px-6 md:pt-(--space-page-top) lg:px-(--space-page-x)' },
+        { className: 'mx-auto flex w-full max-w-(--page-width-wide) items-start justify-center gap-8 px-4 pt-4 pb-(--space-section) sm:px-6 md:pt-(--space-page-top) lg:gap-10 lg:px-(--space-page-x)' },
         part('aside', 'aside', { className: 'sticky top-[calc(var(--shell-top,0px)+1.5rem)] max-h-[calc(100dvh-var(--shell-top,0px)-3rem)] w-(--settings-nav-width) shrink-0 overflow-y-auto max-md:hidden' }, navBefore, nav ?? <SettingsNav key="nav" registry={registry} label={title} />, navAfter),
         part('content', 'div', { className: 'min-w-0 flex-1 md:max-w-[1080px]' }, atBase ? (mobile ? (index ?? <SettingsIndex key="index" registry={registry} title={title} account={account} />) : null) : allowed ? children : (forbidden ?? <EmptyState key="forbidden" icon={Lock} title="You may not open this page" description="Ask an administrator if you need it, or it is turned off on this server." />)),
       )}

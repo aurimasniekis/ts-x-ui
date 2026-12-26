@@ -235,6 +235,12 @@
 }
 
 @layer base {
+  /* Radix puts hidden native inputs beside checkboxes and switches, positioned
+     absolutely. Without this they ignore the scroll box and stretch the page.
+     Position utilities still win. */
+  :where(.overflow-auto, .overflow-y-auto, .overflow-x-auto) {
+    position: relative;
+  }
   html {
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
