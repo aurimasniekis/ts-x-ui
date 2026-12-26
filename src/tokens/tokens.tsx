@@ -16,9 +16,8 @@ import { EmptyState, Notice } from '../components/feedback.js'
 import { Field } from '../components/field.js'
 import { Input, NativeSelect } from '../components/input.js'
 import { Segmented } from '../components/tabs.js'
-import { RelativeTime } from '../components/time.js'
+import { RelativeTime, Timestamp } from '../components/time.js'
 import { Tooltip } from '../components/tooltip.js'
-import { formatDate } from '../core/format.js'
 import { firstError, submitTo } from '../forms/index.js'
 import { usePermissions, type Grant } from '../permissions/index.js'
 import { SectionedPage, SettingsList, SettingsRow, SettingsSection, type PageProps, type SettingsSectionProps } from '../settings/page.js'
@@ -84,7 +83,7 @@ export function TokenDialog({ onClose, lifetimes, usage }: TokenDialogProps) {
   const [issued, setIssued] = React.useState<IssuedToken>()
   if (issued)
     return (
-      <SecretOnceDialog title="Copy your token now" description={`It is shown only once. Anyone who has it can act as you${issued.expires_at ? ` until ${formatDate(issued.expires_at)}` : ''}.`} label={issued.name} secret={issued.token} onClose={onClose}>
+      <SecretOnceDialog title="Copy your token now" description={<>It is shown only once. Anyone who has it can act as you{issued.expires_at && <> until <Timestamp value={issued.expires_at} format="date" /></>}.</>} label={issued.name} secret={issued.token} onClose={onClose}>
         {usage ? usage(issued) : <CodeBlock caption="Try it" language="shell" code={`curl -H "Authorization: Bearer $TOKEN" ${window.location.origin}${client.url('/version')}`} copyLabel="Copy" />}
       </SecretOnceDialog>
     )
@@ -233,7 +232,7 @@ export function TokenList({ empty, ...props }: Partial<SettingsSectionProps> & {
                     {t.name} <TokenScope permissions={t.permissions} />
                   </>
                 }
-                description={[<span className="font-mono">…{t.hint}</span>, t.last_used_at ? <span>used <RelativeTime value={t.last_used_at} /></span> : 'never used', t.expires_at ? `expires ${formatDate(t.expires_at)}` : 'does not expire']}
+                description={[<span className="font-mono">…{t.hint}</span>, t.last_used_at ? <span>used <RelativeTime value={t.last_used_at} /></span> : 'never used', t.expires_at ? <span>expires <Timestamp value={t.expires_at} format="date" /></span> : 'does not expire']}
                 actions={
                   <Button size="sm" onClick={() => setAsk(t)} aria-label={`Revoke ${t.name}`}>
                     Revoke

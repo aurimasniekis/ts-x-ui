@@ -3,10 +3,10 @@ import { Avatar } from '../components/avatar.js'
 import { Badge, type BadgeProps } from '../components/badge.js'
 import { Chip, tintFor } from '../components/chip.js'
 import { CopyButton } from '../components/code-block.js'
-import { RelativeTime } from '../components/time.js'
+import { RelativeTime, Timestamp } from '../components/time.js'
 import { Tooltip } from '../components/tooltip.js'
 import { cn } from '../core/cn.js'
-import { formatBytes, formatCount, formatDate, formatDateTime, formatDuration } from '../core/format.js'
+import { formatBytes, formatCount, formatDuration } from '../core/format.js'
 import { NavLink } from '../navigation/adapter.js'
 
 const NONE = <span className="text-faint">–</span>
@@ -61,8 +61,8 @@ export const cells = {
   bytes: <T,>(get: Get<T, number>) => (row: T) => <span className="tabular">{formatBytes(get(row))}</span>,
   /** Milliseconds. */
   duration: <T,>(get: Get<T, number>) => (row: T) => <span className="tabular">{formatDuration(get(row))}</span>,
-  date: <T,>(get: Get<T, string>) => (row: T) => <span className="whitespace-nowrap tabular">{formatDate(get(row))}</span>,
-  dateTime: <T,>(get: Get<T, string>) => (row: T) => <span className="whitespace-nowrap tabular">{formatDateTime(get(row))}</span>,
+  date: <T,>(get: Get<T, string>) => (row: T) => <Timestamp value={get(row)} format="date" className="whitespace-nowrap tabular" />,
+  dateTime: <T,>(get: Get<T, string>) => (row: T) => <Timestamp value={get(row)} className="whitespace-nowrap tabular" />,
   relative: <T,>(get: Get<T, string>) => (row: T) => <RelativeTime value={get(row)} className="whitespace-nowrap" />,
   code: <T,>(get: Get<T, string>) => (row: T) => {
     const v = get(row)

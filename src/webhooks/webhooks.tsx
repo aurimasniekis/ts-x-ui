@@ -13,10 +13,10 @@ import { ConfirmDialog } from '../components/dialog.js'
 import { Drawer, DrawerContent } from '../components/drawer.js'
 import { EmptyState } from '../components/feedback.js'
 import { Tabs } from '../components/tabs.js'
-import { RelativeTime } from '../components/time.js'
+import { RelativeTime, Timestamp } from '../components/time.js'
 import { Code } from '../components/typography.js'
 import { announce } from '../core/announce.js'
-import { formatDateTime, formatDuration } from '../core/format.js'
+import { formatDuration } from '../core/format.js'
 import { useCan } from '../permissions/index.js'
 import { SettingsLinesField, SettingsSwitchField } from '../settings/fields.js'
 import { SectionedPage, SettingsSection, type PageProps, type SettingsSectionProps } from '../settings/page.js'
@@ -286,7 +286,7 @@ export function WebhookDetail({ webhook: w }: { webhook: Webhook }) {
             { label: 'Timeout', value: `${w.timeout_seconds} s` },
             { label: 'Attempts', value: `Up to ${w.max_attempts}` },
             { label: 'Secret', value: w.secret_hint ? `…${w.secret_hint}` : '–', mono: true },
-            { label: 'Created', value: formatDateTime(w.created_at) },
+            { label: 'Created', value: <Timestamp value={w.created_at} /> },
             { label: 'ID', value: w.id, mono: true },
           ]}
         />

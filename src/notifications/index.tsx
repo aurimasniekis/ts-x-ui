@@ -1,5 +1,6 @@
 import * as React from 'react'
 import { ConfirmDialog, type ConfirmDialogProps } from '../components/dialog.js'
+import { KeepTimeZone, useZoneAround } from '../components/time-zone.js'
 
 export { announce, dismiss } from '../core/announce.js'
 export { Toaster } from './toaster.js'
@@ -13,22 +14,23 @@ export type ConfirmOptions = Pick<ConfirmDialogProps, 'title' | 'description' | 
 }
 
 type Confirm = (o: ConfirmOptions) => Promise<boolean>
-const Context = React.createContext<Confirm | undefined>(undefined)
+type Around = ReturnType<typeof useZoneAround>
+const Context = React.createContext<((o: ConfirmOptions, around: Around) => Promise<boolean>) | undefined>(undefined)
 
 /** ConfirmProvider holds the dialog of useConfirm. createApplication includes it. */
 export function ConfirmProvider({ children }: { children: React.ReactNode }) {
-  const [state, setState] = React.useState<{ options: ConfirmOptions; open: boolean }>()
+  const [state, setState] = React.useState<{ options: ConfirmOptions; around: Around; open: boolean }>()
   const answer = React.useRef<((ok: boolean) => void) | undefined>(undefined)
   const settle = (ok: boolean) => {
     answer.current?.(ok)
     answer.current = undefined
   }
-  const confirm = React.useCallback<Confirm>(
-    (options) =>
+  const confirm = React.useCallback(
+    (options: ConfirmOptions, around: Around): Promise<boolean> =>
       new Promise((resolve) => {
         settle(false) // a question that was still open is answered with no
         answer.current = resolve
-        setState({ options, open: true })
+        setState({ options, around, open: true })
       }),
     [],
   )
@@ -36,19 +38,22 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
     <Context.Provider value={confirm}>
       {children}
       {state && (
-        <ConfirmDialog
-          {...state.options}
-          open={state.open}
-          onOpenChange={(open) => {
-            if (open) return
-            settle(false)
-            setState((s) => s && { ...s, open: false })
-          }}
-          onConfirm={async () => {
-            await state.options.action?.()
-            settle(true)
-          }}
-        />
+        /* The dialog is up here, the question was asked further in: show its zone. */
+        <KeepTimeZone around={state.around}>
+          <ConfirmDialog
+            {...state.options}
+            open={state.open}
+            onOpenChange={(open) => {
+              if (open) return
+              settle(false)
+              setState((s) => s && { ...s, open: false })
+            }}
+            onConfirm={async () => {
+              await state.options.action?.()
+              settle(true)
+            }}
+          />
+        </KeepTimeZone>
       )}
     </Context.Provider>
   )
@@ -63,5 +68,6 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
 export function useConfirm(): Confirm {
   const c = React.useContext(Context)
   if (!c) throw new Error('ts-x-ui: useConfirm needs a <ConfirmProvider> around the application')
-  return c
+  const around = useZoneAround()
+  return React.useCallback((o) => c(o, around), [c, around])
 }

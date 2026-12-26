@@ -1,5 +1,7 @@
 import * as React from 'react'
+import { cn } from '../core/cn.js'
 import { formatDuration, relativeTime } from '../core/format.js'
+import { useComponentProps, useThemeClasses } from '../theme/parts.js'
 import { useTimeFormat } from './time-zone.js'
 import { Tooltip } from './tooltip.js'
 
@@ -42,9 +44,52 @@ export function RelativeTime({ value, className }: { value: string | null | unde
   )
 }
 
+export interface TimestampProps extends Omit<React.ComponentProps<'time'>, 'dateTime'> {
+  /** An instant. A day written as `2026-03-29` stays that day in a zone. */
+  value: string | number | Date | null | undefined
+  /** What is written (default `date-time`). */
+  format?: 'date' | 'date-time' | 'time'
+  /** IANA name; wins over the zone around. */
+  timeZone?: string
+}
+
+/**
+ * Timestamp is a date or time in the zone of the TimeZoneProvider. When that is
+ * not the browser's, a tooltip has the exact time and the zone. Children replace
+ * the text, for another way of writing it.
+ */
+export function Timestamp(given: TimestampProps) {
+  const { value, format = 'date-time', timeZone, className, children, ...props } = useComponentProps('Timestamp', given)
+  const themed = useThemeClasses('Timestamp', { format })
+  const f = useTimeFormat(timeZone)
+  const full = f.formatDateTime(value)
+  const classes = cn(themed, className) || undefined
+  if (value === null || value === undefined || full === '–')
+    return (
+      <span {...(props as React.ComponentProps<'span'>)} className={classes}>
+        –
+      </span>
+    )
+  const write = format === 'date' ? f.formatDate : format === 'time' ? f.formatTime : f.formatDateTime
+  const exact = f.formatExact(value)
+  const time = (
+    <time {...props} dateTime={typeof value === 'string' ? value : new Date(value).toISOString()} className={classes}>
+      {children ?? write(value)}
+    </time>
+  )
+  // Without a zone to name there is nothing to add.
+  return exact === full ? time : <Tooltip content={exact}>{time}</Tooltip>
+}
+
 /** Duration is the time from `start` to `end`; without an end it counts up. */
 export function Duration({ start, end, className }: { start: string | null | undefined; end?: string | null; className?: string }) {
   const from = start ? Date.parse(start) : NaN
   const text = useNowText((n) => formatDuration((end ? Date.parse(end) : Math.max(n, from)) - from))
   return <span className={`tabular ${className ?? ''}`}>{text}</span>
+}
+
+declare module '../theme/registry.js' {
+  interface ComponentThemes {
+    Timestamp: ComponentTheme<TimestampProps, 'root'>
+  }
 }

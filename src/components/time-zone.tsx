@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { timeFormat, type TimeFormat } from '../core/format.js'
+import { timeFormatIn, type TimeFormat } from '../core/format.js'
 
 interface Around {
   /** Undefined is the browser's own. */
@@ -11,7 +11,7 @@ interface Around {
 const Context = React.createContext<Around>({ timeZone: undefined, explicit: false })
 
 function Provide({ timeZone: name, explicit, children }: { timeZone: string | undefined; explicit: boolean; children: React.ReactNode }) {
-  const { timeZone } = timeFormat(name)
+  const { timeZone } = timeFormatIn(name)
   const value = React.useMemo(() => ({ timeZone, explicit }), [timeZone, explicit])
   return <Context.Provider value={value}>{children}</Context.Provider>
 }
@@ -30,7 +30,7 @@ export interface TimeZoneProviderProps {
 export function TimeZoneProvider({ timeZone, children }: TimeZoneProviderProps) {
   const around = React.useContext(Context)
   return (
-    <Provide timeZone={timeZone ?? around.timeZone} explicit={timeZone !== undefined || around.explicit}>
+    <Provide timeZone={timeZone ?? around.timeZone} explicit={timeZone != null || around.explicit}>
       {children}
     </Provide>
   )
@@ -46,13 +46,20 @@ export function ServerTimeZone({ timeZone, children }: TimeZoneProviderProps) {
   )
 }
 
+/** The zone around a component, to carry to what is drawn elsewhere, such as the dialog of useConfirm. */
+export const useZoneAround = () => React.useContext(Context)
+
+export function KeepTimeZone({ around, children }: { around: Around; children: React.ReactNode }) {
+  return <Context.Provider value={around}>{children}</Context.Provider>
+}
+
 /** useTimeZone is the zone times are shown in; undefined is the browser's own. Give it a component's own `timeZone` prop, which wins. */
 export function useTimeZone(own?: string): string | undefined {
   const { timeZone } = React.useContext(Context)
-  return own === undefined ? timeZone : timeFormat(own).timeZone
+  return own == null ? timeZone : timeFormatIn(own).timeZone
 }
 
 /** useTimeFormat has formatDate, formatDateTime, formatTime and formatExact in the zone around the component, or in its own. */
 export function useTimeFormat(own?: string): TimeFormat {
-  return timeFormat(useTimeZone(own))
+  return timeFormatIn(useTimeZone(own))
 }

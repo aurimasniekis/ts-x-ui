@@ -15,12 +15,12 @@ import { EmptyState, Notice } from '../components/feedback.js'
 import { Field } from '../components/field.js'
 import { Input, PasswordInput } from '../components/input.js'
 import { announce } from '../core/announce.js'
-import { formatDate } from '../core/format.js'
 import { firstError, submitTo } from '../forms/index.js'
 import { useNavigation } from '../navigation/adapter.js'
 import { useCan, useFeature } from '../permissions/index.js'
 import { SectionedPage, type PageProps } from '../settings/page.js'
 import { DataTable, type Column, type RowAction } from '../tables/index.js'
+import { Timestamp } from '../components/time.js'
 
 /** User is an account as administrators see it. */
 export interface User {
@@ -241,7 +241,7 @@ export function UsersTable({ onEdit, columns: change, rowActions, auditPath = '/
     },
     { id: 'role', header: 'Role', width: '9rem', value: (u) => roleLabel(strongest(u.roles)), sortable: true, cell: (u) => roleLabel(strongest(u.roles)) },
     { id: 'sign_in', header: 'Sign-in', width: '13rem', from: 'md', cell: (u) => <span className="text-secondary">{[u.has_password ? 'Password' : 'Single sign-on', u.two_factor_enabled && 'two-factor'].filter(Boolean).join(', ')}</span> },
-    { id: 'created_at', header: 'Created', width: '8rem', from: 'lg', sortable: true, cell: (u) => <span className="tabular text-muted">{formatDate(u.created_at)}</span> },
+    { id: 'created_at', header: 'Created', width: '8rem', from: 'lg', sortable: true, cell: (u) => <Timestamp value={u.created_at} format="date" className="tabular text-muted" /> },
   ]
   const actionsFor = (u: User): RowAction[] => {
     const self = u.id === me

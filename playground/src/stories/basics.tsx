@@ -14,6 +14,7 @@ function Departure({ title, at }: { title: string; at: string }) {
         items={[
           { label: 'Departs', value: formatTime(at) },
           { label: 'Exact time', value: formatExact(at) },
+          { label: 'Listed', value: <UI.Timestamp value={at} /> },
           { label: 'Relative', value: <UI.RelativeTime value={at} /> },
         ]}
       />
