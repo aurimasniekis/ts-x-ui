@@ -9,7 +9,7 @@
  * :root, so that a nested ThemeProvider (and its portals) re-resolves the
  * component tokens against its own colours. createTheme() overrides any of them.
  *
- * Colours adapted from Foreman and Orbit; see NOTICE.
+ * Colours adapted from Foreman and Orbit; see THIRD_PARTY_NOTICES.md.
  */
 :root,
 [data-theme='dark'] {
@@ -95,7 +95,7 @@
   --chart-7: #9887EF;
   --chart-other: #8D9AAD;
 
-  /* Code and diffs (hues from Night Owl, see NOTICE) */
+  /* Code and diffs (hues from Night Owl, see THIRD_PARTY_NOTICES.md) */
   --syntax-keyword: #C792EA;
   --syntax-string: #ECC48D;
   --syntax-number: #F78C6C;

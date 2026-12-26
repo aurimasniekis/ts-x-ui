@@ -28,7 +28,7 @@ function Root() {
 }
 
 function ModeSwitch() {
-  const { resolvedMode, setMode } = useTheme()
+  const { mode: resolvedMode, setMode } = useTheme()
   const { collapsed } = useSidebar()
   const dark = resolvedMode === 'dark'
   return (

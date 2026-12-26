@@ -6,7 +6,7 @@ export interface Draft extends Omit<ThemeOptions, 'components' | 'extends'> {
 }
 export const emptyDraft: Draft = { name: 'my-theme', density: 'normal' }
 export const draftStore = createPreferences<{ draft: Draft }>({ key: 'ts-x-ui.playground.theme', version: 1, defaults: { draft: emptyDraft } })
-export const setDraft = (patch: Partial<Draft>) => draftStore.set({ draft: { ...draftStore.get().draft, ...patch } })
+export const setDraft = (patch: Partial<Draft>) => draftStore.set({ draft: { ...draftStore.state.draft, ...patch } })
 
 let last: { draft: Draft; theme: Theme } | undefined
 export function usePlaygroundTheme(): { theme: Theme; density: Density; draft: Draft } {

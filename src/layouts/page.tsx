@@ -70,7 +70,7 @@ export function PageHeader(given: PageHeaderProps) {
     </div>,
     eyebrow || description ? (
       <div key="text" className={cn('mt-1 md:mt-1.5', icon && 'md:pl-11')}>
-        {eyebrow ? part('eyebrow', 'div', { className: 'text-[13px] font-medium text-secondary' }, eyebrow) : null}
+        {eyebrow ? part('eyebrow', 'div', { className: 'mb-1 text-[13px] font-medium text-secondary' }, eyebrow) : null}
         {description ? part('description', 'div', { className: 'max-w-prose text-[13px] leading-5 text-muted' }, description) : null}
       </div>
     ) : null,

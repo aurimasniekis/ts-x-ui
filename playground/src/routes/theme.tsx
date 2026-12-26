@@ -25,7 +25,7 @@ function readable(css: string): string | undefined {
 
 function ThemeEditor() {
   const { draft } = usePlaygroundTheme()
-  const { resolvedMode, setMode } = useTheme()
+  const { mode: resolvedMode, setMode } = useTheme()
   const colors = draft[resolvedMode]?.colors ?? {}
   // The values in force now, read from the page.
   const [current, setCurrent] = React.useState<Record<string, string>>({})

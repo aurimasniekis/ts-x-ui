@@ -1,10 +1,9 @@
-node_modules
-dist
-*.tgz
-playground/dist
-test-results
-playwright-report
+.consumer
 .DS_Store
 *.log
-.consumer
+*.tgz
+dist
+node_modules
 playground/dist
+playwright-report
+test-results

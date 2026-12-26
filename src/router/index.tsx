@@ -67,5 +67,5 @@ export const routerDefaults = {
   defaultPreloadStaleTime: 0,
   scrollRestoration: true,
   defaultNotFoundComponent: () => <NotFoundPage />,
-  defaultErrorComponent: ({ error, reset }: { error: Error; reset: () => void }) => <ServerErrorPage error={error} onRetry={reset} />,
+  defaultErrorComponent: ({ error, reset }: { error: unknown; reset: () => void }) => <ServerErrorPage error={error} onRetry={reset} />,
 }

@@ -3,7 +3,7 @@
   "compilerOptions": {
     "noEmit": true,
     "types": ["vite/client", "vitest/globals", "@testing-library/jest-dom", "node"],
-    "paths": { "@aurimasniekis/ts-x-ui": ["./src/index.ts"], "@aurimasniekis/ts-x-ui/*": ["./src/*/index.ts"] }
+    "paths": { "@aurimasniekis/ts-x-ui": ["./src/index"], "@aurimasniekis/ts-x-ui/*": ["./src/*/index"] }
   },
   "exclude": ["test/consumer"],
   "include": ["src", "test", "playground", "e2e", "*.config.ts"]
