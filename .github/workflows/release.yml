@@ -1,6 +1,7 @@
 # A pushed tag such as v0.2.0 publishes that version on npm and makes a GitHub
-# release with the same package. npm needs the secret NPM_TOKEN; without it
-# only the GitHub release is made.
+# release with the same package. npm trusts this file in this repository
+# ("trusted publishing"), so there is no token to keep; how that is set up is
+# in docs/local-development.md. Renaming the file or the environment breaks it.
 name: Release
 on:
   push:
@@ -9,17 +10,17 @@ permissions:
   contents: read
 jobs:
   release:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-latest # npm accepts GitHub's own runners only
+    environment: npm
     permissions:
       contents: write
-      id-token: write # npm shows which commit and workflow built the package
-    env:
-      HAS_NPM_TOKEN: ${{ secrets.NPM_TOKEN != '' }}
+      id-token: write # proves to npm which workflow this is
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
-        with: { node-version: 24, cache: pnpm, registry-url: 'https://registry.npmjs.org' }
+        # No cache: another workflow could have put something into it.
+        with: { node-version: 24, registry-url: 'https://registry.npmjs.org' }
       - name: The tag is the version in package.json
         run: |
           version=$(node -p 'require("./package.json").version')
@@ -29,15 +30,12 @@ jobs:
       - run: pnpm verify:consumer
       - run: mkdir -p release && pnpm pack --pack-destination release
       - name: Publish on npm
-        if: env.HAS_NPM_TOKEN == 'true'
         run: |
+          if npm view "@aurimasniekis/ts-x-ui@${GITHUB_REF_NAME#v}" version 2>/dev/null | grep -q .; then
+            echo "This version is on npm already."; exit 0 # a second run after a later step failed
+          fi
           case "$GITHUB_REF_NAME" in *-*) tag=next ;; *) tag=latest ;; esac
-          npm publish release/*.tgz --provenance --access public --tag "$tag"
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-      - name: Not published on npm
-        if: env.HAS_NPM_TOKEN != 'true'
-        run: echo "::warning::NPM_TOKEN is not set, so this version is not on npm"
+          npm publish release/*.tgz --access public --tag "$tag"
       - name: GitHub release
         run: |
           flags=(--verify-tag --generate-notes)

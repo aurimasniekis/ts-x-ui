@@ -55,5 +55,17 @@ has its own copies.
 1. Move the entries in `CHANGELOG.md` below the new version and set it in `package.json`.
 2. `pnpm check && pnpm e2e && pnpm size && pnpm verify:consumer`
 3. Commit and push a tag such as `v0.2.0`. `.github/workflows/release.yml` checks
-   it again, publishes it on npm and makes the GitHub release. npm needs the
-   repository secret `NPM_TOKEN`.
+   it again, publishes it on npm and makes the GitHub release.
+
+There is no npm token: npm trusts `release.yml` of this repository, in the
+environment `npm`. This is set up once, by somebody who may publish the
+package. npm needs the package to exist first, and forgets the setting when
+nothing is published with it within two days:
+
+```sh
+npm trust github @aurimasniekis/ts-x-ui --file release.yml \
+  --repo aurimasniekis/ts-x-ui --env npm --allow-publish
+```
+
+Afterwards, choose "Require two-factor authentication and disallow tokens" in
+the package's publishing access on npmjs.com.
