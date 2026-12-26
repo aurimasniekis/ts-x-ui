@@ -23,9 +23,12 @@ published, do not commit a path of your machine. Two ways:
 **A tarball**, the same files as a release:
 
 ```sh
-pnpm build && pnpm pack --pack-destination ../harbour/web/vendor
-cd ../harbour/web && pnpm add ./vendor/aurimasniekis-ts-x-ui-0.1.0.tgz
+pnpm build && pnpm pack --out ../harbour/web/vendor/ts-x-ui-dev1.tgz
+cd ../harbour/web && pnpm add ./vendor/ts-x-ui-dev1.tgz
 ```
+
+Give every new tarball another name: pnpm does not notice a changed file under
+the same one. The template's `scripts/vendor-ui.sh` does this.
 
 **A link**, to see changes at once:
 

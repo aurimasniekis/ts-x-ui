@@ -1,19 +1,12 @@
 import * as React from 'react'
-import { Badge, Button, Card, CodeBlock, Field, Grid, Input, MetricCard, NativeSelect, Notice, Segmented, Tabs } from '@aurimasniekis/ts-x-ui'
+import { Badge, Button, Card, CodeBlock, Field, Grid, Input, MetricCard, Notice, Segmented, Tabs } from '@aurimasniekis/ts-x-ui'
 import { Page } from '@aurimasniekis/ts-x-ui/layouts'
 import { colorTokens, contrast, themeToCSS, toHex, parseColor, useTheme, type ColorToken } from '@aurimasniekis/ts-x-ui/theme'
+import { AccentPicker, PresetPicker, presetColors, presets } from '@aurimasniekis/ts-x-ui/presets'
 import { createFileRoute } from '@tanstack/react-router'
 import { emptyDraft, setDraft, usePlaygroundTheme, type Draft } from '../theme-state'
 
 export const Route = createFileRoute('/theme')({ component: ThemeEditor })
-
-const presets: Record<string, Partial<Draft>> = {
-  Default: {},
-  Indigo: { brand: '#6366f1' },
-  Forest: { brand: '#16a34a', dark: { colors: { canvas: '#0b0f0c', sidebar: '#0f1511', surface: '#141c16' } } },
-  Amber: { brand: '#f59e0b', radius: 'large' },
-  Graphite: { brand: '#737373', radius: 'none' },
-}
 
 function readable(css: string): string | undefined {
   try {
@@ -52,21 +45,18 @@ function ThemeEditor() {
   return (
     <Page wide>
       <Page.Header title="Theme editor" description="Changes apply to the whole playground at once. Copy the result into your application." actions={<Button onClick={() => setDraft({ ...emptyDraft, brand: undefined, radius: undefined, dark: undefined, light: undefined })}>Reset</Button>} />
+      <Page.Section title="Presets" description="A starting point: everything below can still be changed.">
+        <PresetPicker
+          value={presets.find((p) => p.id === draft.name)?.id}
+          onValueChange={(p) => {
+            setDraft({ name: p?.id ?? 'my-theme', brand: p?.colors.accent, radius: undefined, dark: undefined, light: undefined, ...(p && { [p.mode]: { colors: presetColors(p) } }) })
+            if (p) setMode(p.mode)
+          }}
+        />
+      </Page.Section>
       <div className="grid items-start gap-4 xl:grid-cols-[22rem_minmax(0,1fr)]">
         <Card title="Basics" level={2}>
           <div className="flex flex-col gap-(--space-form)">
-            <Field label="Start from">
-              {(f) => (
-                <NativeSelect {...f} defaultValue="" onChange={(e) => setDraft({ brand: undefined, radius: undefined, dark: undefined, light: undefined, ...presets[e.target.value] })}>
-                  <option value="" disabled>
-                    Choose a preset
-                  </option>
-                  {Object.keys(presets).map((p) => (
-                    <option key={p}>{p}</option>
-                  ))}
-                </NativeSelect>
-              )}
-            </Field>
             <Field label="Name">{(f) => <Input {...f} value={draft.name} onChange={(e) => setDraft({ name: e.target.value })} />}</Field>
             <Field label="Brand colour" hint="Buttons, selection, focus and navigation follow it">
               {(f) => (
@@ -76,6 +66,7 @@ function ThemeEditor() {
                 </div>
               )}
             </Field>
+            <AccentPicker label="Accents" own="No accent" value={typeof draft.brand === 'string' ? draft.brand : undefined} onValueChange={(c) => setDraft({ brand: c })} />
             <Segmented label="Mode" value={resolvedMode} onValueChange={setMode} options={[{ value: 'dark', label: 'Dark' }, { value: 'light', label: 'Light' }]} />
             <Segmented label="Density" value={density} onValueChange={(d) => setDraft({ density: d })} options={[{ value: 'compact', label: 'Compact' }, { value: 'normal', label: 'Normal' }, { value: 'comfortable', label: 'Comfortable' }]} />
             <Segmented label="Corners" value={(draft.radius as string | undefined) ?? 'default'} onValueChange={(r) => setDraft({ radius: r === 'default' ? undefined : (r as Draft['radius']) })} options={[{ value: 'none', label: 'Square' }, { value: 'default', label: 'Normal' }, { value: 'large', label: 'Round' }]} />

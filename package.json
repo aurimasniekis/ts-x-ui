@@ -108,6 +108,10 @@
       "types": "./dist/preferences/index.d.ts",
       "default": "./dist/preferences/index.js"
     },
+    "./presets": {
+      "types": "./dist/presets/index.d.ts",
+      "default": "./dist/presets/index.js"
+    },
     "./pulse": {
       "types": "./dist/pulse/index.d.ts",
       "default": "./dist/pulse/index.js"

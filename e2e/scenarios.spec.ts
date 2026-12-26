@@ -73,3 +73,17 @@ test('a storage page changed by its application', async ({ page }) => {
   await remove.click()
   await expect(page.getByText(/Recordings: 1.204 removed/)).toBeVisible()
 })
+
+test('theme presets', async ({ page }) => {
+  await page.goto('/theme')
+  for (const [name, mode, canvas] of [['Palenight', 'dark', '#292d3e'], ['Solarized Light', 'light', '#fdf6e3'], ['Heliotrope Haze', 'dark', '#14101f']] as const) {
+    await page.getByRole('radio', { name, exact: true }).check({ force: true })
+    await expect(page.locator('html')).toHaveAttribute('data-theme', mode)
+    await expect.poll(() => page.evaluate(() => document.documentElement.style.getPropertyValue('--bg-canvas').toLowerCase())).toBe(canvas)
+    await page.goto('/components/table')
+    await expect(page.getByTestId('stage')).toBeVisible()
+    await noViolations(page)
+    await expect(page).toHaveScreenshot(`preset-${name.toLowerCase().replaceAll(' ', '-')}.png`)
+    await page.goto('/theme')
+  }
+})

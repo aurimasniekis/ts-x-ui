@@ -13,5 +13,23 @@ copied into, the package itself.
 | Inter, © The Inter Project Authors | loaded by `fonts.css` from `@fontsource-variable/inter` | SIL Open Font License 1.1 |
 | JetBrains Mono, © The JetBrains Mono Project Authors | loaded by `fonts.css` from `@fontsource-variable/jetbrains-mono` | SIL Open Font License 1.1 |
 
-The MIT licence of these works has the same terms as the one in LICENSE, with
-their own copyright lines as above.
+## Theme presets
+
+`src/presets/data.ts` holds a few colour values (canvas, text, accent and four
+status colours) per preset, and their names. Everything else is derived by this
+library; no file, picture or code was copied. The values were taken from:
+
+- the public colour reference of Material Theme UI, © Elior Boukhobza
+  (<https://material-theme.com/docs/reference/color-palette/>), which includes
+  palettes by others: Dracula, GitHub, One Dark and One Light (Atom),
+  Solarized (Ethan Schoonover), Night Owl (Sarah Drasner), Moonlight, Arc;
+- the application Rex, © its makers (Superlogical): the presets with
+  `source: 'rex'`.
+
+Neither project is connected with this library or endorses it, and neither has
+been asked. Names belong to their owners.
+
+## Licence texts
+
+The MIT licence of the works in the table has the same terms as the one in
+LICENSE, with their own copyright lines as above.

@@ -105,3 +105,28 @@ change the outermost provider.
 Animations stop under `prefers-reduced-motion`. The library's tests hold the
 default text colours at 4.5:1 on every surface; check your own colours in the
 theme editor.
+
+## Presets
+
+`/presets` has ready-made looks, dark and light, and a list of accents:
+
+```tsx
+import { presetTheme } from '@aurimasniekis/ts-x-ui/presets'
+
+<ThemeProvider theme={presetTheme('palenight')} mode="dark">
+```
+
+A preset names seven colours. `presetColors` derives the surfaces, borders and
+text from them and moves text until it reaches 4.5:1 on every surface, so your
+own can be made the same way:
+
+```ts
+createTheme({ name: 'harbour', brand: p.colors.accent, dark: { colors: presetColors(p) } })
+```
+
+A preset is made for one mode. In the other mode only its accent applies.
+
+`PresetPicker` and `AccentPicker` let people choose. In the settings, pass them
+as the section `theme` of `AppearancePage`; the template's `web/src/theme.ts`
+keeps the choice and gives it to `createApplication`. Presets cost about 3 kB,
+and only applications that import them pay it.
