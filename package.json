@@ -20,7 +20,7 @@
   "files": [
     "dist",
     "tooling",
-    "NOTICE",
+    "THIRD_PARTY_NOTICES.md",
     "CHANGELOG.md"
   ],
   "exports": {
