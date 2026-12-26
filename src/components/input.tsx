@@ -44,7 +44,7 @@ export function PasswordInput({ showLabel = 'Show password', hideLabel = 'Hide p
 }
 
 /** SearchInput has a magnifier and a button that empties it. */
-export function SearchInput({ value, onValueChange, clearLabel = 'Clear search', ref, ...props }: Omit<InputProps, 'type' | 'value' | 'onChange'> & { value: string; onValueChange: (v: string) => void; clearLabel?: string }) {
+export function SearchInput({ value, onValueChange, clearLabel = 'Clear search', ref, className, ...props }: Omit<InputProps, 'type' | 'value' | 'onChange'> & { value: string; onValueChange: (v: string) => void; clearLabel?: string }) {
   const inner = React.useRef<HTMLInputElement>(null)
   return (
     <Input
@@ -52,6 +52,8 @@ export function SearchInput({ value, onValueChange, clearLabel = 'Clear search',
       ref={composeRefs(inner, ref)}
       type="search"
       role="searchbox"
+      // The browser's own cross would stand beside the button.
+      className={cn('[&_input::-webkit-search-cancel-button]:appearance-none', className)}
       value={value}
       onChange={(e) => onValueChange(e.target.value)}
       leading={<Search strokeWidth={1.75} aria-hidden="true" />}
@@ -60,6 +62,8 @@ export function SearchInput({ value, onValueChange, clearLabel = 'Clear search',
           <IconButton
             size="icon-sm"
             tooltip={false}
+            // 36 px to see and 44 px to touch, inside a field that is 44 px high.
+            className="pointer-coarse:relative pointer-coarse:before:absolute pointer-coarse:before:-inset-[5px] pointer-coarse:before:content-['']"
             label={clearLabel}
             icon={<X />}
             onClick={() => {

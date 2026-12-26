@@ -3,6 +3,7 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { cells, DataTable, useDataTable, useTableURLState, type Column, type DataTableProps } from './index.js'
+import { localPreferences } from '../preferences/index.js'
 
 interface Item {
   id: string
@@ -239,6 +240,100 @@ describe('DataTable', () => {
     await waitFor(() => expect(screen.getAllByRole('listitem')).toHaveLength(3))
     rerender(<List cols={columns.slice(0, 2)} />)
     expect(screen.getAllByRole('listitem').map((l) => l.textContent)).toEqual(['Item 10 5', 'Item 1 20', 'Item 2 30'])
+  })
+})
+
+describe('columns that only filter, and columns that start hidden', () => {
+  const region: Column<Item> = { id: 'region', header: 'Region', filterOnly: true, value: (r) => (r.size > 10 ? 'north' : 'south'), cell: () => null }
+  const hiddenKind: Column<Item> = { ...columns[2]!, hidden: true }
+  const all = [columns[0]!, columns[1]!, region]
+  const regions = <DataTable.Filter column="region" label="Region" options={[{ value: 'north', label: 'North' }, { value: 'south', label: 'South' }]} />
+  const heads = () => screen.getAllByRole('columnheader', { hidden: true }).map((h) => h.textContent)
+
+  it('filters by a column that is never shown, and counts what is left', async () => {
+    render(<Table columns={all} defaultPage={{ index: 0, size: 1 }} toolbar={<>{regions}<DataTable.ColumnMenu /></>} />)
+    expect(heads()).toEqual(['Name', 'Size'])
+    expect(screen.getByText('1–1 of 4')).toBeInTheDocument()
+    await userEvent.selectOptions(screen.getByLabelText('Region'), 'north')
+    expect(screen.getByText('1–1 of 2')).toBeInTheDocument()
+    expect(names()).toEqual(['Item 2'])
+    expect(within(screen.getAllByRole('row')[1]!).getAllByRole('cell')).toHaveLength(2)
+    await click('Columns')
+    expect(screen.queryByRole('checkbox', { name: 'Region' })).toBeNull()
+  })
+
+  it('keeps a column that only filters out, whatever the layout says', () => {
+    const layout = { visible: { region: true }, order: ['region', 'name', 'size'], widths: {}, pinned: { region: 'start' as const } }
+    render(<Table columns={all} layout={layout} defaultFilters={{ region: 'south' }} />)
+    expect(heads()).toEqual(['Name', 'Size'])
+    expect(names()).toEqual(['Item 10', 'Other'])
+  })
+
+  it('does not search a column that only filters, unless it asks for that', async () => {
+    const { unmount } = render(<Table columns={all} toolbar />)
+    await userEvent.type(screen.getByRole('searchbox'), 'north')
+    await screen.findByText('Nothing matches')
+    unmount()
+    render(<Table columns={[columns[0]!, { ...region, searchable: true }]} toolbar />)
+    await userEvent.type(screen.getByRole('searchbox'), 'north')
+    await waitFor(() => expect(names()).toEqual(['Item 2', 'Item 1']))
+  })
+
+  it('leaves such a filter to the server', async () => {
+    const onFiltersChange = vi.fn()
+    render(<Table columns={all} filters={{}} onFiltersChange={onFiltersChange} total={40} defaultPage={{ index: 0, size: 4 }} toolbar={regions} />)
+    await userEvent.selectOptions(screen.getByLabelText('Region'), 'south')
+    expect(onFiltersChange).toHaveBeenCalledWith({ region: 'south' })
+    expect(heads()).toEqual(['Name', 'Size'])
+    expect(names()).toEqual(items.map((i) => i.name))
+    expect(screen.getByText('1–4 of 40')).toBeInTheDocument()
+  })
+
+  it('switches a hidden column on, remembers it, and resets it', async () => {
+    const table = <Table columns={[columns[0]!, hiddenKind]} toolbar saveAs="hidden" storage={localPreferences} />
+    const first = render(table)
+    expect(heads()).toEqual(['Name'])
+    await click('Columns')
+    expect(screen.getByRole('checkbox', { name: 'Kind' })).not.toBeChecked()
+    await click('Kind', 'checkbox')
+    expect(heads()).toEqual(['Name', 'Kind'])
+    first.unmount()
+    render(table)
+    expect(heads()).toEqual(['Name', 'Kind'])
+    await click('Columns')
+    await click('Reset columns')
+    expect(heads()).toEqual(['Name'])
+  })
+
+  it('loads a layout saved before the columns changed', () => {
+    const value = { visible: { size: false }, order: ['region', 'name', 'size'], widths: {}, pinned: { region: 'start' } }
+    localStorage.setItem('app.table.older', JSON.stringify({ v: 1, value }))
+    render(<Table columns={[columns[0]!, columns[1]!, region, hiddenKind]} saveAs="older" storage={localPreferences} />)
+    expect(heads()).toEqual(['Name'])
+  })
+
+  it('does not name a row by a column that starts hidden', () => {
+    render(<Table columns={[hiddenKind, columns[0]!]} selectable />)
+    expect(screen.getByRole('checkbox', { name: 'Select Item 10' })).toBeInTheDocument()
+  })
+
+  it('names a row by its first column that is shown, and keeps it through TanStack', async () => {
+    function Page() {
+      const t = useDataTable({ columns: [region, columns[0]!, hiddenKind], rows: items, rowId: (r) => r.id, selectable: true })
+      return (
+        <>
+          <button type="button" onClick={() => t.table.toggleAllColumnsVisible(true)}>
+            All
+          </button>
+          <DataTable table={t} label="Items" />
+        </>
+      )
+    }
+    render(<Page />)
+    expect(screen.getByRole('checkbox', { name: 'Select Item 10' })).toBeInTheDocument()
+    expect(heads()).toEqual(['', 'Name'])
+    await click('All')
+    expect(heads()).toEqual(['', 'Name', 'Kind'])
   })
 })
 

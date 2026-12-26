@@ -13,6 +13,20 @@ const columns: Column<Run>[] = [
   { id: 'status', header: 'Status', cell: (r) => <Badge tone={statusTone[r.status]}>{r.status}</Badge>, sortable: true },
   { id: 'tokens', header: 'Tokens', cell: (r) => r.tokens.toLocaleString('en'), align: 'right', sortable: true, footer: 'sum', format: (n) => n.toLocaleString('en') },
 ]
+const filterColumns: Column<Run>[] = [
+  ...columns,
+  // Off until it is switched on in the columns menu.
+  { id: 'started', header: 'Started', cell: (r) => r.started.slice(0, 10), sortable: true, hidden: true },
+  // `from` also leaves a column out on narrower screens.
+  { id: 'hour', header: 'Hour', cell: (r) => r.started.slice(11, 16), hidden: true, from: 'sm' },
+  { id: 'thousands', header: 'Thousands', cell: (r) => Math.round(r.tokens / 1000), align: 'right', hidden: true, from: 'md' },
+  { id: 'day', header: 'Day', cell: (r) => r.started.slice(8, 10), hidden: true, from: 'lg' },
+  { id: 'month', header: 'Month', cell: (r) => r.started.slice(5, 7), hidden: true, from: 'lg' },
+  { id: 'note', header: 'Note', cell: (r) => `${r.agent}, ${r.status}`, minWidth: 240, hidden: true },
+  // Never shown: they are there for the filters.
+  { id: 'region', header: 'Region', cell: () => null, filterOnly: true, value: (r) => (r.tokens % 2 ? 'north' : 'south') },
+  { id: 'size', header: 'Size', cell: () => null, filterOnly: true, filter: (r, wanted) => (r.tokens > 20_000) === (wanted === 'large') },
+]
 const start = Date.UTC(2026, 0, 5)
 const times = Array.from({ length: 48 }, (_, i) => start + i * 1_800_000)
 const wave = (a: number, b: number, c: number) => times.map((_, i) => Math.round((a + b * Math.sin(i / 6 + c)) * 10) / 10)
@@ -50,6 +64,35 @@ export default [
           <>
             <DataTable.Search />
             <DataTable.Filter column="status" label="Status" options={[{ value: 'done', label: 'Done' }, { value: 'failed', label: 'Failed' }, { value: 'running', label: 'Running' }]} />
+            <DataTable.ColumnMenu />
+          </>
+        }
+      />
+    ),
+  }),
+  story({
+    id: 'table-filters',
+    group: 'Tables',
+    title: 'Filters and hidden columns',
+    from: 'tables',
+    description: 'Columns that are only there to filter by, and columns that start hidden. On a phone the filters wrap.',
+    render: () => (
+      <DataTable
+        label="Runs to filter"
+        columns={filterColumns}
+        rows={runs}
+        rowId={(r) => r.id}
+        defaultPage={{ index: 0, size: 5 }}
+        resizable
+        saveAs="runs-to-filter"
+        toolbar={
+          <>
+            <DataTable.Search />
+            <DataTable.Filter column="status" label="Status" options={[{ value: 'done', label: 'Done' }, { value: 'failed', label: 'Failed' }, { value: 'running', label: 'Running' }]} />
+            <DataTable.Filter column="agent" label="Agent" options={[{ value: 'reviewer', label: 'Reviewer' }, { value: 'librarian', label: 'Librarian' }, { value: 'gardener', label: 'Gardener' }]} />
+            <DataTable.Filter column="region" label="Region" options={[{ value: 'north', label: 'North' }, { value: 'south', label: 'South' }]} />
+            <DataTable.Filter column="size" label="Size" options={[{ value: 'large', label: 'Large' }, { value: 'small', label: 'Small' }]} />
+            <DataTable.ClearFilters />
             <DataTable.ColumnMenu />
           </>
         }
