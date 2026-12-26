@@ -140,22 +140,3 @@ export function parseHHMM(s: string | undefined, fallback: number): number {
   const v = Number(m[1]) * 60 + Number(m[2])
   return v >= 0 && v <= DAY_MINUTES ? v : fallback
 }
-
-/** browserZone is the zone of this browser, the default when the owner's is not known. */
-export function browserZone(): string {
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
-  } catch {
-    return 'UTC'
-  }
-}
-
-/** validZone reports whether this browser knows a zone. */
-export function validZone(tz: string): boolean {
-  try {
-    partFormat(tz)
-    return true
-  } catch {
-    return false
-  }
-}

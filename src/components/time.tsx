@@ -1,5 +1,6 @@
 import * as React from 'react'
-import { formatDateTime, formatDuration, relativeTime } from '../core/format.js'
+import { formatDuration, relativeTime } from '../core/format.js'
+import { useTimeFormat } from './time-zone.js'
 import { Tooltip } from './tooltip.js'
 
 /** One timer for every relative time on the page. */
@@ -27,12 +28,13 @@ function useNowText(text: (now: number) => string): string {
   return React.useSyncExternalStore(subscribe, () => text(now))
 }
 
-/** RelativeTime is "3 min ago", kept current, with the exact time in a tooltip. */
+/** RelativeTime is "3 min ago", kept current, with the exact time in a tooltip, in the zone of the TimeZoneProvider. */
 export function RelativeTime({ value, className }: { value: string | null | undefined; className?: string }) {
+  const { formatExact } = useTimeFormat()
   const text = useNowText((n) => relativeTime(value, n))
   if (!value) return <span className={className}>–</span>
   return (
-    <Tooltip content={formatDateTime(value)}>
+    <Tooltip content={formatExact(value)}>
       <time dateTime={value} className={className ? `whitespace-nowrap ${className}` : 'whitespace-nowrap'}>
         {text}
       </time>

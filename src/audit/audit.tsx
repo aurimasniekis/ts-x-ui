@@ -14,7 +14,8 @@ import { Drawer, DrawerContent } from '../components/drawer.js'
 import { EmptyState, Notice, renderIcon } from '../components/feedback.js'
 import { Input, NativeSelect } from '../components/input.js'
 import { RelativeTime } from '../components/time.js'
-import { clientName, formatCount, formatDateTime } from '../core/format.js'
+import { useTimeFormat } from '../components/time-zone.js'
+import { clientName, formatCount } from '../core/format.js'
 import { SectionedPage, type PageProps } from '../settings/page.js'
 import { DataTable, type Column } from '../tables/index.js'
 import { AuditAction, AuditTarget, useAuditRenderers, type AuditEvent } from './renderers.js'
@@ -103,6 +104,7 @@ export interface AuditFilterBarProps {
 
 /** AuditFilterBar chooses action, outcome and period; the actor and target chosen from an event are chips. */
 export function AuditFilterBar({ filters: f, onChange, known = [], children }: AuditFilterBarProps) {
+  const { formatDateTime } = useTimeFormat()
   const set = (change: AuditFilters) => onChange(Object.fromEntries(Object.entries({ ...f, ...change }).filter(([, v]) => v)))
   // The start is fixed when it is chosen, so loading more does not move it.
   const [period, setPeriod] = React.useState<{ value: string; since: string }>()
@@ -161,6 +163,7 @@ export function AuditFilterBar({ filters: f, onChange, known = [], children }: A
 /** AuditDetail shows everything the log holds about one event. */
 export function AuditDetail({ event: e }: { event: AuditEvent }) {
   const { details, actions } = useAuditRenderers().find(e)
+  const { formatExact } = useTimeFormat()
   const raw = e.details && Object.keys(e.details).length > 0 ? JSON.stringify(e.details, null, 2) : undefined
   return (
     <div className="flex flex-col gap-5">
@@ -169,7 +172,7 @@ export function AuditDetail({ event: e }: { event: AuditEvent }) {
         items={[
           { label: 'Outcome', value: <AuditOutcome outcome={e.outcome} /> },
           e.reason && { label: 'Reason', value: e.reason },
-          { label: 'Time', value: formatDateTime(e.time) },
+          { label: 'Time', value: formatExact(e.time) },
           { label: 'Action', value: e.action, mono: true },
           { label: 'Actor', value: actorName(e) },
           e.actor?.id && e.actor.id !== e.actor.name && { label: 'Actor ID', value: e.actor.id, mono: true },
