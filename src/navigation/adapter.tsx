@@ -17,6 +17,15 @@ export interface NavigationAdapter {
   navigate: (to: string, options?: { replace?: boolean }) => void
   /** The current path without search; a hook. */
   usePathname: () => string
+  /** Holds navigation back while there are unsaved changes; a hook. Without it only closing the page asks. */
+  useBlocker?: (dirty: boolean) => NavigationBlocker | undefined
+}
+
+export interface NavigationBlocker {
+  /** Somebody wanted to leave: ask, then call one of the two. */
+  blocked: boolean
+  proceed: () => void
+  reset: () => void
 }
 
 /** isActive is true on the address and, unless `exact`, below it. */

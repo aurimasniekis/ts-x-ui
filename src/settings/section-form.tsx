@@ -123,7 +123,7 @@ function Editor<T extends object, D extends Draft>(given: SectionFormProps<T, D>
     { settings, noun, secrets = [], toDraft, fromDraft, validate, fields = {}, managed = {}, invalidate = [], onSaved, readOnly = !settings.canManage, readOnlyNotice = 'You can see these settings, but not change them.', useBlocker: ownBlocker, saveLabel = 'Save', discardLabel = 'Discard', children, current },
   ] = splitParts(useComponentProps('SectionForm', given as unknown as SectionFormProps<object, Draft>) as unknown as typeof given)
   const { query, queryKey, put } = settings
-  const adapter = useNavigation() as { useBlocker?: UseBlocker }
+  const adapter = useNavigation()
   const useBlocker = ownBlocker ?? adapter.useBlocker ?? useUnloadBlocker
   const qc = useQueryClient()
   const form = React.useRef<HTMLFormElement>(null)

@@ -164,7 +164,8 @@ export function SecretInput({ value, onValueChange, stored, clearable = true, st
   const editing = !stored || value.action === 'replace'
   if (!editing)
     return (
-      <div className={cn('flex min-h-(--control-md) flex-wrap items-center gap-2 text-[13px]', className)}>
+      // The id is not on the button: the field's label would become its name.
+      <div id={props.id} className={cn('flex min-h-(--control-md) flex-wrap items-center gap-2 text-[13px]', className)}>
         <span className={cn('min-w-0 flex-1', value.action === 'clear' ? 'text-warning-fg' : 'text-muted')}>{value.action === 'clear' ? 'Will be removed when you save.' : storedLabel}</span>
         {value.action === 'clear' ? (
           <Button size="sm" disabled={disabled} onClick={() => onValueChange(keepSecret)}>
@@ -173,7 +174,6 @@ export function SecretInput({ value, onValueChange, stored, clearable = true, st
         ) : (
           <>
             <Button
-              id={props.id}
               size="sm"
               disabled={disabled}
               onClick={() => {

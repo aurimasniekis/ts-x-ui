@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { createLink, useRouter, useRouterState } from '@tanstack/react-router'
+import { createLink, defaultParseSearch, useBlocker as useRouterBlocker, useRouter, useRouterState } from '@tanstack/react-router'
 import { NotFoundPage, ServerErrorPage } from '../layouts/errors.js'
 import { isActive, NavigationProvider, type NavigationAdapter, type NavLinkProps } from '../navigation/adapter.js'
 
@@ -12,16 +12,21 @@ const usePathname = () => useRouterState({ select: (s) => s.location.pathname })
 
 function RouterLink({ to, exact, ...props }: NavLinkProps) {
   const active = isActive(usePathname(), to, exact)
-  const [path, rest = ''] = to.split('?')
-  const [query, hash] = rest.split('#')
-  const search = query ? Object.fromEntries(new URLSearchParams(query)) : undefined
+  const [address = '', hash] = to.split('#')
+  const [path, query] = address.split('?')
+  const search = query ? defaultParseSearch(`?${query}`) : undefined
   return <Anchor to={path} search={search} hash={hash} activeProps={{}} data-status={active ? 'active' : undefined} aria-current={active ? 'page' : undefined} {...props} />
+}
+
+function useBlocker(dirty: boolean) {
+  const b = useRouterBlocker({ shouldBlockFn: () => dirty, enableBeforeUnload: dirty, disabled: !dirty, withResolver: true })
+  return b.status === 'blocked' ? { blocked: true, proceed: b.proceed, reset: b.reset } : undefined
 }
 
 /** RouterNavigation lets the library's links, menus and pages use TanStack Router. Put it inside the router, in the root route. */
 export function RouterNavigation({ children }: { children: React.ReactNode }) {
   const router = useRouter()
-  const adapter = React.useMemo<NavigationAdapter>(() => ({ Link: RouterLink, usePathname, navigate: (to, o) => void router.navigate({ href: to, replace: o?.replace }) }), [router])
+  const adapter = React.useMemo<NavigationAdapter>(() => ({ Link: RouterLink, usePathname, useBlocker, navigate: (to, o) => void router.navigate({ href: to, replace: o?.replace }) }), [router])
   return <NavigationProvider adapter={adapter}>{children}</NavigationProvider>
 }
 
