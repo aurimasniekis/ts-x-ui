@@ -87,3 +87,21 @@ test('theme presets', async ({ page }) => {
     await page.goto('/theme')
   }
 })
+
+test('settings: found with the palette, and a Terraform schema', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: /^Search/ }).click()
+  await page.getByRole('dialog', { name: 'Command palette' }).getByRole('combobox').fill('terraform resources')
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/\/settings\/terraform#resources$/)
+  await page.getByRole('button', { name: /tl_demo_webhook/ }).click()
+  await expect(page.getByRole('region', { name: 'Required attributes' })).toContainText('url')
+  await noViolations(page)
+  await page.getByRole('main').evaluate(() => window.scrollTo(0, 0))
+  await expect(page).toHaveScreenshot('settings-terraform.png', { fullPage: true })
+  for (const id of ['appearance', 'storage']) {
+    await page.goto(`/settings/${id}`)
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    await noViolations(page)
+  }
+})

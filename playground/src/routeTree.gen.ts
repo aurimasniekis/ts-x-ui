@@ -11,11 +11,15 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ScenariosRouteImport } from './routes/scenarios'
+import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as ThemeRouteImport } from './routes/theme'
 import { Route as ComponentsIdRouteImport } from './routes/components.$id'
 import { Route as ScreensCalendarRouteImport } from './routes/screens.calendar'
 import { Route as ScreensLoginRouteImport } from './routes/screens.login'
 import { Route as ScreensStorageRouteImport } from './routes/screens.storage'
+import { Route as SettingsAppearanceRouteImport } from './routes/settings.appearance'
+import { Route as SettingsStorageRouteImport } from './routes/settings.storage'
+import { Route as SettingsTerraformRouteImport } from './routes/settings.terraform'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -25,6 +29,11 @@ const IndexRoute = IndexRouteImport.update({
 const ScenariosRoute = ScenariosRouteImport.update({
   id: '/scenarios',
   path: '/scenarios',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SettingsRoute = SettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ThemeRoute = ThemeRouteImport.update({
@@ -52,68 +61,108 @@ const ScreensStorageRoute = ScreensStorageRouteImport.update({
   path: '/screens/storage',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SettingsAppearanceRoute = SettingsAppearanceRouteImport.update({
+  id: '/appearance',
+  path: '/appearance',
+  getParentRoute: () => SettingsRoute,
+} as any)
+const SettingsStorageRoute = SettingsStorageRouteImport.update({
+  id: '/storage',
+  path: '/storage',
+  getParentRoute: () => SettingsRoute,
+} as any)
+const SettingsTerraformRoute = SettingsTerraformRouteImport.update({
+  id: '/terraform',
+  path: '/terraform',
+  getParentRoute: () => SettingsRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/scenarios': typeof ScenariosRoute
+  '/settings': typeof SettingsRouteWithChildren
   '/theme': typeof ThemeRoute
   '/components/$id': typeof ComponentsIdRoute
   '/screens/calendar': typeof ScreensCalendarRoute
   '/screens/login': typeof ScreensLoginRoute
   '/screens/storage': typeof ScreensStorageRoute
+  '/settings/appearance': typeof SettingsAppearanceRoute
+  '/settings/storage': typeof SettingsStorageRoute
+  '/settings/terraform': typeof SettingsTerraformRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/scenarios': typeof ScenariosRoute
+  '/settings': typeof SettingsRouteWithChildren
   '/theme': typeof ThemeRoute
   '/components/$id': typeof ComponentsIdRoute
   '/screens/calendar': typeof ScreensCalendarRoute
   '/screens/login': typeof ScreensLoginRoute
   '/screens/storage': typeof ScreensStorageRoute
+  '/settings/appearance': typeof SettingsAppearanceRoute
+  '/settings/storage': typeof SettingsStorageRoute
+  '/settings/terraform': typeof SettingsTerraformRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/scenarios': typeof ScenariosRoute
+  '/settings': typeof SettingsRouteWithChildren
   '/theme': typeof ThemeRoute
   '/components/$id': typeof ComponentsIdRoute
   '/screens/calendar': typeof ScreensCalendarRoute
   '/screens/login': typeof ScreensLoginRoute
   '/screens/storage': typeof ScreensStorageRoute
+  '/settings/appearance': typeof SettingsAppearanceRoute
+  '/settings/storage': typeof SettingsStorageRoute
+  '/settings/terraform': typeof SettingsTerraformRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
     | '/scenarios'
+    | '/settings'
     | '/theme'
     | '/components/$id'
     | '/screens/calendar'
     | '/screens/login'
     | '/screens/storage'
+    | '/settings/appearance'
+    | '/settings/storage'
+    | '/settings/terraform'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/scenarios'
+    | '/settings'
     | '/theme'
     | '/components/$id'
     | '/screens/calendar'
     | '/screens/login'
     | '/screens/storage'
+    | '/settings/appearance'
+    | '/settings/storage'
+    | '/settings/terraform'
   id:
     | '__root__'
     | '/'
     | '/scenarios'
+    | '/settings'
     | '/theme'
     | '/components/$id'
     | '/screens/calendar'
     | '/screens/login'
     | '/screens/storage'
+    | '/settings/appearance'
+    | '/settings/storage'
+    | '/settings/terraform'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ScenariosRoute: typeof ScenariosRoute
+  SettingsRoute: typeof SettingsRouteWithChildren
   ThemeRoute: typeof ThemeRoute
   ComponentsIdRoute: typeof ComponentsIdRoute
   ScreensCalendarRoute: typeof ScreensCalendarRoute
@@ -135,6 +184,13 @@ declare module '@tanstack/react-router' {
       path: '/scenarios'
       fullPath: '/scenarios'
       preLoaderRoute: typeof ScenariosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/settings': {
+      id: '/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof SettingsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/theme': {
@@ -172,12 +228,50 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ScreensStorageRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/settings/appearance': {
+      id: '/settings/appearance'
+      path: '/appearance'
+      fullPath: '/settings/appearance'
+      preLoaderRoute: typeof SettingsAppearanceRouteImport
+      parentRoute: typeof SettingsRoute
+    }
+    '/settings/storage': {
+      id: '/settings/storage'
+      path: '/storage'
+      fullPath: '/settings/storage'
+      preLoaderRoute: typeof SettingsStorageRouteImport
+      parentRoute: typeof SettingsRoute
+    }
+    '/settings/terraform': {
+      id: '/settings/terraform'
+      path: '/terraform'
+      fullPath: '/settings/terraform'
+      preLoaderRoute: typeof SettingsTerraformRouteImport
+      parentRoute: typeof SettingsRoute
+    }
   }
 }
+
+interface SettingsRouteChildren {
+  SettingsAppearanceRoute: typeof SettingsAppearanceRoute
+  SettingsStorageRoute: typeof SettingsStorageRoute
+  SettingsTerraformRoute: typeof SettingsTerraformRoute
+}
+
+const SettingsRouteChildren: SettingsRouteChildren = {
+  SettingsAppearanceRoute: SettingsAppearanceRoute,
+  SettingsStorageRoute: SettingsStorageRoute,
+  SettingsTerraformRoute: SettingsTerraformRoute,
+}
+
+const SettingsRouteWithChildren = SettingsRoute._addFileChildren(
+  SettingsRouteChildren,
+)
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ScenariosRoute: ScenariosRoute,
+  SettingsRoute: SettingsRouteWithChildren,
   ThemeRoute: ThemeRoute,
   ComponentsIdRoute: ComponentsIdRoute,
   ScreensCalendarRoute: ScreensCalendarRoute,
