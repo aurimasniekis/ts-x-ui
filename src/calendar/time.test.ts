@@ -54,6 +54,20 @@ describe('zones', () => {
     expect(new Date(instantOf('2026-10-25', 2 * 60, 'Europe/Vilnius')).toISOString()).toBe('2026-10-24T23:00:00.000Z')
   })
 
+  it.each([
+    // The first of the two, on both sides of UTC.
+    ['Europe/Vilnius', '2026-10-25', 3 * 60 + 30, '2026-10-25T00:30:00.000Z'],
+    ['America/New_York', '2026-11-01', 60 + 30, '2026-11-01T05:30:00.000Z'],
+    // Skipped, so an hour later.
+    ['Europe/Vilnius', '2026-03-29', 3 * 60 + 30, '2026-03-29T01:30:00.000Z'],
+    ['America/New_York', '2026-03-08', 2 * 60 + 30, '2026-03-08T07:30:00.000Z'],
+    // Half an hour, and a change at midnight.
+    ['Australia/Lord_Howe', '2026-04-05', 60 + 45, '2026-04-04T14:45:00.000Z'],
+    ['America/Havana', '2026-11-01', 30, '2026-11-01T04:30:00.000Z'],
+  ])('takes the first of two equal times and moves a skipped one forward: %s, %s', (zone, day, minutes, want) => {
+    expect(new Date(instantOf(day, minutes, zone)).toISOString()).toBe(want)
+  })
+
   it('reads HH:MM', () => {
     expect(parseHHMM('09:30', 0)).toBe(570)
     expect(parseHHMM('nine', 480)).toBe(480)

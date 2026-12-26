@@ -1,8 +1,12 @@
 import * as React from 'react'
 import { cn } from '../core/cn.js'
+import { timeFormatIn } from '../core/format.js'
+import { foreignZone, zoneText } from '../core/time-zone.js'
+import { addDays, instantOf, zoned } from '../core/zoned.js'
 import { Button } from '../components/button.js'
 import { RadioGroup } from '../components/choice.js'
 import { Input, NumberInput, type InputProps } from '../components/input.js'
+import { useTimeZone } from '../components/time-zone.js'
 import { Combobox, type ComboboxOption, type ComboboxProps } from './combobox.js'
 import type { ControlProps } from './lists.js'
 
@@ -98,34 +102,84 @@ export function TimeInput({ value, onValueChange, ...props }: DateInputProps) {
   return <Input {...props} type="time" value={value ?? ''} onChange={(e) => onValueChange(e.target.value || undefined)} />
 }
 
-/** toLocalInput writes an instant for <input type="datetime-local"> in the browser's zone. */
+const inputText = (y: number, m: number, d: number, h: number, min: number) => {
+  const p = (n: number, w = 2) => String(n).padStart(w, '0')
+  return `${p(y, 4)}-${p(m)}-${p(d)}T${p(h)}:${p(min)}`
+}
+
+/** toLocalInput writes an instant for <input type="datetime-local"> in the browser's zone. For another one there is toZoneInput. */
 export function toLocalInput(iso: string | undefined): string {
   const d = iso ? new Date(iso) : undefined
   if (!d || Number.isNaN(d.getTime())) return ''
-  const p = (n: number, w = 2) => String(n).padStart(w, '0')
-  return `${p(d.getFullYear(), 4)}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`
+  return inputText(d.getFullYear(), d.getMonth() + 1, d.getDate(), d.getHours(), d.getMinutes())
+}
+
+/** toZoneInput writes an instant for <input type="datetime-local"> in a time zone. Without one, or with an unknown name, it is the browser's. */
+export function toZoneInput(iso: string | undefined, timeZone: string | undefined): string {
+  const zone = timeFormatIn(timeZone).timeZone
+  const ms = iso ? Date.parse(iso) : NaN
+  if (!zone || Number.isNaN(ms)) return toLocalInput(iso)
+  const p = zoned(ms, zone)
+  return inputText(p.y, p.m, p.d, p.h, p.min)
+}
+
+/**
+ * fromZoneInput is the way back: the instant, as an ISO string in UTC, that the
+ * text of such an input names in the same zone. A time skipped by summer time
+ * moves forward; a repeated one is the first. Undefined for no or a broken text.
+ */
+export function fromZoneInput(text: string, timeZone: string | undefined): string | undefined {
+  const zone = timeFormatIn(timeZone).timeZone
+  let ms: number
+  if (zone) {
+    const [, day, h, min, s = 0] = /^(\d{4,6}-\d{2}-\d{2})T(\d{2}):(\d{2})(?::(\d{2}(?:\.\d+)?))?$/.exec(text) ?? []
+    // A day that no month has comes back as another one. Date ends in the year 275760.
+    if (!day || addDays(day, 0) !== day || Number.parseInt(day) >= 275_760) return undefined
+    ms = instantOf(day, Number(h) * 60 + Number(min), zone) + Math.round(Number(s) * 1000)
+  } else ms = text ? new Date(text).getTime() : NaN
+  return Number.isNaN(ms) ? undefined : new Date(ms).toISOString()
 }
 
 export interface DateTimeInputProps extends Omit<DateInputProps, 'min' | 'max'> {
   /** Instants, like the value. */
   min?: string
   max?: string
+  /** IANA name of the zone that is shown and typed; wins over the zone around. */
+  timeZone?: string
 }
 
-/** DateTimeInput is an instant, kept as an ISO string in UTC and shown in the browser's time zone. */
-export function DateTimeInput({ value, onValueChange, min, max, ...props }: DateTimeInputProps) {
-  return (
+/**
+ * DateTimeInput is an instant, kept as an ISO string in UTC. It is shown and
+ * typed in the zone of the TimeZoneProvider, else in the browser's. Another
+ * zone than the browser's is named below the field, because the field itself
+ * cannot say it.
+ */
+export function DateTimeInput({ value, onValueChange, min, max, timeZone, className, ...props }: DateTimeInputProps) {
+  const id = React.useId()
+  const zone = useTimeZone(timeZone)
+  const foreign = foreignZone(zone)
+  const shown = toZoneInput(value, zone)
+  const input = (
     <Input
       {...props}
+      className={foreign ? undefined : className}
       type="datetime-local"
-      min={toLocalInput(min) || undefined}
-      max={toLocalInput(max) || undefined}
-      value={toLocalInput(value)}
-      onChange={(e) => {
-        const d = new Date(e.target.value)
-        onValueChange(e.target.value && !Number.isNaN(d.getTime()) ? d.toISOString() : undefined)
-      }}
+      min={toZoneInput(min, zone) || undefined}
+      max={toZoneInput(max, zone) || undefined}
+      value={shown}
+      onChange={(e) => onValueChange(fromZoneInput(e.target.value, zone))}
+      aria-describedby={[props['aria-describedby'], foreign && id].filter(Boolean).join(' ') || undefined}
     />
+  )
+  if (!foreign) return input
+  return (
+    <div className={cn('flex flex-col gap-1.5', className)}>
+      {input}
+      <span id={id} className="text-meta font-normal text-muted">
+        {/* Summer or winter time is known only with a date. */}
+        {shown ? zoneText(Date.parse(value!), foreign) : foreign}
+      </span>
+    </div>
   )
 }
 
@@ -135,23 +189,32 @@ export interface DateRange {
 }
 export interface DateRangePreset {
   label: string
-  range: () => DateRange
+  /** Called with the zone the times around are shown in, which decides what day is today; undefined is the browser's. */
+  range: (timeZone?: string) => DateRange
 }
-const day = (offset: number) => toLocalInput(new Date(Date.now() + offset * 86_400_000).toISOString()).slice(0, 10)
 /** lastDays is a preset of the last n days, today included. */
-export const lastDays = (n: number, label = n === 1 ? 'Today' : `Last ${n} days`): DateRangePreset => ({ label, range: () => ({ from: day(1 - n), to: day(0) }) })
+export const lastDays = (n: number, label = n === 1 ? 'Today' : `Last ${n} days`): DateRangePreset => ({
+  label,
+  range: (timeZone) => {
+    const today = toZoneInput(new Date().toISOString(), timeZone).slice(0, 10)
+    return { from: addDays(today, 1 - n), to: today }
+  },
+})
 
 export interface DateRangeInputProps extends ControlProps {
   value: DateRange
   onValueChange: (v: DateRange) => void
   presets?: readonly DateRangePreset[]
+  /** IANA name of the zone in which the presets find today; wins over the zone around. The days themselves have no zone. */
+  timeZone?: string
   fromLabel?: string
   toLabel?: string
   className?: string
 }
 
 /** DateRangeInput is two days, either of which may be open. Each limits the other. */
-export function DateRangeInput({ value, onValueChange, presets = [], fromLabel = 'From', toLabel = 'To', className, id, disabled, ...aria }: DateRangeInputProps) {
+export function DateRangeInput({ value, onValueChange, presets = [], timeZone, fromLabel = 'From', toLabel = 'To', className, id, disabled, ...aria }: DateRangeInputProps) {
+  const zone = useTimeZone(timeZone)
   const set = (patch: DateRange) => onValueChange({ ...value, ...patch })
   const wrong = !!value.from && !!value.to && value.from > value.to
   return (
@@ -162,7 +225,7 @@ export function DateRangeInput({ value, onValueChange, presets = [], fromLabel =
       </span>
       <DateInput aria-label={toLabel} disabled={disabled} className="w-auto" min={value.from} aria-invalid={wrong || aria['aria-invalid']} value={value.to} onValueChange={(to) => set({ to })} />
       {presets.map((p) => (
-        <Button key={p.label} size="sm" variant="ghost" disabled={disabled} onClick={() => onValueChange(p.range())}>
+        <Button key={p.label} size="sm" variant="ghost" disabled={disabled} onClick={() => onValueChange(p.range(zone))}>
           {p.label}
         </Button>
       ))}
