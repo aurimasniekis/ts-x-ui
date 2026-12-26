@@ -24,7 +24,7 @@ export interface FieldProps extends Customizable<FieldPart, { invalid: boolean }
   required?: boolean
   /** The right end of the label's row, such as a "Forgot?" link. */
   aside?: React.ReactNode
-  /** Label beside the control from the md width on, for settings. */
+  /** Label beside the control where the field is at least 32rem wide, for settings. */
   orientation?: 'vertical' | 'horizontal'
   className?: string
   style?: React.CSSProperties
@@ -62,14 +62,17 @@ export function Field(given: FieldProps) {
     return part(
       'root',
       'div',
-      { className: 'grid gap-x-8 gap-y-(--space-field) md:grid-cols-[minmax(0,16rem)_minmax(0,1fr)]' },
-      <div key="l" className="flex flex-col gap-1 md:pt-1.5">
-        {name}
-        {aside}
-      </div>,
-      <div key="c" className="flex min-w-0 flex-col gap-(--space-field)">
-        {body}
-        {below}
+      // Follows its own width, not the window's: a field in a narrow card stays stacked.
+      { className: '@container min-w-0' },
+      <div key="row" className="grid gap-x-8 gap-y-(--space-field) @lg:grid-cols-[minmax(0,16rem)_minmax(0,1fr)]">
+        <div className="flex flex-col gap-1 @lg:pt-1.5">
+          {name}
+          {aside}
+        </div>
+        <div className="flex min-w-0 flex-col gap-(--space-field)">
+          {body}
+          {below}
+        </div>
       </div>,
     )
   return part('root', 'div', { className: 'flex min-w-0 flex-col gap-(--space-field)' }, <div key="l" className="flex items-baseline justify-between gap-2">{name}{aside ? part('aside', 'div', {}, aside) : null}</div>, body, below)

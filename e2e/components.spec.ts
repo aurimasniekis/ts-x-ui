@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from 'node:fs'
-import { expect, noViolations, setMode, test } from './helpers'
+import { controlsInside, expect, noViolations, setMode, test } from './helpers'
 
 // The stories, found by their ids, so a new one is covered without a change here.
 const ids = readdirSync('playground/src/stories').flatMap((f) => [...readFileSync(`playground/src/stories/${f}`, 'utf8').matchAll(/story\(\{\s*id: '([\w-]+)'/g)].map((m) => m[1]!))
@@ -13,6 +13,9 @@ for (const mode of ['dark', 'light'] as const)
       await page.evaluate(() => document.fonts.ready)
       await noViolations(page)
       await expect(page.getByTestId('stage')).toHaveScreenshot(`${id}-${mode}.png`)
+      await controlsInside(page)
+      await page.setViewportSize({ width: 390, height: 844 })
+      await controlsInside(page)
     })
 
 test('the shell on a desktop, a tablet and a phone', async ({ page }) => {

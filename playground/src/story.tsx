@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { Card, Field, Input, NativeSelect, NumberInput, Switch } from '@aurimasniekis/ts-x-ui'
+import { Card, Field, Label, Input, NativeSelect, NumberInput, Switch } from '@aurimasniekis/ts-x-ui'
 
 export type Control = { type: 'boolean'; default: boolean } | { type: 'select'; options: readonly string[]; default: string } | { type: 'text'; default: string } | { type: 'number'; default: number }
 type Value<C> = C extends { type: 'boolean' } ? boolean : C extends { type: 'number' } ? number : C extends { type: 'select'; options: readonly (infer O)[] } ? O : string
@@ -40,9 +40,10 @@ export function StoryView({ story: s }: { story: Story }) {
           <div className="flex flex-col gap-3">
             {controls.map(([name, c]) =>
               c.type === 'boolean' ? (
-                <Field key={name} label={name} orientation="horizontal">
-                  {(f) => <Switch {...f} checked={values[name] as boolean} onCheckedChange={(v) => set(name, v)} />}
-                </Field>
+                <div key={name} className="flex items-center justify-between gap-3">
+                  <Label htmlFor={`control-${name}`}>{name}</Label>
+                  <Switch id={`control-${name}`} checked={values[name] as boolean} onCheckedChange={(v) => set(name, v)} />
+                </div>
               ) : (
                 <Field key={name} label={name}>
                   {(f) =>
