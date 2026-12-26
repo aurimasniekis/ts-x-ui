@@ -55,7 +55,23 @@ Providers nest: put one around the part of a page that shows another place.
 | `undefined` | The zone around it, such as the server's |
 | `''` or an unknown name | The zone of the browser |
 
-**Your own components** take the formats from the hook:
+**A time on the page** is a `Timestamp`. It writes the value in the zone around
+it, and when that is not the browser's, a tooltip has the exact time and the
+zone:
+
+```tsx
+<Timestamp value={order.created_at} />                 // 15 Nov 2026, 09:30:05
+<Timestamp value={order.due_at} format="date" />       // 15 Nov 2026
+<Timestamp value={order.sent_at} format="time" />      // 09:30:05
+```
+
+The tooltip needs a mouse. Where people must know the zone, write it as text
+near the times, or use `formatExact` in a detail view.
+
+A day without a time, written `2026-11-15`, is not an instant: in a zone it stays
+that day.
+
+**Your own text** takes the formats from the hook:
 
 ```tsx
 import { useTimeFormat } from '@aurimasniekis/ts-x-ui'
@@ -72,12 +88,24 @@ people act on, in a tooltip or a detail view. A component with a `timeZone` prop
 passes it on, `useTimeFormat(timeZone)`. `useTimeZone()` is only the name;
 `undefined` is the browser's zone.
 
-Outside React use `timeFormat('Europe/Vilnius')`. The plain `formatDate`,
+Outside React use `timeFormatIn('Europe/Vilnius')`. The plain `formatDate`,
 `formatDateTime` and `formatTime` know nothing of a provider and stay in the
 browser's zone.
 
-So far `RelativeTime` and the audit log follow the provider. The other
-components still use the browser's zone, or their own `timeZone` prop.
+**What follows the zone:** `Timestamp`, `RelativeTime`, the date columns of
+`cells`, the times in the account, users, tokens, credentials, webhooks and audit
+pages, the activity feed, `LogViewer` (unless it has a `formatTime`),
+`VersionBadge`, the next runs of `CronInput`, and the calendar. A `timeZone`
+prop of a component wins.
+
+**What does not yet:** charts, and the inputs for dates and times, which read and
+write in the browser's zone.
+
+**Dialogs and toasts.** `createApplication` draws the dialog of `useConfirm` and
+the toasts outside your providers. The dialog shows the zone of the component
+that asked. A toast does not: give it text that `useTimeFormat()` has written. To
+show components with times in toasts, leave the toaster out with `toaster={null}`
+and put `<Toaster />` inside `AuthProvider` or `TimeZoneProvider`.
 
 In tests, wrap the component in `<TimeZoneProvider timeZone="UTC">` and its
 times do not depend on the computer.

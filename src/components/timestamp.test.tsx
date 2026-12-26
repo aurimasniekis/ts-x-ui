@@ -1,0 +1,303 @@
+import type * as React from 'react'
+import { QueryClientProvider } from '@tanstack/react-query'
+import { act, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ApiProvider, createClient, createQueryClient } from '../api/index.js'
+import { AuditFilterBar } from '../audit/index.js'
+import { AuthProvider, goxAuth, SessionsList, SingleSignOn } from '../auth/index.js'
+import { AgendaView, MiniMonth, MonthView, useCalendar, WeekView, type CalendarEvent } from '../calendar/index.js'
+import { CredentialList, restCredentials } from '../credentials/index.js'
+import { ActivityFeed } from '../feed/index.js'
+import { TimeZoneProvider, Timestamp, type TimestampProps } from '../index.js'
+import { CronInput } from '../inputs/index.js'
+import { browserNavigation, NavigationProvider } from '../navigation/adapter.js'
+import { ConfirmProvider, toast, Toaster, useConfirm } from '../notifications/index.js'
+import { AccessProvider } from '../permissions/index.js'
+import { cells } from '../tables/index.js'
+import { LogViewer, VersionBadge } from '../technical/index.js'
+import { TokenDialog, TokenList } from '../tokens/index.js'
+import { UsersTable } from '../users/index.js'
+import { WebhookDetail, type Webhook } from '../webhooks/index.js'
+
+// The browser is somewhere else than what is shown.
+vi.hoisted(() => {
+  process.env.TZ = 'America/New_York'
+})
+
+// The 29th in New York is still the 28th: a time in the zone of the browser gives another day.
+const at = '2026-03-29T00:30:00Z'
+
+const vilnius = (ui: React.ReactNode) => <TimeZoneProvider timeZone="Europe/Vilnius">{ui}</TimeZoneProvider>
+const times = () => [...document.querySelectorAll('time')].map((t) => t.textContent)
+
+/** Renders with an API that answers by path. */
+function withApi(ui: React.ReactNode, routes: Record<string, unknown>) {
+  const client = createClient({
+    fetch: async (input) => {
+      const path = String(input).replace('/api/v1', '').split('?')[0]!
+      return new Response(JSON.stringify(routes[path] ?? {}), { headers: { 'Content-Type': 'application/json' } })
+    },
+  })
+  render(
+    <QueryClientProvider client={createQueryClient()}>
+      <ApiProvider client={client}>
+        <AccessProvider value={{ grants: [{ object: '*', action: '*' }], features: {} }}>
+          <NavigationProvider adapter={browserNavigation}>{vilnius(ui)}</NavigationProvider>
+        </AccessProvider>
+      </ApiProvider>
+    </QueryClientProvider>,
+  )
+  return { client, user: userEvent.setup() }
+}
+
+describe('Timestamp', () => {
+  it.each([
+    ['2026-03-29T00:30:00Z', '29 Mar 2026', '29 Mar 2026, 02:30:00', '02:30:00'],
+    ['2026-03-29T01:30:00Z', '29 Mar 2026', '29 Mar 2026, 04:30:00', '04:30:00'],
+    ['2026-10-24T21:30:00Z', '25 Oct 2026', '25 Oct 2026, 00:30:00', '00:30:00'],
+    ['2026-10-25T01:30:00Z', '25 Oct 2026', '25 Oct 2026, 03:30:00', '03:30:00'],
+  ])('writes %s in the zone around it, over both changes of summer time', (value, date, dateTime, time) => {
+    render(
+      vilnius(
+        <>
+          <Timestamp value={value} format="date" />
+          <Timestamp value={value} />
+          <Timestamp value={value} format="time" />
+        </>,
+      ),
+    )
+    expect(times()).toEqual([date, dateTime, time])
+  })
+
+  it('has the exact time and the zone in a tooltip', async () => {
+    render(vilnius(<Timestamp value={at} format="date" />))
+    const time = screen.getByText('29 Mar 2026')
+    expect(time).toHaveAttribute('datetime', at)
+    await userEvent.hover(time)
+    expect((await screen.findByRole('tooltip')).textContent).toMatch(/^29 Mar 2026, 02:30:00 (EET|GMT\+2) \(Europe\/Vilnius\)$/)
+  })
+
+  it.each([undefined, 'America/New_York', 'US/Eastern'])('adds nothing when the zone is %s, which is the browser’s', async (timeZone) => {
+    render(<Timestamp value={at} timeZone={timeZone} />)
+    const time = screen.getByText('28 Mar 2026, 20:30:00')
+    await userEvent.hover(time)
+    await act(() => new Promise((done) => setTimeout(done, 600)))
+    expect(screen.queryByRole('tooltip')).toBeNull()
+  })
+
+  it('takes its own zone before the one around it, and takes null for no zone', () => {
+    render(
+      vilnius(
+        <>
+          <Timestamp value={at} timeZone="UTC" />
+          <Timestamp value={at} timeZone={null as unknown as undefined} />
+          <TimeZoneProvider timeZone={null as unknown as undefined}>
+            <Timestamp value={at} />
+          </TimeZoneProvider>
+        </>,
+      ),
+    )
+    expect(times()).toEqual(['29 Mar 2026, 00:30:00', '29 Mar 2026, 02:30:00', '29 Mar 2026, 02:30:00'])
+  })
+
+  it('keeps a day without a time', () => {
+    const day = (value: string, format?: TimestampProps['format']) => <Timestamp value={value} format={format} />
+    render(
+      <TimeZoneProvider timeZone="America/Chicago">
+        {day('2026-03-29', 'date')}
+        {day('2026-03-29')}
+      </TimeZoneProvider>,
+    )
+    expect(times()).toEqual(['29 Mar 2026', '29 Mar 2026'])
+  })
+
+  it('writes a dash for no time', () => {
+    render(vilnius(<Timestamp value={null} />))
+    expect(document.body).toHaveTextContent('–')
+    expect(document.querySelector('time')).toBeNull()
+  })
+})
+
+describe('the library shows times in the zone around it', () => {
+  // The virtual list of LogViewer needs a height, which jsdom does not have.
+  beforeEach(() => {
+    vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(400)
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(20)
+  })
+  afterEach(() => vi.restoreAllMocks())
+
+  it('in the cells of a table', () => {
+    const row = { at }
+    render(
+      vilnius(
+        <>
+          {cells.date<typeof row>((r) => r.at)(row)}
+          {cells.dateTime<typeof row>((r) => r.at)(row)}
+        </>,
+      ),
+    )
+    expect(times()).toEqual(['29 Mar 2026', '29 Mar 2026, 02:30:00'])
+  })
+
+  it('in the activity feed and the log', async () => {
+    render(
+      vilnius(
+        <>
+          <ActivityFeed entries={[{ id: 1, kind: 'line', text: 'done', time: at }]} />
+          <LogViewer label="Output" lines={[{ text: 'started', time: at }]} defaultFollow={false} />
+        </>,
+      ),
+    )
+    await screen.findByText('started')
+    expect(times()).toEqual(['02:30:00', '29 Mar 2026, 02:30:00'])
+  })
+
+  it('in the tooltip of a version', async () => {
+    render(vilnius(<VersionBadge version="1.0.0" builtAt={at} />))
+    await userEvent.hover(screen.getByText('v1.0.0'))
+    expect((await screen.findByRole('tooltip')).textContent).toMatch(/^built 29 Mar 2026, 02:30:00 (EET|GMT\+2) \(Europe\/Vilnius\)$/)
+  })
+
+  it('in the start of a period in the audit filters, and names the zone', () => {
+    render(vilnius(<AuditFilterBar filters={{ since: at }} onChange={() => {}} />))
+    expect(screen.getByRole('option', { name: /^Since 29 Mar 2026, 02:30:00 (EET|GMT\+2) \(Europe\/Vilnius\)$/ })).toBeInTheDocument()
+  })
+
+  it('in the sessions and linked accounts', async () => {
+    const adapter = {
+      ...goxAuth(createClient()),
+      me: async () => ({ authenticated: false }) as never,
+      sessions: async () => [{ id: 's', user_agent: '', created_at: at, last_seen_at: at, expires_at: at, current: true, method: 'password' }],
+      identities: async () => [{ id: 'i', provider: 'sso', issuer: 'https://id.example.com', label: 'Work', linked_at: at }],
+    }
+    withApi(
+      <AuthProvider adapter={{ ...adapter, info: undefined }}>
+        <SessionsList />
+        <SingleSignOn />
+      </AuthProvider>,
+      {},
+    )
+    expect((await screen.findByText(/^signed in/, { selector: 'span' })).textContent).toBe('signed in 29 Mar 2026, 02:30:00')
+    expect((await screen.findByText(/^linked/)).textContent).toBe('linked 29 Mar 2026, 02:30:00')
+  })
+
+  it('in the users, tokens, credentials and a webhook', async () => {
+    const auth = { ...goxAuth(createClient()), me: async () => ({ authenticated: false }) as never, info: undefined }
+    const source = restCredentials(createClient({ fetch: async () => new Response(JSON.stringify({ items: [{ id: 'c', name: 'Mail', provider: 'x', expires_at: at }] }), { headers: { 'Content-Type': 'application/json' } }) }), '/credentials')
+    withApi(
+      <>
+        <AuthProvider adapter={auth}>
+          <UsersTable onEdit={() => {}} />
+        </AuthProvider>
+        <TokenList />
+        <CredentialList source={source} providers={[]} />
+        <WebhookDetail webhook={{ id: 'w', name: 'Hook', url: 'https://example.com', enabled: true, event_types: [], created_at: at, updated_at: at, timeout_seconds: 5, max_attempts: 3 } as unknown as Webhook} />
+      </>,
+      {
+        '/users': { items: [{ id: 'u', username: 'alice', roles: [], created_at: at }] },
+        '/auth/tokens': [{ id: 't', name: 'ci', hint: 'abcd', permissions: null, created_at: at, expires_at: at, last_used_at: null }],
+      },
+    )
+    const user = (await screen.findAllByText('alice'))[0]!.closest('tr')!
+    expect(within(user).getByText('29 Mar 2026')).toBeInTheDocument()
+    expect((await screen.findByText('ci')).closest('li')).toHaveTextContent('expires 29 Mar 2026')
+    expect((await screen.findByText('Mail')).closest('li')).toHaveTextContent('expires 29 Mar 2026')
+    await userEvent.click(screen.getByRole('tab', { name: 'Details' }))
+    expect(screen.getByText('29 Mar 2026, 02:30:00')).toBeInTheDocument()
+  })
+
+  it('in the dialog with a new token', async () => {
+    const { user } = withApi(<TokenDialog onClose={() => {}} />, { '/auth/tokens': { id: 't', name: 'ci', token: 'secret', expires_at: at } })
+    await user.type(screen.getByRole('textbox', { name: /Name/ }), 'ci')
+    await user.click(screen.getByRole('button', { name: 'Create token' }))
+    expect(await screen.findByRole('dialog', { name: 'Copy your token now' })).toHaveAccessibleDescription('It is shown only once. Anyone who has it can act as you until 29 Mar 2026.')
+  })
+})
+
+describe('the next runs of CronInput', () => {
+  afterEach(() => vi.useRealTimers())
+  const runs = () => [...document.querySelectorAll('time')].map((t) => t.getAttribute('datetime'))
+  const input = (timeZone?: string, value = '30 3 * * *') => <CronInput aria-label="Schedule" value={value} onValueChange={() => {}} timeZone={timeZone} />
+
+  it.each([
+    // 03:30 does not exist on the 29th and is left out.
+    ['2026-03-27T12:00:00Z', ['2026-03-28T01:30:00.000Z', '2026-03-30T00:30:00.000Z', '2026-03-31T00:30:00.000Z']],
+    ['2026-10-24T12:00:00Z', ['2026-10-25T01:30:00.000Z', '2026-10-26T01:30:00.000Z', '2026-10-27T01:30:00.000Z']],
+  ])('are in the zone around it, from %s', (now, want) => {
+    vi.setSystemTime(now)
+    render(vilnius(input()))
+    expect(runs()).toEqual(want)
+    expect(times()[1]).toContain('03:30')
+  })
+
+  it('are in its own zone before the one around it', () => {
+    vi.setSystemTime('2026-03-27T12:00:00Z')
+    render(vilnius(input('UTC')))
+    expect(runs()[0]).toBe('2026-03-28T03:30:00.000Z')
+  })
+
+  it.each([undefined, 'UTC'])('are in the zone of the browser for a zone nobody knows, inside %s', (around) => {
+    vi.setSystemTime('2026-03-27T12:00:00Z')
+    render(<TimeZoneProvider timeZone={around}>{input('Mars/Olympus')}</TimeZoneProvider>)
+    expect(runs()[0]).toBe('2026-03-28T07:30:00.000Z')
+  })
+})
+
+describe('the calendar', () => {
+  afterEach(() => vi.useRealTimers())
+  const events: CalendarEvent[] = [{ id: 'a', title: 'Stand-up', start: '2026-03-30T09:00:00+03:00', end: '2026-03-30T09:15:00+03:00' }]
+  const name = 'Stand-up, 09:00 – 09:15'
+
+  it.each([
+    ['week', <WeekView key="w" days={['2026-03-30']} events={events} />],
+    ['month', <MonthView key="m" month="2026-03-01" events={events} />],
+    ['agenda', <AgendaView key="a" days={['2026-03-30']} events={events} />],
+  ])('writes the %s in the zone around it', (_, view) => {
+    render(vilnius(view))
+    expect(screen.getByRole('button', { name: /Stand-up/ })).toHaveTextContent('09:00')
+  })
+
+  it('takes its own zone before the one around it', () => {
+    render(vilnius(<WeekView days={['2026-03-30']} events={events} timeZone="UTC" />))
+    expect(screen.queryByRole('button', { name })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Stand-up, 06:00 – 06:15' })).toBeInTheDocument()
+  })
+
+  it('takes today and the range of the days from the zone around it', () => {
+    vi.setSystemTime('2026-03-29T22:30:00Z') // Monday the 30th in Vilnius, Sunday the 29th in New York
+    function Shown() {
+      const { date, range } = useCalendar({ defaultMode: 'day' })
+      return <p data-testid="shown">{[date, range.from.toISOString()].join(' ')}</p>
+    }
+    render(
+      vilnius(
+        <>
+          <Shown />
+          <MiniMonth value="2026-03-01" onValueChange={() => {}} />
+        </>,
+      ),
+    )
+    expect(screen.getByTestId('shown')).toHaveTextContent('2026-03-30 2026-03-29T21:00:00.000Z')
+    expect(screen.getByRole('button', { current: 'date' })).toHaveAccessibleName(/30 March/)
+  })
+})
+
+describe('what is drawn outside the providers', () => {
+  function Ask() {
+    const confirm = useConfirm()
+    return <button onClick={() => void confirm({ title: 'Send it?', description: <Timestamp value={at} /> })}>Ask</button>
+  }
+
+  it('keeps the zone of the component that asks in the dialog of useConfirm', async () => {
+    render(<ConfirmProvider>{vilnius(<Ask />)}</ConfirmProvider>)
+    await userEvent.click(screen.getByRole('button', { name: 'Ask' }))
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent('29 Mar 2026, 02:30:00')
+  })
+
+  it('has the zone in a toast when the toaster is inside the provider', async () => {
+    render(vilnius(<Toaster />))
+    act(() => void toast(<Timestamp value={at} />))
+    expect(await screen.findByText('29 Mar 2026, 02:30:00')).toBeInTheDocument()
+  })
+})

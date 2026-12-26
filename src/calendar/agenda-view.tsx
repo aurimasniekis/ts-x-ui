@@ -4,8 +4,8 @@ import { Badge } from '../components/badge.js'
 import { EmptyState } from '../components/feedback.js'
 import { cn } from '../core/cn.js'
 import { splitParts, useComponentProps, useParts, type Customizable } from '../theme/parts.js'
-import { byStart, clock, clockRange, covers, itemsOf, prefsOf, shortDate, type Item, type Prefs } from './model.js'
-import { useNow, type CalendarViewProps } from './parts.js'
+import { byStart, clock, clockRange, covers, itemsOf, shortDate, type Item, type Prefs } from './model.js'
+import { usePrefs, useNow, type CalendarViewProps } from './parts.js'
 import { addDays, dayStart, keyAt, type DateKey } from './time.js'
 
 export type AgendaViewPart = 'root' | 'dayHeader' | 'event'
@@ -30,7 +30,7 @@ export function AgendaView(given: AgendaViewProps) {
   const [custom, p] = splitParts(useComponentProps('AgendaView', given))
   const part = useParts<AgendaViewPart, object>('AgendaView', custom)
   const { days, events, onSelectEvent, selected, busy, empty, renderEvent = (_, own) => own } = p
-  const prefs = prefsOf(p)
+  const prefs = usePrefs(p)
   const tz = prefs.timeZone
   const now = useNow()
   const today = keyAt(now, tz)

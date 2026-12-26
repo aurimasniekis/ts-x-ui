@@ -4,7 +4,8 @@ const formats = new Map<string, Intl.DateTimeFormat>()
 
 /** zoneFormat makes a format once for each zone and set of options. It throws for a zone the browser does not know. */
 export function zoneFormat(tz: string | undefined, o: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
-  const key = (tz ?? '') + JSON.stringify(o)
+  // No zone and an empty name differ: the second throws.
+  const key = JSON.stringify([tz ?? null, o])
   let f = formats.get(key)
   if (!f) formats.set(key, (f = new Intl.DateTimeFormat('en-GB', { timeZone: tz, ...o })))
   return f

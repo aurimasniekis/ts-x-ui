@@ -5,9 +5,9 @@ import { Segmented } from '../components/tabs.js'
 import { useControlled } from '../hooks/index.js'
 import { splitParts, useComponentProps, useParts, type Customizable } from '../theme/parts.js'
 import { AgendaView } from './agenda-view.js'
-import { daysFrom, longDate, monthTitle, prefsOf, rangeTitle, type CalendarOptions } from './model.js'
+import { daysFrom, longDate, monthTitle, rangeTitle, type CalendarOptions } from './model.js'
 import { MonthView } from './month-view.js'
-import type { CalendarViewProps } from './parts.js'
+import { usePrefs, type CalendarViewProps} from './parts.js'
 import { addDays, addMonths, dayStart, keyAt, startOfMonth, startOfWeek, type DateKey } from './time.js'
 import { WeekView, type WeekViewProps } from './week-view.js'
 
@@ -27,7 +27,7 @@ export interface UseCalendarOptions extends CalendarOptions {
 
 /** useCalendar keeps which part of the calendar is shown and moves it. `range` says which events to fetch. */
 export function useCalendar(o: UseCalendarOptions = {}) {
-  const { timeZone, weekStart } = prefsOf(o)
+  const { timeZone, weekStart } = usePrefs(o)
   const [mode, setMode] = useControlled<CalendarMode>({ value: o.mode, defaultValue: o.defaultMode ?? 'week', onChange: o.onModeChange })
   const [date, setDate] = useControlled<DateKey>({ value: o.date, defaultValue: o.defaultDate ?? keyAt(Date.now(), timeZone), onChange: o.onDateChange })
   const agendaDays = o.agendaDays ?? 14

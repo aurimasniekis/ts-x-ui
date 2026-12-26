@@ -71,6 +71,16 @@ it.each([
   expect(screen.getByTestId('times')).toHaveTextContent(want)
 })
 
+it('keeps a zone of the application through a provider without one', async () => {
+  const own = (c: React.ReactNode) => (
+    <TimeZoneProvider timeZone="UTC">
+      <TimeZoneProvider timeZone={undefined}>{c}</TimeZoneProvider>
+    </TimeZoneProvider>
+  )
+  await setup(<Times />, own)('Europe/Vilnius')
+  expect(screen.getByTestId('times')).toHaveTextContent(utc)
+})
+
 it('reaches a page of the library', async () => {
   const event = { id: 'e1', seq: 1, time: '2026-03-29T01:30:00Z', action: 'user.create', outcome: 'success' } as React.ComponentProps<typeof AuditDetail>['event']
   await setup(<><Times /><AuditDetail event={event} /></>)('Europe/Vilnius')

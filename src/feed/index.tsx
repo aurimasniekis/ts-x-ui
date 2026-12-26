@@ -3,8 +3,9 @@ import * as React from 'react'
 import { Button } from '../components/button.js'
 import { HighlightedCode } from '../components/code-block.js'
 import { DiffView, type DiffHunk } from '../components/diff-view.js'
+import { Timestamp } from '../components/time.js'
 import { cn } from '../core/cn.js'
-import { formatDuration, formatTime } from '../core/format.js'
+import { formatDuration } from '../core/format.js'
 import type { CodeLanguage } from '../core/highlight.js'
 import { Markdown } from '../markdown/markdown.js'
 import { splitParts, useComponentProps, useParts, type Customizable } from '../theme/parts.js'
@@ -173,11 +174,7 @@ export const FeedItem = React.memo(function FeedItem({ entry: e, live = false }:
 })
 
 const Time = ({ value }: { value: Entry['time'] }) =>
-  value === undefined ? null : (
-    <time dateTime={new Date(value).toISOString()} className="tabular shrink-0 text-meta font-normal text-muted">
-      {formatTime(value)}
-    </time>
-  )
+  value === undefined ? null : <Timestamp value={value} format="time" className="tabular shrink-0 text-meta font-normal text-muted" />
 
 const statuses = {
   running: [LoaderCircle, 'Running', 'text-accent-fg motion-safe:animate-spin'],

@@ -26,7 +26,7 @@ export interface CalendarEvent {
 
 /** How days and times are shown. */
 export interface CalendarOptions {
-  /** Default: the browser's. */
+  /** Default: the zone of the TimeZoneProvider, else the browser's. */
   timeZone?: string
   hour12?: boolean
   /** Default monday. */

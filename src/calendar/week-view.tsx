@@ -2,8 +2,8 @@ import * as React from 'react'
 import { cn } from '../core/cn.js'
 import { splitParts, useComponentProps, useParts, type Customizable } from '../theme/parts.js'
 import { layoutBars, layoutDay, type Placed } from './layout.js'
-import { clock, clockRange, covers, DAY_MINUTES, eventLabel, hourLabel, isWorkingDay, itemsOf, longDate, prefsOf, weekdayShort, zoneLabel, type Item, type Prefs } from './model.js'
-import { eventClass, eventStyle, EventTitle, useNow, type CalendarSlot, type CalendarViewProps } from './parts.js'
+import { clock, clockRange, covers, DAY_MINUTES, eventLabel, hourLabel, isWorkingDay, itemsOf, longDate, weekdayShort, zoneLabel, type Item, type Prefs } from './model.js'
+import { usePrefs, eventClass, eventStyle, EventTitle, useNow, type CalendarSlot, type CalendarViewProps } from './parts.js'
 import { addDays, daysBetween, dayStart, instantOf, keyAt, minuteOfDay, parseKey, type DateKey } from './time.js'
 
 /** Height of an hour, and the least an event is drawn at, in pixels: 24 is the smallest target that is easy to hit. */
@@ -29,7 +29,7 @@ export function WeekView(given: WeekViewProps) {
   const [custom, p] = splitParts(useComponentProps('WeekView', given))
   const part = useParts<WeekViewPart, object>('WeekView', custom)
   const { days, events, onSelectEvent, onSelectSlot, slotMinutes = 30, selected, busy, renderEvent = (_, own) => own, maxHeight = '44rem' } = p
-  const prefs = prefsOf(p)
+  const prefs = usePrefs(p)
   const tz = prefs.timeZone
   const now = useNow()
   const today = keyAt(now, tz)

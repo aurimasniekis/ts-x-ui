@@ -9,9 +9,8 @@ import { Button, IconButton } from '../components/button.js'
 import { ConfirmDialog } from '../components/dialog.js'
 import { EmptyState, renderIcon } from '../components/feedback.js'
 import { DropdownMenu } from '../components/menu.js'
-import { RelativeTime } from '../components/time.js'
+import { RelativeTime, Timestamp } from '../components/time.js'
 import { announce } from '../core/announce.js'
-import { formatDate } from '../core/format.js'
 import { SettingsList, SettingsRow, SettingsSection, type SettingsSectionProps } from '../settings/page.js'
 import type { RowAction } from '../tables/index.js'
 import { SecretOnceDialog } from '../tokens/tokens.js'
@@ -107,7 +106,7 @@ export function CredentialList({ source, providers, canManage = true, rowActions
                     p?.label ?? c.provider,
                     c.hint && <span className="font-mono">…{c.hint}</span>,
                     c.last_used_at && <span>used <RelativeTime value={c.last_used_at} /></span>,
-                    c.expires_at && `expires ${formatDate(c.expires_at)}`,
+                    c.expires_at && <span>expires <Timestamp value={c.expires_at} format="date" /></span>,
                     c.status === 'error' && c.error && <span className="text-danger-fg">{c.error}</span>,
                   ]}
                   actions={

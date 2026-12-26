@@ -6,11 +6,19 @@ below 1.0, a minor version can break things; such changes are marked.
 ## Unreleased
 
 - One time zone for the times on a page: `TimeZoneProvider`, `useTimeFormat`,
-  `useTimeZone` and, without React, `timeFormat(zone)`. `AuthProvider` takes the
-  zone from the server (`timezone` of `GET /features`). `RelativeTime` and the
-  audit log use it, and name the zone beside the exact time when it is not the
-  browser's. **A server that already names a zone changes the times these
-  show.** Without a zone nothing changes.
+  `useTimeZone` and, without React, `timeFormatIn(zone)`. `AuthProvider` takes the
+  zone from the server (`timezone` of `GET /features`).
+- `Timestamp` writes a date or time in that zone, with the exact time and the zone
+  in a tooltip when it is not the browser's.
+- These follow the zone: `RelativeTime`, the date columns of `cells`, the times
+  in the account, users, tokens, credentials, webhooks and audit pages, the
+  activity feed, `LogViewer`, `VersionBadge`, the next runs of `CronInput`, the
+  calendar, and the dialog of `useConfirm`. Charts and the inputs for dates and
+  times do not yet. **A server that already names a zone changes what these
+  show.** Without a zone the times are written as before.
+- A day without a time (`2026-11-15`) stays that day in a zone.
+- `CronInput` with an unknown `timeZone` uses the browser's zone instead of
+  failing.
 
 ## 0.1.0 (2026-12-26)
 
