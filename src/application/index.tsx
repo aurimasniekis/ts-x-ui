@@ -26,8 +26,8 @@ export interface ApplicationOptions {
   client: BaseClient
   queryClient?: QueryClient
   /**
-   * Props of the ThemeProvider: theme, defaultMode, storage … A function is
-   * called while rendering and may use hooks, for a theme that people choose.
+   * Props of the ThemeProvider: theme, defaultMode, storage … A hook that
+   * returns them serves a theme that people choose.
    */
   theme?: ThemeOptions | (() => ThemeOptions)
   /** Prefix of the keys in localStorage (default: the name in lower case). */

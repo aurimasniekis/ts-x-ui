@@ -14,11 +14,14 @@ declare module '@tanstack/react-router' {
   }
 }
 
-createApplication({ app: { name: 'ts-x-ui', description: 'Component playground', logo: <Logo /> }, client: mockClient, queryClient: createQueryClient(), // The theme that the editor changes applies to the whole playground.
-  theme: () => {
-    const { theme, density } = usePlaygroundTheme()
-    return { theme, density }
-  },
+/** The theme that the editor changes applies to the whole playground. */
+function useEditedTheme() {
+  const { theme, density } = usePlaygroundTheme()
+  return { theme, density }
+}
+
+createApplication({ app: { name: 'ts-x-ui', description: 'Component playground', logo: <Logo /> }, client: mockClient, queryClient: createQueryClient(),
+  theme: useEditedTheme,
   render: () => <RouterProvider router={router} /> }).mount()
 
 function Logo() {

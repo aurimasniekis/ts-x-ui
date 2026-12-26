@@ -15,7 +15,7 @@ export const theme = createTheme({ name: 'harbour', brand: '#0ea5e9' })
 `brand` drives primary buttons, links, selection, focus and active navigation.
 The shades for filled buttons and for text are derived in each mode so that
 they keep a contrast of 4.5:1. Give `{ dark, light }` for two colours. Colours
-are written as hex, `rgb()`, `hsl()` or `oklch()`.
+are written as hex, `rgb()` or `oklch()`.
 
 ## More
 
@@ -74,13 +74,14 @@ that `themeInitScript()` returns.
 
 ## A theme that people choose
 
-`createApplication` accepts a function that may use hooks:
+`createApplication` accepts a hook that returns the theme's props:
 
 ```tsx
-createApplication({
-  theme: () => ({ theme: themes[usePreferences(prefs, (p) => p.theme)] }),
-  …
-})
+function useChosenTheme() {
+  return { theme: themes[usePreferences(prefs, (p) => p.theme)] }
+}
+
+createApplication({ theme: useChosenTheme, … })
 ```
 
 `AppearancePage` from `/settings` shows the choices.

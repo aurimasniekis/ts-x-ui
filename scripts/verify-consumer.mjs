@@ -33,7 +33,7 @@ try {
       name: 'consumer',
       private: true,
       type: 'module',
-      dependencies: { [pkg.name]: `file:./${tarball}`, ...dev(['react', 'react-dom', '@tanstack/react-query', '@tanstack/react-router', '@tanstack/react-form', '@tanstack/react-table', '@tanstack/react-virtual']) },
+      dependencies: { [pkg.name]: `file:./${tarball}`, ...dev(['react', 'react-dom', '@tanstack/react-query', '@tanstack/react-router', '@tanstack/react-form', '@tanstack/react-table', '@tanstack/react-virtual']), 'lucide-react': pkg.dependencies['lucide-react'] },
       devDependencies: dev(['@tanstack/router-plugin', '@vitejs/plugin-react', '@tailwindcss/vite', 'tailwindcss', 'typescript', 'vite', '@types/react', '@types/react-dom', '@types/node', 'eslint', '@eslint/js', 'typescript-eslint', 'eslint-plugin-react-hooks', 'eslint-plugin-jsx-a11y', 'globals']),
     }),
   )

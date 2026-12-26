@@ -13,7 +13,7 @@ export function usePlaygroundTheme(): { theme: Theme; density: Density; draft: D
   const draft = usePreferences(draftStore, (s) => s.draft)
   if (last?.draft !== draft) {
     const { density: _, ...options } = draft
-    let theme = defaultTheme
+    let theme: Theme
     try {
       theme = createTheme(options)
     } catch {

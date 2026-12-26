@@ -33,7 +33,7 @@ function Scenarios() {
       <Scenario id="theme" title="Another theme" how="createTheme with a brand, corners, density and component defaults, in a nested ThemeProvider.">
         <Branded />
       </Scenario>
-      <Scenario id="table" title="A table of one's own" how="Theme classes, a replaced row slot, custom cells and a toolbar made of its parts.">
+      <Scenario id="table" title="A table of one's own" how="Classes and attributes for its parts, custom cells and a toolbar made of its parts.">
         <OwnTable />
       </Scenario>
       <Scenario id="combobox" title="A provider picker" how="Combobox with option rendering, groups and its own closed value.">
@@ -90,6 +90,7 @@ function OwnTable() {
   const table = useDataTable({ columns, rows: runs, rowId: (r) => r.id, defaultPage: { index: 0, size: 5 }, defaultSort: { id: 'tokens', desc: true } })
   return (
     <DataTable.Root table={table} classNames={{ headerCell: 'uppercase tracking-wide', row: 'hover:bg-accent-soft' }}>
+      <div className="flex flex-col gap-3">
       <DataTable.Toolbar className="justify-between">
         <DataTable.Search placeholder="Find an agent" />
         <Button size="sm" variant="primary">
@@ -98,6 +99,7 @@ function OwnTable() {
       </DataTable.Toolbar>
       <DataTable.View<Run> label="Runs by tokens" rowProps={(r) => ({ 'data-status': r.status })} />
       <DataTable.Pagination />
+      </div>
     </DataTable.Root>
   )
 }
