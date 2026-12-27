@@ -19,8 +19,10 @@ below 1.0, a minor version can break things; such changes are marked.
 
 - `TimelineView` in `/calendar`: rows of anything, such as rooms, people or
   machines, with time from left to right. Only the rows, events and hours in view
-  are in the page, for thousands of events, and the keyboard reaches all of them.
-  An event with `to` is a link, and can have its own `label` and `className`.
+  are in the page, for thousands of events, and the keyboard reaches all of them
+  and shows the text of each.
+  An event with `to` is a link and can have a `className`, and `eventLabel`
+  adds to the names.
   Overlapping events make a row grow, or with `rowHeight` share it, those on now
   first. Short events that follow each other stay in one lane and are drawn
   narrower where the next one leaves no room; see
@@ -28,6 +30,10 @@ below 1.0, a minor version can break things; such changes are marked.
   events can say so with `empty`. When `range` changes, the time at the left
   edge stays there if the new range has it, and a range that moved on past it
   shows its new start.
+- **Give up an event that Pulse refuses.** When `PulseStatus` has the new
+  `refused`, `PulseConnection` shows the event that holds the others back, and
+  people who may manage settings can give it up with
+  `POST /pulse/events/{id}/give-up`. Without `refused` nothing changes.
 
 ### Changed
 
@@ -69,9 +75,10 @@ below 1.0, a minor version can break things; such changes are marked.
   also an error in the form, the settings section, the upload list or a toast,
   and `useAppMutation` does not hold it as its `error`. What was typed stays,
   and nothing is sent again by itself. When the same user has signed in, one
-  message says that the last action may not have been carried out; an upload
-  says that it was not uploaded on the file. `SessionExpiredDialog` takes the
-  message as `notDone`, where an empty text shows none. Without
+  message says that the last action may not have been carried out; a file in the
+  upload list says that it may not have been uploaded.
+  `SessionExpiredDialog` takes the message as `notDone`, where an empty text
+  shows none. Without
   `SessionExpiredDialog`, or when it closes without a sign-in, the error is
   shown as before. A dialog of your own, and a message that you keep yourself
   from a `catch` or `onError`, behave as before.

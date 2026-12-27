@@ -75,6 +75,23 @@ test('a storage page changed by its application', async ({ page }) => {
   await expect(page.getByText(/Recordings: 1.204 removed/)).toBeVisible()
 })
 
+test('an event that Pulse refuses is given up', async ({ page }) => {
+  await page.goto('/screens/pulse')
+  const give = page.getByRole('button', { name: 'Give up this event' })
+  await expect(give).toBeVisible()
+  await expect(page).toHaveScreenshot('pulse.png')
+  await noViolations(page)
+  await give.click()
+  const dialog = page.getByRole('alertdialog', { name: 'Give up this event?' })
+  await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused()
+  await noViolations(page)
+  await dialog.getByRole('button', { name: 'Give up event' }).click()
+  await expect(page.getByText('The event was given up.')).toBeVisible()
+  await expect(give).toHaveCount(0)
+  // The closing dialog is still on the page for a moment: the focus moves after it.
+  await expect(page.getByRole('button', { name: 'Test connection' })).toBeFocused()
+})
+
 test('theme presets', async ({ page }) => {
   await page.goto('/theme')
   for (const [name, mode, canvas] of [['Palenight', 'dark', '#292d3e'], ['Solarized Light', 'light', '#fdf6e3'], ['Heliotrope Haze', 'dark', '#14101f']] as const) {

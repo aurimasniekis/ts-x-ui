@@ -7,12 +7,12 @@ and include React (about 60 kB), Query and the other libraries used.
 | Application | First load (gzip kB) | Loaded later (gzip kB) | Library code (kB, unminified) | Unwanted |
 | --- | --- | --- | --- | --- |
 | Button only | 15 | 0 | 5 | – |
-| Minimal application | 130.3 | 0 | 60 | – |
+| Minimal application | 130.4 | 0 | 60 | – |
 | Authenticated application | 204.1 | 0 | 219 | – |
 | CRUD application | 295.3 | 247.5 | 393 | – |
 | Dashboard application | 235 | 0 | 260 | – |
-| Calendar only | 50.6 | 0 | 59 | – |
-| Everything | 629.6 | 180.1 | 649 | – |
+| Calendar only | 50.6 | 0 | 60 | – |
+| Everything | 630.6 | 180.1 | 654 | – |
 
 "Button only" keeps React's DOM renderer out; it is the cost of the component
 itself. "CRUD application" loads the code editor of `SchemaForm` later, when a

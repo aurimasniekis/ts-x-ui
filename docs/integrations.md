@@ -5,7 +5,7 @@ Pages for what connects a server to others. They work like the pages in [setting
 | Entry | Page | Sections | Server |
 | --- | --- | --- | --- |
 | `mcp` | `McpPage` | `connect`, `settings`, `activity` | `/mcp-tools`, `/mcp-activity`, `/settings/mcp` |
-| `pulse` | `PulsePage` | `connection`, `settings` | `/pulse/status`, `/pulse/test`, `/settings/pulse` |
+| `pulse` | `PulsePage` | `connection`, `settings` | `/pulse/status`, `/pulse/test`, `/pulse/events/{id}/give-up`, `/settings/pulse` |
 | `webhooks` | `WebhooksPage` | `webhooks`, `deliveries`, `policy`, `format` | `/webhooks`, `/webhook-deliveries`, `/event-types`, `/settings/webhooks` |
 | `terralink` | `TerraLinkPage` | `connect`, `resources`, `dataSources` | `/terralink` |
 | `credentials` | none, `CredentialList` | | yours |
@@ -13,6 +13,16 @@ Pages for what connects a server to others. They work like the pages in [setting
 **MCP.** `endpoint` is `/mcp` of the page's origin unless you say otherwise, and `name` is what clients call the server. The snippets hold a placeholder for the token. The settings limit all clients, below what their token may do.
 
 **Pulse.** The credentials file is never shown again; an untouched field keeps it.
+
+Events leave in order, so one that Pulse keeps refusing holds back all later ones. The server may name it in the status:
+
+```ts
+refused?: { id: string; subject: string; error: string; since: string }
+```
+
+It is the event at the head of the queue that Pulse refuses while connected, and it is counted in `pending`. `since` is when the refusing began. The connection section then shows it, and people with `settings:manage` can give it up after a question. A server that sends no `refused` needs nothing more.
+
+`POST /pulse/events/{id}/give-up` drops that one event: it is not sent to Pulse, it is counted in `dead` ("Given up"), and Pulse then gets the events behind it, in order. It answers with the new status. It answers 404 or 409 when that event is no longer the one that waits, for example because it was sent meanwhile; the page says so and loads the status again.
 
 **Webhooks.** The signing secret is shown once, after creating a webhook or replacing its secret. Give `header="Starter"` (what the server's delivery headers start with) to explain the format to those who write a receiver.
 
