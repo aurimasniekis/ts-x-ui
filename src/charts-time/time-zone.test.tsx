@@ -170,6 +170,24 @@ describe('TimeChart in a time zone', () => {
     expect(axis(plots.vilnius!).labels[0]).toBe('04:00')
   })
 
+  it.each([
+    ['spring', '2026-03-08T10:00:00-04:00', '2026-03-11T10:00:00-04:00', ['9 Mar', '10 Mar', '11 Mar']],
+    ['autumn', '2026-11-01T10:00:00-05:00', '2026-11-04T10:00:00-05:00', ['2 Nov', '3 Nov', '4 Nov']],
+  ])('without a zone, dates every day of an axis that starts after the change in %s', async (_, from, to, days) => {
+    const { labels } = await ticks(undefined, from, to)
+    expect(labels.filter((l) => !l.includes(':'))).toEqual(days)
+  })
+
+  it("without a zone, keeps uPlot's ticks and their dates when the browser cannot name its zone", async () => {
+    const real = Intl.DateTimeFormat.prototype.resolvedOptions
+    const spy = vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockImplementation(function (this: Intl.DateTimeFormat) {
+      return { ...real.call(this), timeZone: 'Etc/Unknown' }
+    })
+    const { labels } = await ticks(undefined, '2026-03-08T10:00:00-04:00', '2026-03-11T10:00:00-04:00')
+    spy.mockRestore()
+    expect(labels.slice(0, 2)).toEqual(['8 Mar', '8 Mar'])
+  })
+
   it('formats a tick in a zone when asked', () => {
     const t = ms('2026-01-04T18:30:00Z')
     expect(formatTimeTick(t, 3_600_000, 'Asia/Kolkata')).toBe('5 Jan')

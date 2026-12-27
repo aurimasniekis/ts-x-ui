@@ -314,6 +314,10 @@ export function TimeChart(given: TimeChartProps) {
     const soft = (c: ChartColor) => color.read(`color-mix(in srgb, ${cssColor(c)} 14%, transparent)`)
     const axis = { stroke: color.read('chart-axis'), font: `11px ${font(node)}` }
     const grid = color.read('chart-grid')
+    // Without a set zone the axis goes by the browser's, so that its ticks are on the clocks its labels read.
+    // uPlot's own count hours, and after a change of the clocks may miss every midnight and with it every date.
+    // Undefined when the browser has no usable name for its zone.
+    const axisZone = zone ?? timeFormatIn(Intl.DateTimeFormat().resolvedOptions().timeZone).timeZone
     const base: uPlot.Options = {
       width: Math.max(node.clientWidth, 100),
       height,
@@ -361,15 +365,15 @@ export function TimeChart(given: TimeChartProps) {
           size: 26,
           gap: 4,
           space: 64,
-          // Without a zone uPlot places them, on the browser's clocks.
-          ...(zone && { splits: (_u: uPlot, _axis: number, min: number, max: number, step: number, space: number) => zoneTicks(min, max, step, space, zone) }),
+          ...(axisZone && { splits: (_u: uPlot, _axis: number, min: number, max: number, step: number, space: number) => zoneTicks(min, max, step, space, axisZone) }),
           values: (u, at, _axis, _space, step) => {
             const shown = u.scales.x!.max! - u.scales.x!.min!
             const own = latest.current.formatTick
             if (own) return at.map((v) => own(v, shown))
             // Ticks within a day would all have the same date: then only the start of a day has it.
-            const span = step < DAY ? Math.min(shown, 2 * DAY) : shown
-            return at.map((v) => formatTimeTick(v, span, zone))
+            // uPlot's own ticks may miss every midnight, so each of them keeps its date.
+            const span = step < DAY && axisZone ? Math.min(shown, 2 * DAY) : shown
+            return at.map((v) => formatTimeTick(v, span, axisZone))
           },
         },
         {

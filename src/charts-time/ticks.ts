@@ -1,5 +1,6 @@
 /**
  * Ticks on the clocks and calendar of a named zone, for uPlot's `splits` option.
+ * The browser's own zone goes by its name too.
  * uPlot's own do this with `tzDate`, but a day tick then lands an hour off
  * midnight when the clocks change between the start of the axis and that day.
  */
@@ -56,7 +57,8 @@ function dayTicks(from: number, to: number, step: number, tz: string): number[] 
     const at = y * 12 + m - 1 + months
     return dateKey(Math.floor(at / 12), (at % 12) + 1, 1)
   }
-  if (instantOf(day, 0, tz) < from) day = next()
+  // As uPlot does: several days apart are counted from the first midnight in view.
+  if (instantOf(day, 0, tz) < from) day = months ? next() : addDays(day, 1)
   const ticks: number[] = []
   // A day that the zone skipped altogether starts when the next one does.
   for (let t = instantOf(day, 0, tz); t <= to; day = next(), t = instantOf(day, 0, tz)) if (t !== ticks.at(-1)) ticks.push(t)
