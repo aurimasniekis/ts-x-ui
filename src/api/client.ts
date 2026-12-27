@@ -9,8 +9,10 @@
  *
  * It sends the CSRF token, turns problem+json into ApiError and renews a stale
  * token once. A change is not repeated, or sent at all, when somebody else than
- * the one it was made for is signed in: it fails with `user_changed`. Wrap
- * `fetch` for anything more, such as tracing.
+ * the one it was made for is signed in: it fails with `user_changed`. A request
+ * that was refused because the session was renewed after it had been sent is
+ * sent once more. A change is only with an idempotency key, and else fails with
+ * `session_renewed`. Wrap `fetch` for anything more, such as tracing.
  */
 
 export interface FieldError {
@@ -69,6 +71,9 @@ export function errorMessage(e: unknown): string {
  */
 export const userChanged = () => new ApiError(409, 'user_changed', 'Somebody else is signed in now, so the change was not made.')
 
+/** The session holds, so this is not `unauthenticated`, which would ask to sign in again. */
+const sessionRenewed = () => new ApiError(409, 'session_renewed', 'Your session was renewed while this was on its way, so it may not have been done. Check, then try again.')
+
 export type QueryValue = string | number | boolean | null | undefined
 export interface RequestOptions {
   method?: string
@@ -77,7 +82,7 @@ export interface RequestOptions {
   headers?: Record<string, string>
   ifMatch?: string
   signal?: AbortSignal
-  /** Sent as Idempotency-Key, so that a repeated request is answered once. */
+  /** Sent as Idempotency-Key, so that a repeated request is answered once. With it the client may repeat a change, so give it only to a server that does this. */
   idempotencyKey?: string
 }
 
@@ -213,10 +218,13 @@ export function createClient<T = {}>(options: ClientOptions = {}): Client<T> {
   /**
    * Changes below rotatingPath may replace the session cookie (sign-in, a
    * second factor, a new password). A request that goes out meanwhile carries
-   * the old cookie, and the server answers it by deleting the cookie, which
-   * signs the user out. So every other request waits for those answers.
+   * the old cookie, which is refused once the new session exists. So every
+   * other request waits for those answers. One that was sent before them can
+   * still be refused; `exchange` deals with it.
    */
   let rotation: Promise<unknown> = Promise.resolve()
+  // How many of those changes succeeded, each of which may have replaced the cookie.
+  let renewals = 0
 
   const headersFor = (method: string, o: { headers?: Record<string, string>; ifMatch?: string; idempotencyKey?: string }) => {
     const h: Record<string, string> = { Accept: 'application/json', ...options.headers?.() }
@@ -231,25 +239,13 @@ export function createClient<T = {}>(options: ClientOptions = {}): Client<T> {
     const headers = headersFor(method, o)
     if (o.body !== undefined) headers['Content-Type'] ??= 'application/json'
     try {
+      // Cancelled while it waited to be sent.
+      o.signal?.throwIfAborted()
       return await (options.fetch ?? fetch)(url(path, o.query), { method, headers, credentials: 'same-origin', signal: o.signal, body: o.body === undefined ? undefined : JSON.stringify(o.body) })
     } catch (e) {
       if ((e as Error).name === 'AbortError') throw e
       throw unreachable()
     }
-  }
-
-  async function send(path: string, o: RequestOptions, user?: string): Promise<Response> {
-    const method = o.method ?? 'GET'
-    const check = () => method !== 'GET' && sameUser(user, pageUser, tokenUser)
-    if (method !== 'GET' && path.startsWith(rotatingPath)) {
-      check()
-      const res = sendNow(path, method, o)
-      rotation = Promise.all([rotation, res.catch(() => undefined)])
-      return res
-    }
-    await rotation
-    check()
-    return sendNow(path, method, o)
   }
 
   async function problem(res: Response): Promise<ApiError> {
@@ -269,15 +265,132 @@ export function createClient<T = {}>(options: ClientOptions = {}): Client<T> {
     })
   }
 
+  interface Here {
+    signedIn: boolean
+    user?: string
+    token: string
+  }
+  const read = async (res: Response): Promise<Here> => {
+    const me = ((await res.json().catch(() => undefined)) ?? {}) as { authenticated?: boolean; limited?: boolean; csrf_token?: string; user?: { id?: unknown } | null }
+    const user = asId(me.user?.id)
+    return { signedIn: res.ok && user !== undefined && me.authenticated !== false && !me.limited, user, token: me.csrf_token ?? '' }
+  }
+  const whoIsHere = async () => read((await exchange(csrfPath as string, {}, () => sendNow(csrfPath as string, 'GET', {}))).res)
+
+  // Requests that are refused together ask together.
+  let question: Promise<Here | undefined> | undefined
+  const ask = () => (question ??= whoIsHere().catch(() => undefined).finally(() => (question = undefined)))
+
   /** Another tab rotated the session: take its token, unless it is somebody else's. */
   async function renewCSRF(user: string | undefined) {
-    const res = await send(csrfPath as string, {})
-    const me = (await res.json()) as { csrf_token?: string; user?: { id?: unknown } | null }
-    const now = asId(me.user?.id)
+    const here = await whoIsHere()
     // The token is left as it was, so the next change of this page is refused too.
-    if (named) sameUser(user, now)
-    csrf = me.csrf_token ?? ''
-    tokenUser = named && user !== undefined ? now : undefined
+    if (named) sameUser(user, here.user)
+    csrf = here.token
+    tokenUser = named && user !== undefined ? here.user : undefined
+  }
+
+  /**
+   * What to do about a request that was sent with `token`, after `before` renewals,
+   * and refused because nobody was signed in. When the session was renewed after it
+   * was sent, here or in another tab, it was the old cookie that was refused and the
+   * user is still there.
+   */
+  async function outrun(o: Sending, user: string | undefined, token: string, before: number): Promise<'ended' | 'uncertain' | 'repeat'> {
+    const change = isChange(o)
+    let here: Here | undefined
+    let asked: number
+    do {
+      asked = renewals
+      here = await unlessCancelled(ask(), o.signal)
+      await rotation
+      // A sign-in here since then, so who is signed in has to be asked again.
+    } while (renewals !== asked)
+    // The same session as before: the refusal is about the request itself. Not every
+    // server changes the token with the session, but this tab knows what it renewed.
+    if (!here?.signedIn || (token && here.token === token && renewals === before)) return 'ended'
+    if (change) {
+      sameUser(user, pageUser, named ? here.user : undefined)
+      // Nobody can say that it is for the one who asked.
+      if (user === undefined || here.user !== user) return 'ended'
+    } else if ([user, pageUser].some((u) => u !== undefined && u !== here.user)) return 'ended'
+    if (user !== undefined && user === pageUser) {
+      csrf = here.token
+      tokenUser = named ? here.user : undefined
+    }
+    // A server can also refuse a change that it has made, or a part of it: when the session
+    // ends before the answer. Only the key keeps such a change from being made twice.
+    return !change || hasKey(o) ? 'repeat' : 'uncertain'
+  }
+
+  type Sending = Pick<RequestOptions, 'method' | 'idempotencyKey' | 'headers' | 'signal'>
+  const isChange = (o: Sending) => (o.method ?? 'GET') !== 'GET'
+  // An empty one does not tell a server which change it was.
+  const hasKey = (o: Sending) => Object.entries({ 'Idempotency-Key': o.idempotencyKey, ...o.headers }).some(([name, value]) => name.toLowerCase() === 'idempotency-key' && !!value?.trim())
+
+  /** `answer`, unless the request that waits for it is cancelled first. Others may wait for it too. */
+  const unlessCancelled = <R>(answer: Promise<R>, signal?: AbortSignal) =>
+    new Promise<R>((resolve, reject) => {
+      const cancel = () => reject(signal!.reason as Error)
+      if (signal?.aborted) return cancel()
+      signal?.addEventListener('abort', cancel, { once: true })
+      void answer.then(resolve, reject).finally(() => signal?.removeEventListener('abort', cancel))
+    })
+
+  /**
+   * Sends a request with `attempt`, again when its CSRF token was stale or the
+   * session was renewed under it. `rotates`: it may replace the session itself.
+   */
+  async function exchange(path: string, o: Sending, attempt: () => Promise<Response>, rotates = false): Promise<{ res: Response; err?: ApiError }> {
+    const user = pageUser
+    const asksWho = path === csrfPath && !isChange(o)
+    let tokenRenewed = false
+    // Set when the request was refused and is sent again: that refusal, and the token then.
+    let again: { res: Response; err: ApiError; token: string } | undefined
+    for (;;) {
+      if (!rotates) await rotation
+      if (isChange(o)) sameUser(user, pageUser, tokenUser)
+      // A read is repeated only for the user who asked.
+      else if (again && user !== undefined && pageUser !== user) return again
+      const token = csrf
+      const before = renewals
+      const answer = attempt()
+      if (rotates) {
+        const done = answer.then(
+          (r) => void (r.ok && renewals++),
+          () => undefined,
+        )
+        rotation = Promise.all([rotation, done])
+      }
+      const res = await answer
+      if (asksWho) {
+        await rotation
+        // Asked before the session was renewed: whatever it says is out of date.
+        if (renewals !== before) continue
+        return res.ok ? { res } : { res, err: await problem(res) }
+      }
+      if (res.ok) {
+        if (!again || isChange(o) || user === undefined) return { res }
+        // Another tab may have signed somebody else in since it was asked who is here. A new
+        // token that no renewal of this tab explains is a sign of that: ask once more.
+        if (pageUser === user && (csrf === again.token || renewals !== before)) return { res }
+        return (await outrun(o, user, '', before)) === 'repeat' ? { res } : again
+      }
+      const err = await problem(res)
+      if (csrfPath === false) return { res, err }
+      if (err.code === 'csrf_failed' && !tokenRenewed) {
+        tokenRenewed = true
+        await renewCSRF(user)
+        continue
+      }
+      if (err.code !== 'unauthenticated') return { res, err }
+      await rotation
+      // Once, and again only for a renewal that came after that.
+      if (again && renewals === before) return { res, err }
+      const next = await outrun(o, user, token, before)
+      if (next !== 'repeat') return { res, err: next === 'uncertain' ? sessionRenewed() : err }
+      again = { res, err, token: csrf }
+    }
   }
   const fail = (e: ApiError): never => {
     options.onError?.(e)
@@ -285,24 +398,16 @@ export function createClient<T = {}>(options: ClientOptions = {}): Client<T> {
   }
 
   async function requestRaw(path: string, o: RequestOptions = {}): Promise<Response> {
-    const user = pageUser
-    let res: Response
+    const method = o.method ?? 'GET'
+    let answer: Awaited<ReturnType<typeof exchange>>
     try {
-      res = await send(path, o, user)
+      answer = await exchange(path, o, () => sendNow(path, method, o), method !== 'GET' && path.startsWith(rotatingPath))
     } catch (e) {
       // sameUser has told onError itself.
       if (e instanceof ApiError && e.code !== 'user_changed') fail(e)
       throw e
     }
-    if (res.ok) return res
-    let err = await problem(res)
-    if (err.code === 'csrf_failed' && csrfPath !== false) {
-      await renewCSRF(user)
-      res = await send(path, o, user)
-      if (res.ok) return res
-      err = await problem(res)
-    }
-    return fail(err)
+    return answer.err ? fail(answer.err) : answer.res
   }
 
   async function decode<R>(res: Response): Promise<R> {
@@ -312,8 +417,6 @@ export function createClient<T = {}>(options: ClientOptions = {}): Client<T> {
   }
 
   const upload: BaseClient['upload'] = async (path, body, o = {}) => {
-    const user = pageUser
-    await rotation
     const attempt = () =>
       // fetch cannot report the progress of an upload.
       new Promise<Response>((resolve, reject) => {
@@ -332,18 +435,12 @@ export function createClient<T = {}>(options: ClientOptions = {}): Client<T> {
           }
           resolve(new Response(xhr.status === 204 ? null : xhr.responseText, { status: xhr.status, headers }))
         }
+        // Cancelled while it waited to be sent.
+        if (o.signal?.aborted) return xhr.onabort(new ProgressEvent('abort'))
         o.signal?.addEventListener('abort', () => xhr.abort(), { once: true })
         xhr.send(body)
       })
-    sameUser(user, pageUser, tokenUser)
-    let res = await attempt()
-    let err = res.ok ? undefined : await problem(res)
-    if (err?.code === 'csrf_failed' && csrfPath !== false) {
-      await renewCSRF(user)
-      sameUser(user, pageUser, tokenUser)
-      res = await attempt()
-      err = res.ok ? undefined : await problem(res)
-    }
+    const { res, err } = await exchange(path, { ...o, method: o.method ?? 'POST' }, attempt)
     return err ? fail(err) : decode(res)
   }
 
