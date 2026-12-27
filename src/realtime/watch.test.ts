@@ -27,6 +27,7 @@ const change = (seq: number): ChangeEvent => ({ seq, type: 'user', id: 'u1', act
 
 describe('createWatch', () => {
   let session: boolean | Error
+  let asked: number
   let states: WatchState[]
   let seen: number[]
   const onGap = vi.fn()
@@ -36,6 +37,7 @@ describe('createWatch', () => {
     vi.useFakeTimers()
     FakeSource.all = []
     session = true
+    asked = 0
     states = []
     seen = []
     onGap.mockReset()
@@ -44,7 +46,10 @@ describe('createWatch', () => {
       onChange: (c) => seen.push(c.seq),
       onGap,
       onState: (s) => states.push(s),
-      checkSession: () => (session instanceof Error ? Promise.reject(session) : Promise.resolve(session)),
+      checkSession: () => {
+        asked++
+        return session instanceof Error ? Promise.reject(session) : Promise.resolve(session)
+      },
       createEventSource: (u) => new FakeSource(u),
       random: () => 1,
     })
@@ -90,20 +95,70 @@ describe('createWatch', () => {
     expect(FakeSource.all).toHaveLength(n + 1)
   })
 
-  it.each(['end', 'error'])('stops when the session is over (%s)', async (how) => {
+  const close = (how: string) => (how === 'end' ? FakeSource.last.emit('end') : FakeSource.last.onerror?.())
+
+  it.each(['end', 'error'])('reconnects when the new session arrives after the stream closed (%s)', async (how) => {
+    FakeSource.last.emit('position', { seq: 7 })
     session = false
-    if (how === 'end') FakeSource.last.emit('end')
-    else FakeSource.last.onerror?.()
-    await vi.advanceTimersByTimeAsync(60_000)
+    close(how)
+    await vi.advanceTimersByTimeAsync(500)
+    session = true
+    await vi.advanceTimersByTimeAsync(1500)
+    expect(FakeSource.all).toHaveLength(2)
+    expect(FakeSource.last.url).toBe('/api/v1/changes?after=7')
+    expect(asked).toBe(2)
+  })
+
+  it.each(['end', 'error'])('stops after asking three times when the session is over (%s)', async (how) => {
+    session = false
+    close(how)
+    await vi.advanceTimersByTimeAsync(4999)
+    expect(asked).toBe(2)
+    expect(states.at(-1)).toBe('reconnecting')
+    await vi.advanceTimersByTimeAsync(600_000)
+    expect(asked).toBe(3)
     expect(FakeSource.all).toHaveLength(1)
     expect(states.at(-1)).toBe('idle')
   })
 
-  it('keeps trying while the server cannot say whether the session holds', async () => {
+  it('keeps trying when the server goes down while the session is asked again', async () => {
+    session = false
+    close('end')
+    await vi.advanceTimersByTimeAsync(0)
     session = new Error('unreachable')
-    FakeSource.last.onerror?.()
-    await vi.advanceTimersByTimeAsync(1000)
+    await vi.advanceTimersByTimeAsync(2000)
     expect(FakeSource.all).toHaveLength(2)
+  })
+
+  it('asks nothing more after stop', async () => {
+    session = false
+    close('end')
+    await vi.advanceTimersByTimeAsync(0)
+    watch.stop()
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(asked).toBe(1)
+  })
+
+  it('ignores a late "not signed in" about an earlier stream', async () => {
+    session = false
+    close('error')
+    watch.reconnectNow() // before the answer is in
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(FakeSource.all).toHaveLength(2)
+    expect(FakeSource.last.closed).toBe(false)
+    expect(asked).toBe(1)
+  })
+
+  it('keeps trying, more and more slowly, while the server cannot say whether the session holds', async () => {
+    session = new Error('unreachable')
+    // Every stream fails at once, for five minutes.
+    for (let second = 0; second < 300; second++) {
+      if (!FakeSource.last.closed) close('error')
+      await vi.advanceTimersByTimeAsync(1000)
+    }
+    expect(FakeSource.all.length).toBeGreaterThan(10)
+    expect(FakeSource.all.length).toBeLessThan(20)
+    expect(asked).toBeLessThanOrEqual(FakeSource.all.length)
   })
 
   it('reports a gap and ignores streams it has left', async () => {

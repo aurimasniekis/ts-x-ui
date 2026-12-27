@@ -5,6 +5,13 @@ below 1.0, a minor version can break things; such changes are marked.
 
 ## Unreleased
 
+- Fixed: live updates stopped for good in other tabs when the session was
+  renewed, for example by a password change. `RealtimeProvider` and
+  `createWatch` now ask about the session again, after 1 s and 4 s more, before
+  they stop. A `checkSession` of your own is called up to three times.
+
+## Unreleased
+
 - Fixed: on iOS, date and time fields of full width were wider than their
   container. Inputs of type `date`, `time`, `datetime-local`, `month` and
   `week` now have `appearance: none`, and their value starts at the left instead

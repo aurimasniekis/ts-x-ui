@@ -32,7 +32,7 @@ export interface RealtimeProviderProps {
   enabled?: boolean
   /** The path of the change feed below the client's prefix (default /changes). */
   path?: string
-  /** Whether the session still holds, asked after the stream broke. The default asks /auth/me. */
+  /** Whether the session still holds, asked after the stream broke, and again before "no" is believed. The default asks /auth/me. */
   checkSession?: () => Promise<boolean>
   /** Changes that arrive within this time are applied together (default 120 ms). */
   batchMs?: number
