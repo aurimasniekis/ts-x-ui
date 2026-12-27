@@ -1,5 +1,6 @@
 import * as React from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { ApiError } from '../api/client.js'
 import { useClient } from '../api/context.js'
 import { MutationGuardContext } from '../api/mutation.js'
 import { ErrorState } from '../components/feedback.js'
@@ -10,9 +11,10 @@ import { announce } from '../core/announce.js'
 import { useNavigation } from '../navigation/adapter.js'
 import { AppInfoProvider, useAppInfo } from '../navigation/app-info.js'
 import { AccessProvider, usePermissions, type Access, type Requirement } from '../permissions/index.js'
-import { clearUserData, goxAuth, serverInfoQuery, sessionQuery, signInHref, storeSession, type AuthAdapter, type Me } from './adapter.js'
+import { clearUserData, goxAuth, serverInfoQuery, sessionQuery, signInHref, stepFor, storeSession, type AuthAdapter, type Me } from './adapter.js'
 import { AuthContext, useAuth, type Auth, type AuthStatus } from './context.js'
 import { ReauthDialog, SessionExpiredDialog } from './dialogs.js'
+import { sessionFollowers } from './follow.js'
 import { createReauth } from './reauth.js'
 
 export interface AuthProviderProps {
@@ -63,14 +65,73 @@ export function AuthProvider({ children, adapter: own, features, loginPath = '/s
   const store = React.useCallback(
     (next: Me) => {
       const before = qc.getQueryData(sessionQuery(adapter).queryKey)
-      // Somebody else signed in: nothing of the user before may stay.
-      if (before?.user && next.user && before.user.id !== next.user.id) clearUserData(qc)
+      // Somebody else signed in: nothing of the user before may stay, also not on screen.
+      if (before?.user && next.user && before.user.id !== next.user.id) {
+        if (stepFor(next) === 'done') void qc.resetQueries({ predicate: (q) => q.queryKey[0] !== 'session' && q.queryKey[0] !== 'setup' })
+        else clearUserData(qc)
+      }
       storeSession(qc, next)
       if (next.authenticated) setLeft(false)
       if (next.authenticated && !next.limited) setExpired(false)
     },
     [qc, adapter],
   )
+
+  // For the change feed, whose stream may be the first to notice.
+  React.useEffect(() => {
+    const shown = () => qc.getQueryData(sessionQuery(adapter).queryKey)
+    const follower = {
+      check: async () => {
+        const before = shown()?.user?.id
+        let now: Me
+        try {
+          now = await adapter.me()
+        } catch (e) {
+          if (adapter.isExpired(e) || (e instanceof ApiError && e.status === 401)) return false
+          throw e
+        }
+        if (stepFor(now) !== 'done') return false
+        // Unless this tab changed users while the answer was on its way.
+        if (before && now.user && now.user.id !== before && shown()?.user?.id === before) store(now)
+        return true
+      },
+      end: () => {
+        const me = shown()
+        if (me && stepFor(me) === 'done') setExpired(true)
+      },
+    }
+    sessionFollowers.set(qc, follower)
+    return () => void sessionFollowers.delete(qc)
+  }, [qc, adapter, store])
+
+  // Somebody may have signed in in another tab while the dialog was open.
+  React.useEffect(() => {
+    if (!expired || !signedIn) return
+    let asking = false
+    let over = false
+    const look = () => {
+      if (asking || document.visibilityState === 'hidden') return
+      asking = true
+      void adapter
+        .me()
+        .then(
+          (now) => {
+            if (over || stepFor(now) !== 'done') return
+            store(now)
+            void qc.invalidateQueries({ predicate: (q) => q.queryKey[0] !== 'session' })
+          },
+          () => {}, // the dialog stays
+        )
+        .finally(() => (asking = false))
+    }
+    window.addEventListener('focus', look)
+    document.addEventListener('visibilitychange', look)
+    return () => {
+      over = true
+      window.removeEventListener('focus', look)
+      document.removeEventListener('visibilitychange', look)
+    }
+  }, [expired, signedIn, adapter, store, qc])
 
   const signOut = React.useCallback(async () => {
     try {

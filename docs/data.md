@@ -32,12 +32,18 @@ connection continues after the last change it saw, so nothing is missed. A
 stream that ends before it has sent its `position` starts anew, and what changed
 in between is not reported.
 
-The page follows the session. After the third "not signed in" the session query
-of `AuthProvider` is asked again, so `AuthGuard` goes to the sign-in page, or,
-when the server refuses the session, the dialog asks to sign in again. When
-the default check finds another user signed in, what was loaded for the first one
-is dropped, fetched again, and the stream goes on. A `checkSession` of your own
-has to answer false for another user.
+Inside an `AuthProvider` the page follows the session. After the third "not
+signed in" the dialog "Your session has ended" opens over the page, as it does
+when saving is refused. The page stays, with its forms and what was typed in
+them. After a sign-out in another tab this is the same, because the server
+answers the same. Behind the dialog, what was already loaded stays readable,
+until somebody else signs in or "Sign out instead" is pressed. When the same
+user signs in, live updates run again and missed changes are loaded.
+
+When another user is signed in, in the dialog or in another tab, what was loaded
+for the first one is dropped and fetched again. While the dialog is open, the
+page asks who is signed in each time you return to it. A `checkSession` of your
+own has to answer false for another user.
 
 A change invalidates the queries that `affected` names:
 

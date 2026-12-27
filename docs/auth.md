@@ -19,7 +19,7 @@
 - loads the session and, once signed in, what the server has (`GET /features`). Both reach `PermissionGate`, `FeatureGate` and `usePermissions`. `features` overrides the server's answer;
 - shows times in the `timezone` the server names, see [Time zone](application.md#time-zone);
 - asks for the password, or the second factor, when the server answers `reauth_required` or `mfa_required`, and then repeats the change. This works for every `useAppMutation`; use `useAuth().reauth.guard(run)` for other calls. A change that is cancelled fails with the server's answer;
-- shows a dialog when the session ended, so nothing that was typed is lost.
+- shows a dialog when the session ended, so nothing that was typed is lost. A request that is refused opens it, and so does [live updates](data.md#realtime) finding that nobody is signed in, also after a sign-out in another tab. The page stays behind the dialog with what it had loaded. A sign-in as another user drops that.
 
 `reauthDialog` and `expiredDialog` replace the dialogs; `null` leaves them out.
 

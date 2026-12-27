@@ -3,6 +3,7 @@ import { useQueryClient, type QueryClient, type QueryKey } from '@tanstack/react
 import { useClient } from '../api/context.js'
 import { ApiError } from '../api/client.js'
 import type { Me } from '../auth/adapter.js'
+import { sessionFollowers } from '../auth/follow.js'
 import { cn } from '../core/cn.js'
 import { createWatch, type ChangeEvent, type EventSourceLike, type WatchState } from './watch.js'
 
@@ -17,28 +18,6 @@ export function applyChanges(qc: QueryClient, changes: readonly ChangeEvent[], a
   for (const c of changes)
     for (const rule of [affected[c.type], affected['*']]) for (const k of (typeof rule === 'function' ? rule(c) : rule) ?? []) keys.set(JSON.stringify(k), k)
   for (const queryKey of keys.values()) void qc.invalidateQueries({ queryKey })
-}
-
-/** The signed-in user the page shows: AuthProvider keeps the session under ['session']. */
-function shownUser(qc: QueryClient): string | undefined {
-  const me = qc.getQueryData<Me>(['session'])
-  return me?.authenticated && !me.limited ? me.user?.id : undefined
-}
-
-/**
- * Asks for the session again. When the user the page shows is gone or is
- * another one, what was loaded for them is forgotten. Without a session query
- * this does nothing.
- */
-async function followSession(qc: QueryClient) {
-  const before = shownUser(qc)
-  await qc.refetchQueries({ queryKey: ['session'], exact: true })
-  const now = shownUser(qc)
-  if (!before || now === before) return
-  const loaded = { predicate: (q: { queryKey: QueryKey }) => q.queryKey[0] !== 'session' && q.queryKey[0] !== 'setup' }
-  // Signed out: the page is leaving, so nothing is fetched again. Another user: what is on screen is.
-  if (now) void qc.resetQueries(loaded)
-  else qc.removeQueries(loaded)
 }
 
 type Listener = (c: ChangeEvent) => void
@@ -78,6 +57,8 @@ export function RealtimeProvider({ children, affected = {}, enabled = true, path
     let batch: ChangeEvent[] = []
     let timer: ReturnType<typeof setTimeout> | undefined
     let leaving = false
+    // Stopped by itself because the session was over; a new sign-in starts it again.
+    let over = false
     const w = createWatch({
       url: (after) => client.url(path, after === undefined ? { live: 1 } : { after }),
       onChange: (c) => {
@@ -93,17 +74,20 @@ export function RealtimeProvider({ children, affected = {}, enabled = true, path
       onState: (s) => {
         setState(s)
         // Idle without being told to stop: the session is over for this stream.
-        if (s === 'idle' && !leaving) void followSession(qc)
+        if (s !== 'idle' || leaving) return
+        over = true
+        const auth = sessionFollowers.get(qc)
+        // The default check has just heard that nobody is signed in; one of your own may mean something else.
+        if (!latest.current.checkSession) auth?.end()
+        else void auth?.check().then((ok) => ok || auth.end(), () => {})
       },
       checkSession: async () => {
         if (latest.current.checkSession) return latest.current.checkSession()
+        const auth = sessionFollowers.get(qc)
+        if (auth) return auth.check()
         try {
-          const me = await client.request<{ authenticated?: boolean; limited?: boolean; user?: { id: string } | null }>('/auth/me')
-          const ok = !!me.authenticated && !me.limited
-          // Somebody else signed in: the page takes them over before the stream goes on.
-          const shown = shownUser(qc)
-          if (ok && shown && me.user && me.user.id !== shown) await followSession(qc)
-          return ok
+          const me = await client.request<{ authenticated?: boolean; limited?: boolean }>('/auth/me')
+          return !!me.authenticated && !me.limited
         } catch (e) {
           if (e instanceof ApiError && e.status === 401) return false
           throw e
@@ -112,11 +96,19 @@ export function RealtimeProvider({ children, affected = {}, enabled = true, path
       createEventSource: latest.current.createEventSource,
     })
     w.start()
+    const resume = qc.getQueryCache().subscribe((e) => {
+      if (!over || e.type !== 'updated' || e.action.type !== 'success' || e.query.queryKey[0] !== 'session') return
+      const me = e.query.state.data as Me | undefined
+      if (!sessionFollowers.has(qc) || !me?.authenticated || me.limited) return
+      over = false
+      w.start()
+    })
     window.addEventListener('online', w.reconnectNow)
     return () => {
       window.removeEventListener('online', w.reconnectNow)
       clearTimeout(timer)
       leaving = true
+      resume()
       w.stop()
     }
   }, [client, qc, enabled, path, batchMs])

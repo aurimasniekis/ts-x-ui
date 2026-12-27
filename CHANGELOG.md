@@ -9,10 +9,14 @@ below 1.0, a minor version can break things; such changes are marked.
   renewed, for example by a password change. `RealtimeProvider` and
   `createWatch` now ask about the session again, after 1 s and 4 s more, before
   they stop. A `checkSession` of your own is called up to three times.
-- Fixed: after a sign-out in one tab, the other tabs kept their data on screen.
-  `RealtimeProvider` now asks `AuthProvider` about the session again when live
-  updates stop, so `AuthGuard` goes to the sign-in page. When another user is
-  signed in by then, the tab takes them over and drops the data of the first.
+- Changed: when live updates stop because nobody is signed in any more, the
+  "Your session has ended" dialog of `AuthProvider` now opens at once, also
+  after a sign-out in another tab. The page and what was typed stay behind it.
+  Signing in there, or in another tab and returning, goes on where you were.
+- Fixed: when another user signed in, the other tabs kept showing the first
+  user's name and data. They now take the new user over and drop that data.
+- Fixed: after somebody else signed in through the dialog, parts of the page
+  that did not render again kept the first user's data.
 
 ## Unreleased
 
