@@ -34,7 +34,7 @@ export interface RealtimeProviderProps {
   enabled?: boolean
   /** The path of the change feed below the client's prefix (default /changes). */
   path?: string
-  /** Whether the session still holds, asked after the stream broke, and again before "no" is believed. The default asks /auth/me. One of your own answers false for another user than the page shows. */
+  /** Whether the session still holds, asked before every reconnect, and again before "no" is believed. A throw means "unknown" and nothing reconnects yet. The default asks /auth/me. One of your own answers false for another user than the page shows. */
   checkSession?: () => Promise<boolean>
   /** Changes that arrive within this time are applied together (default 120 ms). */
   batchMs?: number
@@ -90,6 +90,8 @@ export function RealtimeProvider({ children, affected = {}, enabled = true, path
           return !!me.authenticated && !me.limited
         } catch (e) {
           if (e instanceof ApiError && e.status === 401) return false
+          // A server without sessions has nobody to ask about.
+          if (e instanceof ApiError && e.status === 404) return true
           throw e
         }
       },

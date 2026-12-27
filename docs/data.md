@@ -28,10 +28,14 @@ loading, failed and empty states of a query.
 One `EventSource` for the application, with back-off and a check of the session.
 
 When the stream ends, `checkSession` (by default `GET /auth/me`) says whether to
-reconnect. "Not signed in" is asked again after 1 s and 4 s more, because a
-session that was renewed in another tab closes this stream before the new cookie
-arrives. After the third "not signed in" the stream stays closed. While the
-server cannot be asked, the connection is retried, more and more slowly. A new
+reconnect. It is asked before every reconnect, after the back-off wait, which is
+partly random so that the pages of a restarted server do not all ask at once.
+When the browser is back online, it is asked at once. "Not signed in" is asked
+again after 1 s and 4 s more, because a session that was renewed in another tab
+closes this stream before the new cookie arrives. After the third "not signed
+in" the stream stays closed. While the question fails, nothing reconnects: it is
+asked again, more and more slowly. Without `AuthProvider`, an answer of 404
+means that the server has no sessions, and the stream reconnects. A new
 connection continues after the last change it saw, so nothing is missed. A
 stream that ends before it has sent its `position` starts anew, and what changed
 in between is not reported.

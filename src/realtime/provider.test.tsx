@@ -83,7 +83,9 @@ describe('RealtimeProvider and the session', () => {
     // The server has closed the stream, the new cookie is still on its way.
     session = [200, { authenticated: false }]
     close(how)
-    await pass(300)
+    // Long enough for the first question, which comes after the wait of up to 1 s.
+    await pass(1200)
+    expect(sources).toHaveLength(1)
     session = signedIn
     await pass(2000)
     expect(sources).toHaveLength(2)
@@ -106,13 +108,25 @@ describe('RealtimeProvider and the session', () => {
     expect(sources).toHaveLength(1)
   })
 
+  it('reconnects on a server that has no sessions', async () => {
+    await start()
+    session = [404, { code: 'not_found' }]
+    close('error')
+    await pass(1200)
+    expect(sources).toHaveLength(2)
+  })
+
   it('reconnects once the server is back, also after it said "not signed in" first', async () => {
     await start()
     session = [401, { code: 'unauthenticated' }]
     close('error')
-    await pass(0)
+    await pass(1200)
     session = 'down'
     await pass(3000)
+    // No answer: it does not reconnect before it knows who is signed in.
+    expect(sources).toHaveLength(1)
+    session = signedIn
+    await pass(60_000)
     expect(sources).toHaveLength(2)
     expect(sources[1]!.url).toBe('/api/v1/changes?after=4')
   })
@@ -123,7 +137,7 @@ const visitor: Me = { ...me('nobody', 'c0'), authenticated: false, user: null }
 
 describe('RealtimeProvider inside AuthProvider', () => {
   /** What /auth/me answers. */
-  let session: [number, unknown]
+  let session: Session
   let asked: number
   let sources: FakeSource[]
   let loads: number
@@ -171,6 +185,7 @@ describe('RealtimeProvider inside AuthProvider', () => {
         if (String(input).endsWith('/auth/login')) session = [200, me(login, 'c2')]
         else if (!String(input).endsWith('/auth/me')) return new Response('{"name":"App","version":"1","features":{}}')
         else asked++
+        if (session === 'down') throw new TypeError('Failed to fetch')
         return new Response(JSON.stringify(session[1]), { status: session[0] })
       },
     })
@@ -205,7 +220,7 @@ describe('RealtimeProvider inside AuthProvider', () => {
     await start()
     session = [200, visitor]
     end()
-    await pass(300)
+    await pass(1200) // the first question, after the wait of up to 1 s, finds nobody
     session = [200, me('boss', 'c2')]
     await pass(10_000)
     expect(sources).toHaveLength(2)
@@ -216,7 +231,7 @@ describe('RealtimeProvider inside AuthProvider', () => {
     expect(navigate).not.toHaveBeenCalled()
   })
 
-  it.each([0, 900])('takes over another user who is signed in (%i ms later)', async (later) => {
+  it.each([0, 1200])('takes over another user who is signed in (%i ms later)', async (later) => {
     await start()
     session = later ? [200, visitor] : [200, me('viewer')]
     end()
@@ -326,6 +341,35 @@ describe('RealtimeProvider inside AuthProvider', () => {
     expect(asked).toBe(1)
     expect(dialog()).toBeInTheDocument()
     expect(screen.getByLabelText('Draft', { selector: 'input' })).toHaveValue('half written')
+  })
+
+  const error = () => act(() => sources.at(-1)!.onerror?.())
+
+  it('asks who is signed in before it reconnects after a short time offline', async () => {
+    await start()
+    session = 'down'
+    error()
+    await pass(100)
+    session = [200, me('viewer')]
+    act(() => void window.dispatchEvent(new Event('online')))
+    await pass(200)
+    expect(screen.getByText('user viewer')).toBeInTheDocument()
+    expect(screen.queryByText(/for boss/)).not.toBeInTheDocument()
+    expect(sources).toHaveLength(2)
+  })
+
+  it('asks again before it reconnects when the question failed during a server restart', async () => {
+    await start()
+    session = 'down'
+    error()
+    await pass(1000)
+    expect(asked).toBe(1)
+    expect(sources).toHaveLength(1)
+    session = [200, me('viewer')]
+    await pass(60_000)
+    expect(screen.getByText('user viewer')).toBeInTheDocument()
+    expect(screen.queryByText(/for boss/)).not.toBeInTheDocument()
+    expect(sources).toHaveLength(2)
   })
 
   it('keeps the page when a check of the application says no but the user is still signed in', async () => {

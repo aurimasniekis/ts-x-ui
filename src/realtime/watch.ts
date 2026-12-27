@@ -6,7 +6,9 @@
  *
  * Reconnecting is done here instead of by the browser, to back off and to
  * stop when the session ended: a refused stream is a bare error to
- * EventSource, so after one the client asks `checkSession`.
+ * EventSource, so before every reconnect the client asks `checkSession`.
+ * The wait comes first, so that the answer is fresh and the pages of a
+ * restarted server do not all ask at once.
  *
  * "Not signed in" is not believed at once. When a session is renewed, the
  * server closes the other streams before their tab has the new cookie.
@@ -37,9 +39,9 @@ export interface WatchOptions {
   onGap: () => void
   onState?: (s: WatchState) => void
   /**
-   * Whether the session still holds, asked when the stream ended. false is asked
+   * Whether the session still holds, asked before every reconnect. false is asked
    * again after 1 s and 4 s more before the watch stops. A throw means
-   * "unknown", and the stream retries.
+   * "unknown": nothing reconnects, and it is asked again after a longer wait.
    */
   checkSession: () => Promise<boolean>
   createEventSource?: (url: string) => EventSourceLike
@@ -99,23 +101,27 @@ export function createWatch(o: WatchOptions) {
     src.close()
     source = undefined
     o.onState?.('reconnecting')
-    const wait = backoffDelay(attempt++, o.random)
+    askLater()
+  }
+
+  function askLater() {
+    timer = setTimeout(ask, backoffDelay(attempt++, o.random), 0)
+  }
+
+  /** Reconnects if the session holds; `asked` counts the "no" answers before this one. */
+  function ask(asked: number) {
     const mine = turn
-    const retry = () => {
-      if (mine === turn) timer = setTimeout(connect, wait)
-    }
-    const ask = (asked: number) => {
-      o.checkSession().then(
-        (ok) => {
-          if (mine !== turn) return
-          if (ok) retry()
-          else if (asked < RECHECKS.length) timer = setTimeout(ask, RECHECKS[asked], asked + 1)
-          else stop()
-        },
-        retry,
-      )
-    }
-    ask(0)
+    o.checkSession().then(
+      (ok) => {
+        if (mine !== turn) return
+        if (ok) connect()
+        else if (asked < RECHECKS.length) timer = setTimeout(ask, RECHECKS[asked], asked + 1)
+        else stop()
+      },
+      () => {
+        if (mine === turn) askLater()
+      },
+    )
   }
 
   function stop() {
@@ -136,11 +142,13 @@ export function createWatch(o: WatchOptions) {
       connect()
     },
     stop,
-    /** Skips the rest of the wait, when the browser is back online. */
+    /** Skips the rest of the wait and asks at once, when the browser is back online. */
     reconnectNow() {
       if (!running || source) return
       clearTimeout(timer)
-      connect()
+      // An answer still on its way is out of date.
+      turn++
+      ask(0)
     },
   }
 }

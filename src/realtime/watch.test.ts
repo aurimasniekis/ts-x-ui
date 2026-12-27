@@ -95,15 +95,27 @@ describe('createWatch', () => {
     expect(FakeSource.all).toHaveLength(n + 1)
   })
 
+  it('waits first and asks then, so that the pages of a restarted server do not ask at once', async () => {
+    FakeSource.last.onerror?.()
+    await vi.advanceTimersByTimeAsync(999)
+    expect(asked).toBe(0)
+    expect(FakeSource.all).toHaveLength(1)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(asked).toBe(1)
+    expect(FakeSource.all).toHaveLength(2)
+  })
+
   const close = (how: string) => (how === 'end' ? FakeSource.last.emit('end') : FakeSource.last.onerror?.())
 
   it.each(['end', 'error'])('reconnects when the new session arrives after the stream closed (%s)', async (how) => {
     FakeSource.last.emit('position', { seq: 7 })
     session = false
     close(how)
-    await vi.advanceTimersByTimeAsync(500)
-    session = true
+    // The first question comes after the wait of 1 s, and the next one 1 s later.
     await vi.advanceTimersByTimeAsync(1500)
+    expect(FakeSource.all).toHaveLength(1)
+    session = true
+    await vi.advanceTimersByTimeAsync(500)
     expect(FakeSource.all).toHaveLength(2)
     expect(FakeSource.last.url).toBe('/api/v1/changes?after=7')
     expect(asked).toBe(2)
@@ -124,16 +136,22 @@ describe('createWatch', () => {
   it('keeps trying when the server goes down while the session is asked again', async () => {
     session = false
     close('end')
-    await vi.advanceTimersByTimeAsync(0)
+    await vi.advanceTimersByTimeAsync(1000)
     session = new Error('unreachable')
+    // No answer is not "signed in": nothing reconnects until there is one.
     await vi.advanceTimersByTimeAsync(2000)
+    expect(asked).toBe(2)
+    expect(FakeSource.all).toHaveLength(1)
+    session = true
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(asked).toBe(3)
     expect(FakeSource.all).toHaveLength(2)
   })
 
   it('asks nothing more after stop', async () => {
     session = false
     close('end')
-    await vi.advanceTimersByTimeAsync(0)
+    await vi.advanceTimersByTimeAsync(1000)
     watch.stop()
     await vi.advanceTimersByTimeAsync(60_000)
     expect(asked).toBe(1)
@@ -143,6 +161,7 @@ describe('createWatch', () => {
     let settle: (ok: boolean) => void = () => {}
     session = new Promise<boolean>((resolve) => (settle = resolve))
     close('end')
+    await vi.advanceTimersByTimeAsync(1000)
     watch.stop()
     settle(answer)
     await vi.advanceTimersByTimeAsync(60_000)
@@ -151,26 +170,55 @@ describe('createWatch', () => {
     expect(states.at(-1)).toBe('idle')
   })
 
-  it('ignores a late "not signed in" about an earlier stream', async () => {
-    session = false
+  it('asks at once on reconnectNow, and reconnects only with the answer', async () => {
+    let settle: (ok: boolean) => void = () => {}
+    session = new Promise<boolean>((resolve) => (settle = resolve))
     close('error')
-    watch.reconnectNow() // before the answer is in
-    await vi.advanceTimersByTimeAsync(60_000)
-    expect(FakeSource.all).toHaveLength(2)
-    expect(FakeSource.last.closed).toBe(false)
+    watch.reconnectNow()
     expect(asked).toBe(1)
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(FakeSource.all).toHaveLength(1)
+    settle(true)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(FakeSource.all).toHaveLength(2)
   })
 
-  it('keeps trying, more and more slowly, while the server cannot say whether the session holds', async () => {
+  it('does not reconnect on reconnectNow when nobody is signed in', async () => {
+    session = false
+    close('error')
+    watch.reconnectNow()
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(asked).toBe(3)
+    expect(FakeSource.all).toHaveLength(1)
+    expect(states.at(-1)).toBe('idle')
+  })
+
+  it('ignores a late "not signed in" from a question that was asked again', async () => {
+    let settle: (ok: boolean) => void = () => {}
+    session = new Promise<boolean>((resolve) => (settle = resolve))
+    close('error')
+    await vi.advanceTimersByTimeAsync(1000) // the question is on its way
+    session = true
+    watch.reconnectNow()
+    await vi.advanceTimersByTimeAsync(0)
+    settle(false)
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(asked).toBe(2)
+    expect(FakeSource.all).toHaveLength(2)
+    expect(FakeSource.last.closed).toBe(false)
+  })
+
+  it('keeps asking, more and more slowly, while the server cannot say whether the session holds', async () => {
     session = new Error('unreachable')
-    // Every stream fails at once, for five minutes.
-    for (let second = 0; second < 300; second++) {
-      if (!FakeSource.last.closed) close('error')
-      await vi.advanceTimersByTimeAsync(1000)
-    }
-    expect(FakeSource.all.length).toBeGreaterThan(10)
-    expect(FakeSource.all.length).toBeLessThan(20)
-    expect(asked).toBeLessThanOrEqual(FakeSource.all.length)
+    close('error')
+    await vi.advanceTimersByTimeAsync(300_000)
+    expect(asked).toBeGreaterThan(10)
+    expect(asked).toBeLessThan(20)
+    // Not knowing who is signed in, it opens no stream.
+    expect(FakeSource.all).toHaveLength(1)
+    session = true
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect(FakeSource.all).toHaveLength(2)
   })
 
   it('reports a gap and ignores streams it has left', async () => {
@@ -180,6 +228,7 @@ describe('createWatch', () => {
     old.onerror?.()
     await vi.advanceTimersByTimeAsync(0)
     watch.reconnectNow()
+    await vi.advanceTimersByTimeAsync(0)
     expect(FakeSource.all).toHaveLength(2)
     old.emit('change', change(3))
     old.onerror?.()
