@@ -100,6 +100,8 @@ below 1.0, a minor version can break things; such changes are marked.
   tooltip of `RelativeTime`. `formatTime` and `Timestamp` with `format="time"`
   write a dash and no longer the hour of midnight UTC. Relative times still
   count from midnight UTC.
+- Fixed: a day that does not exist, such as `2026-02-31`, is a dash in every
+  format and every browser. Chromium and Firefox wrote it as 3 March.
 - Fixed: the long name of a row of a `Heatmap` wraps, in at most 40% of its
   width, instead of pushing the chart out of its container.
 - Fixed: the lines copied from `LogViewer` name a zone that is not the
