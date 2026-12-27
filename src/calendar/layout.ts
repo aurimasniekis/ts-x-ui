@@ -83,10 +83,17 @@ export interface Bar {
  */
 export function layoutBars(bars: readonly Bar[]): { rows: Map<string, number>; count: number } {
   const sorted = [...bars].sort((a, b) => a.start - b.start || b.end - b.start - (a.end - a.start) || a.id.localeCompare(b.id))
+  // Of each row only the bars that can still be in the way: mostly just the last.
   const taken: Bar[][] = []
   const rows = new Map<string, number>()
+  // With a start that is no number the starts do not rise, so nothing is forgotten.
+  const rising = !bars.some((b) => Number.isNaN(b.start))
   for (const b of sorted) {
-    let r = taken.findIndex((row) => row.every((o) => o.end <= b.start || b.end <= o.start))
+    let r = taken.findIndex((row) => {
+      // A bar that ended before this start ends before every later one too.
+      while (rising && row.length && row.at(-1)!.end <= b.start) row.pop()
+      return row.every((o) => o.end <= b.start || b.end <= o.start)
+    })
     if (r < 0) {
       r = taken.length
       taken.push([])
