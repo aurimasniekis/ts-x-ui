@@ -172,7 +172,7 @@ export function useDataTable<T extends RowData>(o: DataTableOptions<T>) {
   }, [layout.order, columns])
   // The layout only has what a person changed; the rest is what the column says.
   const visibility = React.useMemo(() => {
-    const out: Record<string, boolean> = Object.fromEntries(columns.filter((c) => c.hidden).map((c) => [c.id, false]))
+    const out: Record<string, boolean> = Object.fromEntries(columns.filter((c) => c.defaultHidden).map((c) => [c.id, false]))
     Object.assign(out, layout.visible)
     for (const c of columns) if (c.filterOnly) out[c.id] = false
     return out

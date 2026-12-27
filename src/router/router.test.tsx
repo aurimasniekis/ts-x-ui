@@ -3,6 +3,7 @@ import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it } from 'vitest'
 import { AppShell } from '../layouts/index.js'
+import { PageHeader } from '../layouts/page.js'
 import { isActive, NavLink, UnsavedChangesGuard, type Navigation } from '../navigation/index.js'
 import { routerDefaults } from './index.js'
 
@@ -188,6 +189,10 @@ describe('addresses with encoded characters', () => {
     }
   })
 
+  it('does not take an encoded slash for an encoded percent sign', () => {
+    expect(isActive('/guide/%2F', '/guide/%252F')).toBe(false)
+  })
+
   it('leaves a malformed `%` as it is', () => {
     expect(isActive('/guide/100%', '/guide/100%')).toBe(true)
     expect(isActive('/guide/%E9', '/guide/%E9')).toBe(true)
@@ -213,5 +218,30 @@ describe('addresses with encoded characters', () => {
     } finally {
       window.matchMedia = media
     }
+  })
+})
+
+describe('a child page', () => {
+  it('marks only its own crumb, and no link back to a parent', async () => {
+    const root = createRootRoute({ component: () => <Outlet /> })
+    const router = createRouter({
+      ...routerDefaults,
+      routeTree: root.addChildren([
+        createRoute({ getParentRoute: () => root, path: '/guide', component: () => <h1>Guide</h1> }),
+        createRoute({
+          getParentRoute: () => root,
+          path: '/guide/timeline',
+          component: () => <PageHeader title="Timeline" breadcrumbs={[{ label: 'Guide', to: '/guide' }, { label: 'Timeline' }]} back={{ to: '/guide', label: 'Guide' }} />,
+        }),
+      ]),
+      history: createMemoryHistory({ initialEntries: ['/guide/timeline'] }),
+    })
+    render(<RouterProvider router={router as never} />)
+    const crumbs = await screen.findByRole('navigation', { name: 'Breadcrumb' })
+    expect(crumbs.querySelectorAll('[aria-current]')).toHaveLength(1)
+    expect(within(crumbs).getByText('Timeline')).toHaveAttribute('aria-current', 'page')
+    const guide = screen.getAllByRole('link', { name: 'Guide' })
+    expect(guide).toHaveLength(2)
+    for (const link of guide) expect(link).not.toHaveAttribute('aria-current')
   })
 })
