@@ -18,7 +18,7 @@ const update = args.some((a) => /^(-u|--update-snapshots)/.test(a))
 const docker = (...a) => execFileSync('docker', a, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] }).trim()
 
 // The image has no pnpm.
-const run = `npx --yes ${pkg.packageManager} install --frozen-lockfile && exec node_modules/.bin/playwright test "$@"`
+const run = `npx --yes ${pkg.packageManager} install --frozen-lockfile && exec xvfb-run -a node_modules/.bin/playwright test "$@"`
 const staging = mkdtempSync(path.join(os.tmpdir(), 'ts-x-ui-e2e-'))
 // Ctrl-C ends the tests in the container; this script stays to remove it.
 process.on('SIGINT', () => {})
@@ -28,7 +28,7 @@ try {
   for (const file of files.split('\0')) if (file && existsSync(path.join(root, file))) cpSync(path.join(root, file), path.join(staging, file))
 
   // One architecture everywhere: ARM draws some pixels differently.
-  container = docker('create', '--platform', 'linux/amd64', '--init', '--shm-size=1g', '--env', 'CI', '--workdir', '/work', image, 'sh', '-c', run, 'e2e', ...args)
+  container = docker('create', '--platform', 'linux/amd64', '--init', '--shm-size=1g', '--env', 'CI', '--env', 'E2E_DISPLAY=1', '--workdir', '/work', image, 'sh', '-c', run, 'e2e', ...args)
   docker('cp', `${staging}/.`, `${container}:/work`)
   process.exitCode = spawnSync('docker', ['start', '--attach', container], { stdio: 'inherit' }).status ?? 1
 

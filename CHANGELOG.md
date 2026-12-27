@@ -5,6 +5,27 @@ below 1.0, a minor version can break things; such changes are marked.
 
 ## Unreleased
 
+### Breaking
+
+- **The page now always has its scrollbar**, so centred content no longer moves
+  sideways between short and long pages where scrollbars take room, also when a
+  dialog, drawer or menu opens. Toasts stay in place too. The styles set
+  `overflow-y: scroll` on `<body>`; an `overflow` of your own on `<body>` wins
+  over it. **Do not set `overflow` on `<html>`**, not even
+  `overflow-x: hidden` or `overflow-y: scroll`: `<body>` then scrolls by itself,
+  what is sticky does not stay, there is a second scrollbar track and in
+  Chromium the wheel no longer scrolls the page. Move such a line to `<body>`.
+  `<html data-scrollbar="auto">` gives back a scrollbar that only long pages
+  have. During development `ThemeProvider` warns in the console when `<html>`
+  has such an `overflow`.
+
+### Also
+
+- Fixed: a page with a `SplitLayout`, `WorkspaceLayout` or `EditorLayout` directly
+  in the shell scrolled by the space that `ShellMain` leaves below a page, on
+  phones too. In a wrapper of your own they scroll as before. A full-height
+  layout of your own gets the same with `data-fill`, and then has no empty
+  scrollbar track beside it either.
 - Fixed: live updates could reconnect without asking who is signed in, after a
   short time offline or when the question had failed. `RealtimeProvider` and
   `createWatch` now ask before every reconnect, and `RealtimeProvider` also
@@ -19,7 +40,6 @@ below 1.0, a minor version can break things; such changes are marked.
   good. It is now given up after 15 s, and at once when the browser is back
   online. `checkSession` gets an `AbortSignal` for this, and
   `createWatch` has `start({ askFirst: true })`.
-
 - Fixed: with `AuthProvider`, a change is made only for the user who asked for
   it. When another user is signed in by then, it fails with the `ApiError` code
   `user_changed` and `AuthProvider` starts afresh. This covers a change whose

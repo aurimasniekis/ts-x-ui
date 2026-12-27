@@ -89,7 +89,7 @@ export function SplitLayout({ list, detail, placeholder, listLabel, detailLabel,
   const mobile = useIsMobile()
   if (mobile) return <div className={className}>{detail ?? list}</div>
   return (
-    <div className={cn('flex h-[calc(100dvh-var(--shell-top,0px))] min-h-0', className)}>
+    <div data-fill="" className={cn('flex h-[calc(100dvh-var(--shell-top,0px))] min-h-0', className)}>
       <ResizablePanel label={listLabel} defaultWidth={listWidth} minWidth={240} saveAs={saveAs} className="border-r border-subtle">
         {list}
       </ResizablePanel>
@@ -103,7 +103,7 @@ export function SplitLayout({ list, detail, placeholder, listLabel, detailLabel,
 /** Up to three resizable columns: explorer, work area and inspector. The outer ones leave on narrow screens. */
 export function WorkspaceLayout({ explorer, children, inspector, saveAs = 'workspace', className }: { explorer?: React.ReactNode; children: React.ReactNode; inspector?: React.ReactNode; saveAs?: string; className?: string }) {
   return (
-    <div className={cn('flex h-[calc(100dvh-var(--shell-top,0px))] min-h-0', className)}>
+    <div data-fill="" className={cn('flex h-[calc(100dvh-var(--shell-top,0px))] min-h-0 max-md:[[data-bottom-bar]>&]:h-[calc(100dvh-var(--shell-top,0px)-var(--tabbar-height)-var(--shell-above-tabs,0px)-env(safe-area-inset-bottom))]', className)}>
       {explorer && (
         <ResizablePanel label="Explorer" saveAs={`${saveAs}.explorer`} className="border-r border-subtle bg-sidebar max-md:hidden">
           {explorer}
