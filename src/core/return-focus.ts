@@ -38,6 +38,19 @@ export const dialogPlaces = new WeakMap<Element, Place>()
 
 let contextOrigin: HTMLElement | null = null
 
+/** A Back or Forward that is being undone: the address it went to, and the page's own. */
+let undone: { from: string; to: string } | undefined
+
+/**
+ * For a router that holds back a Back or Forward: the address has changed before
+ * it can ask, and it goes back only afterwards. Call this before saying no, so
+ * that a dialog opened meanwhile still knows its page.
+ */
+export function undoingTraversal(): void {
+  const from = location.href
+  window.addEventListener('popstate', () => (undone = { from, to: location.href }), { once: true })
+}
+
 /** A context menu does not say what it belongs to, so this is asked when it opens. */
 export function rememberContextOrigin(): void {
   contextOrigin = focused()
@@ -68,6 +81,7 @@ const controller = (surface: Element) => (surface.id ? document.querySelector<HT
 
 /** The place to come back to, asked at the moment a dialog opens. */
 export function currentPlace(): Place | undefined {
+  undone = undefined
   let element = focused()
   // An item of a menu goes away with its menu: what opened the menu stays.
   for (let menu = element?.closest('[role=menu]'); menu; menu = element?.closest('[role=menu]')) {
@@ -111,10 +125,13 @@ const label = (el: Element) => (el.hasAttribute('aria-labelledby') ? '' : (el.ge
 function verb(control: Element, row: Element): string {
   let rest = label(control)
   const texts = document.createTreeWalker(row, NodeFilter.SHOW_TEXT)
+  const parts: string[] = []
   for (let text = texts.nextNode(); text; text = texts.nextNode()) {
     const part = text.textContent?.trim()
-    if (part && !control.contains(text)) rest = rest.split(part).join(' ')
+    if (part && !control.contains(text)) parts.push(part)
   }
+  // The longest first: the initials before a name are part of it, and would break it up.
+  for (const part of parts.sort((a, b) => b.length - a.length)) rest = rest.split(part).join(' ')
   return rest.replace(/\s+/g, ' ').trim()
 }
 
@@ -178,7 +195,8 @@ function watch(place: Place): void {
 export function returnFocus(place: Place): boolean {
   const { element, surface, before, href } = place
   // Somebody who is on another page by now has no use for what they left.
-  if (path(href) !== path(location.href)) return false
+  const on = undone?.from === href ? [href, undone.to] : [href]
+  if (!on.some((page) => path(page) === path(location.href))) return false
   const to = element.isConnected ? (focus(element) ? element : null) : nearby(place)
   if (to) {
     watch(placeOf(to, before, href))
