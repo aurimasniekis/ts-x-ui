@@ -20,6 +20,8 @@ jobs:
       - run: pnpm check
       - run: git diff --exit-code package.json # the exports are up to date
       - run: pnpm size
+      - name: A build with a service worker keeps its pages, scripts and styles
+        run: node scripts/verify-pwa.mjs
       - name: The package can be published, as release.yml does it
         run: |
           npm pkg set version=0.0.0-ci # npm refuses a version that exists, also in a dry run
