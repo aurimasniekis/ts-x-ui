@@ -236,7 +236,10 @@ room, so nothing looks different there.
   what is sticky does not stay, there is a second scrollbar track and in
   Chromium the wheel no longer scrolls the page. If it has to stay on `<html>`,
   use `data-scrollbar="auto"`. During development `ThemeProvider` warns about
-  this once in the console.
+  this once in the console. It looks only at the start, shortly after the page
+  has loaded.
+- Another library that locks scrolling with `overflow: hidden` on `<html>` makes
+  the sidebar and header of the shell jump while its overlay is open.
 - An `overflow` of your own on `<body>` wins. An application that scrolls inside
   its own boxes, with `body { overflow: hidden }`, has no track.
 - A fixed element of your own at the right edge can stay in place while the page
@@ -246,7 +249,9 @@ room, so nothing looks different there.
   pages have one, and centred content moves. It is about the scrollbar only;
   toasts and full-height layouts behave the same with it. Use it, for example,
   for a dark application in an iframe on a light page, where the empty track
-  would show as a light strip.
+  would show as a light strip. With an `overflow` on `<html>` it helps only in
+  part: an open dialog still moves what is sticky, and toasts move by the width
+  of the scrollbar.
 
 ## Another router
 

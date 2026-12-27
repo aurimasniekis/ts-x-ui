@@ -8,6 +8,7 @@ import { AuditDetail, AuditPage, AuditRenderersProvider, createAuditRenderers, t
 import { AuthProvider } from '../auth/index.js'
 import { CredentialList, credentialBody, restCredentials, type CredentialProvider } from '../credentials/index.js'
 import { JobsPage } from '../jobs/index.js'
+import { Toaster } from '../notifications/index.js'
 import { claudeCodeCommand, McpPage, mcpRemoteConfig } from '../mcp/index.js'
 import { AccessProvider, type Access } from '../permissions/index.js'
 import { PulsePage } from '../pulse/index.js'
@@ -488,6 +489,28 @@ describe('the other pages', () => {
     await user.click(await screen.findByRole('button', { name: /actions.*user\.created|user\.created.*actions/i }))
     await user.click(await screen.findByRole('menuitem', { name: 'Send again' }))
     await waitFor(() => expect(sent('POST', '/webhook-deliveries/d1/retry')).toHaveLength(1))
+  })
+
+  it.each([
+    ['delivered', { status: 'succeeded', response_status: 200, last_error: '' }, 'Chat answered with HTTP 200.'],
+    ['still waiting', { status: 'pending', response_status: 0, last_error: '' }, 'Not delivered yet. It is still waiting to be sent.'],
+    ['given up', { status: 'dead', response_status: 500, last_error: 'HTTP 500' }, 'The test to Chat failed: HTTP 500'],
+  ])('announces a test of a webhook that is %s', async (_, delivery, message) => {
+    const hook = { id: 'w1', name: 'Chat', url: 'https://x.example/hook', enabled: true, event_types: [], secret_hint: 'abcd', timeout_seconds: 10, max_attempts: 8, last_status: '', created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z' }
+    const { user } = setup(
+      <>
+        <WebhooksPage header="Starter" />
+        <Toaster />
+      </>, {
+      'GET /webhooks': () => [200, { items: [hook] }],
+      'POST /webhooks/w1/test': () => [200, delivery],
+      'GET /webhook-deliveries': () => [200, { items: [] }],
+      'GET /event-types': () => [200, { items: [] }],
+      'GET /settings/webhooks': () => [200, { allow_http: false, allowed_networks: [] }, '"1"'],
+    })
+    await user.click(await screen.findByRole('button', { name: /actions.*chat|chat.*actions/i }))
+    await user.click(await screen.findByRole('menuitem', { name: /send test/i }))
+    expect(await screen.findByText(message)).toBeInTheDocument()
   })
 
   it('matches event patterns as the server does', () => {

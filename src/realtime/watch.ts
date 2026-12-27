@@ -126,6 +126,8 @@ export function createWatch(o: WatchOptions) {
       answered(askLater)
       mine.abort()
     }, TIME_LIMIT)
+    // A question that is given up may never be answered, so its limit goes with it.
+    mine.signal.addEventListener('abort', () => clearTimeout(limit))
     o.checkSession(mine.signal).then(
       (ok) =>
         answered(() => {

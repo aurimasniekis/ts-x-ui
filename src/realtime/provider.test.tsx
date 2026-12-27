@@ -472,6 +472,27 @@ describe('RealtimeProvider inside AuthProvider', () => {
     expect(sources).toHaveLength(2)
   })
 
+  it('ignores a late answer of an adapter that does not heed the signal', async () => {
+    let late: ((me: Me) => void) | undefined
+    let hold = false
+    await start(undefined, () => {
+      if (!hold) return Promise.resolve(session[1] as Me)
+      hold = false
+      return new Promise<Me>((resolve) => (late = resolve))
+    })
+    hold = true
+    error()
+    await pass(1200)
+    act(() => void window.dispatchEvent(new Event('online')))
+    await pass(200)
+    expect(sources).toHaveLength(2)
+    await act(async () => late!(me('viewer')))
+    await pass(10_000)
+    expect(screen.getByText('user boss')).toBeInTheDocument()
+    expect(screen.getByLabelText('Draft')).toHaveValue('half written')
+    expect(sources).toHaveLength(2)
+  })
+
   it('asks who is signed in before it reconnects after a short time offline', async () => {
     await start()
     session = 'down'

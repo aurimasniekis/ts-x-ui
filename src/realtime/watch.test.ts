@@ -256,6 +256,15 @@ describe('createWatch', () => {
     expect(signals[0]!.aborted).toBe(true)
   })
 
+  it.each(['reconnectNow', 'stop'] as const)('leaves no time limit behind when a question is given up on %s', async (what) => {
+    session = new Promise<boolean>(() => {})
+    close('error')
+    await vi.advanceTimersByTimeAsync(1000)
+    watch[what]()
+    // After reconnectNow, that of the new question.
+    expect(vi.getTimerCount()).toBe(what === 'stop' ? 0 : 1)
+  })
+
   it('asks before it connects when started with askFirst', async () => {
     watch.stop()
     session = false

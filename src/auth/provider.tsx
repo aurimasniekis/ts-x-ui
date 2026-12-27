@@ -215,6 +215,8 @@ export function AuthProvider({ children, adapter: own, features, loginPath = '/s
           if (adapter.isExpired(e) || (e instanceof ApiError && e.status === 401)) return false
           throw e
         }
+        // An adapter may not heed the signal, and by now the answer is out of date.
+        signal?.throwIfAborted()
         if (stepFor(now) !== 'done') return false
         // Unless the session here changed while the answer was on its way.
         if (before && now.user && shown() === was && (now.user.id !== before || was?.user?.id !== before)) store(now)
