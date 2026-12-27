@@ -18,9 +18,21 @@ below 1.0, a minor version can break things; such changes are marked.
   `<html data-scrollbar="auto">` gives back a scrollbar that only long pages
   have. During development `ThemeProvider` warns in the console when `<html>`
   has such an `overflow`.
+- **Date and time fields count `step` from `min`, else from zero**, no longer from
+  the value they show, because their default value now stays empty. A value
+  between two steps, such as 09:10 with `step={900}` or a day with `step={7}`
+  that is no whole number of weeks after 1970-01-01, is now not valid: the browser
+  does not send a plain `<form>` with it, and the arrow keys step to other times.
+  Set `min` to count from a time or day of your own. A `ref` of yours that reads
+  `defaultValue` gets an empty string.
 
 ### Also
 
+- Added: `clearable` for `DateInput`, `TimeInput`, `DateTimeInput` and
+  `DateRangeInput`, a button that empties the field. It is off by default.
+- Fixed: the date and time fields could not be emptied by a picker whose "Reset"
+  sets the field back to its default value, as the one of iOS does. That "Reset"
+  now empties the field.
 - Fixed: a page with a `SplitLayout`, `WorkspaceLayout` or `EditorLayout` directly
   in the shell scrolled by the space that `ShellMain` leaves below a page, on
   phones too. In a wrapper of your own they scroll as before. A full-height
