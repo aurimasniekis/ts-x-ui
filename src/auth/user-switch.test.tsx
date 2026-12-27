@@ -5,6 +5,7 @@ import * as React from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { ApiProvider, createClient, createQueryClient, useAppMutation, useClient } from '../api/index.js'
 import { browserNavigation, NavigationProvider } from '../navigation/adapter.js'
+import { createReauth } from './reauth.js'
 import { AuthGuard, AuthProvider, goxAuth, LoginPage, useSession, type AuthAdapter, type Me } from './index.js'
 
 const user = (id: string): Me => ({ authenticated: true, limited: false, user: { id, username: id, name: id }, roles: [], permissions: [], two_factor_enabled: false, has_password: true, csrf_token: `t-${id}`, providers: [] })
@@ -162,4 +163,14 @@ it('shows the sign-in form on a sign-in page reached after the session ended', a
   expect(await screen.findByRole('button', { name: 'Sign in' })).toBeInTheDocument()
   expect(dialog()).not.toBeInTheDocument()
   expect(s.navigate).not.toHaveBeenCalled()
+})
+
+it('does not ask for a change that was refused only after the user changed', async () => {
+  const reauth = createReauth(() => 'password')
+  let refuse!: (e: Error) => void
+  const change = reauth.guard(() => new Promise((_, reject) => (refuse = reject)))
+  reauth.cancel()
+  refuse(new Error('reauth_required'))
+  await expect(change).rejects.toThrow('reauth_required')
+  expect(reauth.store.state).toBeNull()
 })
