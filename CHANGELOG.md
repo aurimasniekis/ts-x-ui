@@ -5,6 +5,12 @@ below 1.0, a minor version can break things; such changes are marked.
 
 ## Unreleased
 
+### Added
+
+- Groundwork for a timeline view in `/calendar`, with rows of anything and time
+  from left to right: the calculations only. Nothing new is exported, and no
+  application has anything to change.
+
 ### Fixed
 
 - **A dialog or drawer opened from a menu** gives the focus back to the menu's

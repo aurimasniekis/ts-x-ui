@@ -1,5 +1,6 @@
 import type * as React from 'react'
 import { browserZone, validZone, zoneFormat as fmt, zoneLabel } from '../core/time-zone.js'
+import { repeated } from '../core/zoned.js'
 import { addDays, DAY_MINUTES, dayStart, daysBetween, keyAt, parseHHMM, parseKey, weekday, type DateKey, type WeekStart } from './time.js'
 
 /** CalendarEvent is what the views draw. */
@@ -141,7 +142,26 @@ export const daysFrom = (first: DateKey, n: number) => Array.from({ length: n },
 export function eventLabel(i: Item, p: Prefs, startFirst = false): string {
   const e = i.event
   const when = i.bar ? (daysBetween(i.bar.from, i.bar.to) > 1 ? `${shortDate(i.bar.from)} to ${shortDate(addDays(i.bar.to, -1))}` : 'all day') : clockRange(i, p)
-  return [startFirst && !i.bar ? `${clock(i.startAt, p)} ${e.title}` : e.title, startFirst && !i.bar ? i.endAt > i.startAt && `until ${clock(i.endAt, p)}` : when, e.location, e.calendar, e.status && e.status !== 'confirmed' ? e.status : ''].filter(Boolean).join(', ')
+  return labelOf(e, startFirst && !i.bar ? `${clock(i.startAt, p)} ${e.title}` : e.title, startFirst && !i.bar ? i.endAt > i.startAt && `until ${clock(i.endAt, p)}` : when)
+}
+
+const labelOf = (e: CalendarEvent, title: string, when: string | false) => [title, when, e.location, e.calendar, e.status && e.status !== 'confirmed' ? e.status : ''].filter(Boolean).join(', ')
+
+/**
+ * The label on a timeline, where no column says the day and time passes evenly:
+ * the times also of a long event, the dates when it leaves its day, and the
+ * zone names when the clocks change inside it or show one of its times twice.
+ */
+export function timelineLabel(i: Item, p: Prefs): string {
+  const e = i.event
+  if (e.allDay) return eventLabel(i, p)
+  const { startAt, endAt } = i
+  const tz = p.timeZone
+  // The last instant of the event: one that ends at midnight stays in its day.
+  const leaves = keyAt(startAt, tz) !== keyAt(Math.max(startAt, endAt - 1), tz)
+  const zones = zoneLabel(startAt, tz) !== zoneLabel(endAt, tz) || repeated(startAt, tz) || repeated(endAt, tz)
+  const at = (t: number) => [leaves && shortDate(keyAt(t, tz)), clock(t, p), zones && zoneLabel(t, tz)].filter(Boolean).join(' ')
+  return labelOf(e, e.title, endAt > startAt ? `${at(startAt)} – ${at(endAt)}` : at(startAt))
 }
 
 export { DAY_MINUTES, zoneLabel }

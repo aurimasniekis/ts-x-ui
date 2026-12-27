@@ -1,0 +1,242 @@
+import { describe, expect, it } from 'vitest'
+import { itemsOf, prefsOf, timelineLabel, type CalendarEvent } from './model.js'
+import { inView, MARGIN, placeRow, placeRows, rowsInView, rowTops, tickStep, timelineDays, timelineTicks, type TimelineEvent, type TimeRange } from './timeline.js'
+import { dayStart } from './time.js'
+
+const HOUR = 3_600_000
+const VILNIUS = 'Europe/Vilnius'
+const day = (k: string, tz = 'UTC'): TimeRange => ({ from: dayStart(k, tz), to: dayStart(k, tz) + 24 * HOUR })
+const whole = (from: string, to: string, tz: string): TimeRange => ({ from: dayStart(from, tz), to: dayStart(to, tz) })
+const at = (h: number) => Date.UTC(2026, 0, 6) + h * HOUR
+const event = (id: string, from: number, to: number, row = 'a'): TimelineEvent => ({ id, row, title: id, start: at(from), end: at(to) })
+const place = (events: CalendarEvent[], minWidth = 24) => placeRow(itemsOf(events, 'UTC'), day('2026-01-06'), 100, minWidth)
+const ids = (spans: readonly { item: { id: string } }[]) => spans.map((s) => s.item.id)
+
+describe('ticks and days', () => {
+  it.each([
+    [200, 30],
+    [128, 30],
+    [120, 60],
+    [64, 60],
+    [40, 120],
+    [30, 180],
+    [12, 360],
+    [6, 720],
+    [3, 24 * 60],
+    [1, 7 * 24 * 60],
+    [0.01, 7 * 24 * 60],
+    [768, 5],
+    [256, 15],
+  ])('at %s px an hour are %s minutes apart', (hourWidth, minutes) => expect(tickStep(hourWidth)).toBe(minutes * 60_000))
+
+  const ticks = (range: TimeRange, timeZone: string, hourWidth = 64, hour12 = false) => timelineTicks(range, hourWidth, prefsOf({ timeZone, hour12 })).spans
+  const texts = (range: TimeRange, tz: string, hourWidth?: number) => ticks(range, tz, hourWidth).map((t) => t.text)
+
+  it('leaves out the tick at the end of the range', () => {
+    const all = ticks(day('2026-01-06'), 'UTC')
+    expect(all).toHaveLength(24)
+    expect([all[0]!.text, all.at(-1)!.text, all.at(-1)!.left]).toEqual(['00:00', '23:00', 23 * 64])
+  })
+
+  it('skips the hour that a day of 23 hours does not have', () => {
+    const range = whole('2026-03-29', '2026-03-30', VILNIUS)
+    const all = texts(range, VILNIUS)
+    expect(all).toHaveLength(23)
+    expect(all.slice(2, 5)).toEqual(['02:00', '04:00', '05:00'])
+    expect(timelineDays(range, 64, VILNIUS).spans).toEqual([{ day: '2026-03-29', left: 0, right: 23 * 64 }])
+  })
+
+  it('names the zone on both ticks of a repeated hour', () => {
+    const range = whole('2026-10-25', '2026-10-26', VILNIUS)
+    const all = texts(range, VILNIUS)
+    expect(all).toHaveLength(25)
+    expect(all.slice(2, 6)).toEqual(['02:00', '03:00 EEST', '03:00 EET', '04:00'])
+    expect(timelineDays(range, 64, VILNIUS).spans[0]!.right).toBe(25 * 64)
+    // Also when the range begins between the two.
+    expect(texts({ from: range.from + 4 * HOUR, to: range.to }, VILNIUS)[0]).toBe('03:00 EET')
+  })
+
+  it('follows a day of 24.5 hours', () => {
+    // Lord Howe Island turns its clocks back by half an hour.
+    const range = whole('2026-04-05', '2026-04-06', 'Australia/Lord_Howe')
+    expect(range.to - range.from).toBe(24.5 * HOUR)
+    expect(timelineDays(range, 128, 'Australia/Lord_Howe').spans[0]!.right).toBe(24.5 * 128)
+    const all = texts(range, 'Australia/Lord_Howe', 128)
+    expect(all.slice(2, 6)).toEqual(['01:00', expect.stringMatching(/^01:30 /), expect.stringMatching(/^01:30 /), '02:00'])
+    expect(all.at(-1)).toBe('23:30')
+  })
+
+  it('puts ticks on the clocks of a zone off by three quarters of an hour', () => {
+    const range = whole('2026-01-06', '2026-01-07', 'Asia/Kathmandu')
+    expect(ticks(range, 'Asia/Kathmandu').slice(0, 2).map((t) => [t.text, t.left])).toEqual([['00:00', 0], ['01:00', 64]])
+  })
+
+  it('writes 12-hour times, and dates from a day apart', () => {
+    expect(ticks(day('2026-01-06'), 'UTC', 64, true)[13]!.text).toBe('1 pm')
+    expect(texts(whole('2026-01-05', '2026-01-08', 'UTC'), 'UTC', 3)).toEqual(['Mon 5 Jan', 'Tue 6 Jan', 'Wed 7 Jan'])
+  })
+
+  it('cuts the first and last day to the range', () => {
+    expect(timelineDays({ from: at(12), to: at(30) }, 10, 'UTC').spans).toEqual([
+      { day: '2026-01-06', left: 0, right: 120 },
+      { day: '2026-01-07', left: 120, right: 180 },
+    ])
+  })
+
+  it('leaves out a day that the zone skipped', () => {
+    const days = timelineDays(whole('2011-12-29', '2012-01-01', 'Pacific/Apia'), 10, 'Pacific/Apia').spans
+    expect(days.map((d) => d.day)).toEqual(['2011-12-29', '2011-12-31'])
+  })
+})
+
+describe('placement', () => {
+  it('cuts events at both edges and leaves out those outside', () => {
+    const row = place([event('before', -5, 0), event('early', -2, 1), event('late', 23, 26), event('over', -1, 25), event('after', 24, 25)])
+    expect(row.spans.map((s) => [s.item.id, s.left, s.right, s.cutStart, s.cutEnd])).toEqual([
+      ['early', 0, 100, true, false],
+      ['over', 0, 2400, true, true],
+      ['late', 2300, 2400, false, true],
+    ])
+  })
+
+  it('gives short events the least width, and lanes by the drawn width', () => {
+    const row = place([event('a', 1, 1), event('b', 1.125, 1.15), event('c', 1.3, 2), event('end', 23.9, 24), event('zero', 0, 0)])
+    expect(row.spans.map((s) => [s.item.id, s.left, s.right, s.lane])).toEqual([
+      ['zero', 0, 24, 0],
+      ['a', 100, 124, 0],
+      ['b', 112.5, 136.5, 1],
+      ['c', 130, 200, 0],
+      ['end', 2376, 2400, 0],
+    ])
+    expect(row.lanes).toBe(2)
+  })
+
+  it('lets events that touch share a lane', () => expect(place([event('a', 1, 2), event('b', 2, 3)]).lanes).toBe(1))
+
+  it('covers whole days with an all-day event', () => {
+    const row = placeRow(itemsOf([{ id: 'a', title: 'a', allDay: true, start: '2026-10-25', end: '2026-10-26' }], VILNIUS), whole('2026-10-24', '2026-10-27', VILNIUS), 10, 24)
+    expect([row.spans[0]!.left, row.spans[0]!.right]).toEqual([240, 490])
+  })
+
+  it('keeps the rows in their order, with empty ones, and leaves out unknown rows', () => {
+    const rows = placeRows([{ id: 'b' }, { id: 'a' }, { id: 'none' }], [event('1', 1, 2), event('2', 1, 2, 'b'), event('3', 1, 2, 'b'), event('4', 1, 2, 'gone')], 'UTC', day('2026-01-06'), 100, 24)
+    expect(rows.map((r) => [ids(r.spans), r.lanes])).toEqual([
+      [['2', '3'], 2],
+      [['1'], 1],
+      [[], 0],
+    ])
+  })
+})
+
+describe('what is in view', () => {
+  const row = place([event('long', 0, 20), event('a', 1, 2), event('b', 5, 6), event('c', 10, 11), event('d', 22, 23)])
+
+  it('finds an event longer than the view, which began before it', () => {
+    expect(ids(inView(row, 800, 100, 0))).toEqual(['long'])
+    expect(ids(inView(row, 950, 100, 0))).toEqual(['long', 'c'])
+  })
+
+  it('takes what overlaps an edge, not what only touches it', () => {
+    expect(ids(inView(row, 200, 300, 0))).toEqual(['long'])
+    expect(ids(inView(row, 199, 302, 0))).toEqual(['long', 'a', 'b'])
+  })
+
+  it('takes a little more on each side', () => {
+    expect(ids(inView(row, 200 + MARGIN - 1, 100))).toEqual(['long', 'a', 'b'])
+    expect(ids(inView(row, 200 + MARGIN, 100))).toEqual(['long', 'b'])
+  })
+
+  it('works at both ends and on nothing', () => {
+    expect(ids(inView(row, 0, 100, 0))).toEqual(['long'])
+    expect(ids(inView(row, 2250, 150, 0))).toEqual(['d'])
+    expect(inView(row, 2400, 100, 0)).toEqual([])
+    expect(inView(place([]), 0, 100)).toEqual([])
+  })
+
+  it.each([
+    ['23', '2026-03-29', 23],
+    ['25', '2026-10-25', 25],
+  ])('gives the ticks, events and days of a range of %s hours', (_, key, hours) => {
+    const range = whole(key, key.replace(/..$/, (d) => String(Number(d) + 1)), VILNIUS)
+    const prefs = prefsOf({ timeZone: VILNIUS })
+    const ticks = timelineTicks(range, 100, prefs)
+    const end = inView(ticks, hours * 100 - 250, 250, 0)
+    expect(end.map((t) => t.text)).toEqual(['22:00', '23:00'])
+    expect(end.at(-1)!.left).toBe((hours - 1) * 100)
+    expect(inView(ticks, 0, 250, 0).map((t) => t.text)).toEqual(['01:00', '02:00'])
+    const all = placeRow(itemsOf([{ id: 'all', title: 'all', start: range.from, end: range.to }], VILNIUS), range, 100, 24)
+    expect(ids(inView(all, hours * 100 - 1, 500, 0))).toEqual(['all'])
+    expect(inView(timelineDays(range, 100, VILNIUS), 1000, 100).map((d) => d.day)).toEqual([key])
+  })
+
+  it('finds rows of different heights', () => {
+    const tops = rowTops([{ lanes: 1 }, { lanes: 3 }, { lanes: 0 }, { lanes: 1 }], 30, 2)
+    // The empty row is as high as a row of one lane.
+    expect(tops).toEqual([0, 32, 124, 156, 188])
+    expect(rowsInView(tops, 0, 32, 0)).toEqual({ first: 0, end: 1 })
+    expect(rowsInView(tops, 40, 50, 0)).toEqual({ first: 1, end: 2 })
+    expect(rowsInView(tops, 123, 2, 0)).toEqual({ first: 1, end: 3 })
+    expect(rowsInView(tops, 156, 500, 0)).toEqual({ first: 3, end: 4 })
+    expect(rowsInView(tops, 500, 100, 0)).toEqual({ first: 4, end: 4 })
+    expect(rowsInView(tops, 130, 10, 100)).toEqual({ first: 0, end: 4 })
+    expect(rowsInView(rowTops([], 30), 0, 100)).toEqual({ first: 0, end: 0 })
+  })
+
+  it('finds rows of one height', () => {
+    const rows = { count: 100, height: 40 }
+    expect(rowsInView(rows, 0, 400, 0)).toEqual({ first: 0, end: 10 })
+    expect(rowsInView(rows, 399, 2, 0)).toEqual({ first: 9, end: 11 })
+    expect(rowsInView(rows, 400, 400)).toEqual({ first: 5, end: 25 })
+    expect(rowsInView(rows, 3900, 400, 0)).toEqual({ first: 97, end: 100 })
+    expect(rowsInView(rows, 9000, 400, 0)).toEqual({ first: 100, end: 100 })
+    expect(rowsInView({ count: 0, height: 40 }, 0, 400)).toEqual({ first: 0, end: 0 })
+  })
+
+  it('works out a step of a scroll over 120 rows of 40 events in under 5 ms', () => {
+    const rows = Array.from({ length: 120 }, (_, r) => ({ id: `${r}` }))
+    const events = rows.flatMap((r) => Array.from({ length: 40 }, (_, i) => event(`${r.id}-${i}`, i * 0.6, i * 0.6 + (i % 7 ? 0.5 : 4), r.id)))
+    const range = day('2026-01-06')
+    const placed = placeRows(rows, events, 'UTC', range, 120, 24)
+    const tops = rowTops(placed, 32, 4)
+    const ticks = timelineTicks(range, 120, prefsOf({ timeZone: 'UTC' }))
+    const days = timelineDays(range, 120, 'UTC')
+
+    const steps = 200
+    let drawn = 0
+    const began = performance.now()
+    for (let n = 0; n < steps; n++) {
+      const x = (n / steps) * 2000
+      const { first, end } = rowsInView(tops, (n / steps) * tops.at(-1)!, 800)
+      for (const r of placed.slice(first, end)) drawn += inView(r, x, 1200).length
+      drawn += inView(ticks, x, 1200).length + inView(days, x, 1200).length
+    }
+    expect((performance.now() - began) / steps).toBeLessThan(5)
+    expect(drawn).toBeGreaterThan(0)
+  })
+})
+
+describe('the label', () => {
+  const label = (start: string, end: string, more: Partial<CalendarEvent> = {}) =>
+    timelineLabel(itemsOf([{ id: 'a', title: 'Run', start, end, ...more }], VILNIUS)[0]!, prefsOf({ timeZone: VILNIUS }))
+
+  it('gives the times within a day, also until midnight', () => {
+    expect(label('2026-01-06T09:00+02:00', '2026-01-06T10:30+02:00', { location: 'Hall', status: 'tentative' })).toBe('Run, 09:00 – 10:30, Hall, tentative')
+    expect(label('2026-01-06T22:00+02:00', '2026-01-07T00:00+02:00')).toBe('Run, 22:00 – 00:00')
+    expect(label('2026-01-06T09:00+02:00', '2026-01-06T09:00+02:00')).toBe('Run, 09:00')
+  })
+
+  it('gives the dates over midnight, also of a long event', () => {
+    expect(label('2026-01-06T23:00+02:00', '2026-01-07T00:30+02:00')).toBe('Run, Tue 6 Jan 23:00 – Wed 7 Jan 00:30')
+    expect(label('2026-01-06T09:00+02:00', '2026-01-07T11:00+02:00')).toBe('Run, Tue 6 Jan 09:00 – Wed 7 Jan 11:00')
+  })
+
+  it('names the zones over a repeated hour and a change of the clocks', () => {
+    expect(label('2026-10-25T03:30+03:00', '2026-10-25T03:30+02:00')).toBe('Run, 03:30 EEST – 03:30 EET')
+    expect(label('2026-10-25T03:10+02:00', '2026-10-25T03:20+02:00')).toBe('Run, 03:10 EET – 03:20 EET')
+    expect(label('2026-03-29T02:00+02:00', '2026-03-29T05:00+03:00')).toBe('Run, 02:00 EET – 05:00 EEST')
+  })
+
+  it('says an all-day event as the calendar does', () => {
+    expect(label('2026-01-06', '2026-01-08', { allDay: true })).toBe('Run, Tue 6 Jan to Wed 7 Jan')
+  })
+})

@@ -4,7 +4,7 @@
  * uPlot's own do this with `tzDate`, but a day tick then lands an hour off
  * midnight when the clocks change between the start of the axis and that day.
  */
-import { addDays, DAY, dateKey, instantOf, keyAt, parseKey, utcOf, zoned } from '../core/zoned.js'
+import { addDays, DAY, dateKey, instantOf, keyAt, parseKey, utcOf, zoned } from './zoned.js'
 
 /** The room two ticks need where a change of the clocks brings them together, in px. */
 const ROOM = 44
