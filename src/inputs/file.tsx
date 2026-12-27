@@ -4,6 +4,8 @@ import { cn } from '../core/cn.js'
 import { formatBytes } from '../core/format.js'
 import { errorMessage } from '../api/client.js'
 import { useClient } from '../api/context.js'
+import { SessionUserContext } from '../api/session-user.js'
+import { announceUserChanged, userChanged } from '../api/user-changed.js'
 import { Button, IconButton } from '../components/button.js'
 import { Progress } from '../components/feedback.js'
 import type { ControlProps } from './lists.js'
@@ -53,9 +55,18 @@ export function useUploads<T = unknown>(options: UploadsOptions<T>) {
   React.useEffect(() => {
     latest.current = options
   })
+  const sessionUser = React.useContext(SessionUserContext)
+  // Who added each file: it is not sent for somebody else.
+  const owners = React.useRef(new Map<string, string | undefined>())
+  // The list left the page: what still waits is not sent.
+  const gone = React.useRef(false)
   React.useEffect(() => {
+    gone.current = false
     const all = running.current
-    return () => all.forEach((c) => c.abort())
+    return () => {
+      gone.current = true
+      all.forEach((c) => c.abort())
+    }
   }, [])
 
   const update = React.useCallback((fn: (all: UploadItem<T>[]) => UploadItem<T>[]) => {
@@ -66,9 +77,17 @@ export function useUploads<T = unknown>(options: UploadsOptions<T>) {
 
   const start = React.useCallback(() => {
     const { upload, concurrency = 3 } = latest.current
+    if (gone.current) return
     for (const item of list.current) {
       if (running.current.size >= concurrency) return
       if (item.status !== 'waiting' || running.current.has(item.id)) continue
+      const owner = owners.current.get(item.id)
+      const now = sessionUser()
+      if (owner !== undefined && now !== undefined && owner !== now) {
+        patch(item.id, { status: 'failed', error: userChanged().message })
+        announceUserChanged()
+        continue
+      }
       const ctl = new AbortController()
       running.current.set(item.id, ctl)
       patch(item.id, { status: 'uploading', progress: 0, error: undefined })
@@ -85,20 +104,22 @@ export function useUploads<T = unknown>(options: UploadsOptions<T>) {
           start()
         })
     }
-  }, [patch])
+  }, [patch, sessionUser])
 
   const add = React.useCallback(
     (files: Iterable<File>) => {
       const { accept, maxSize, multiple, manual } = latest.current
       const next = [...files].slice(0, multiple ? undefined : 1).map((file): UploadItem<T> => {
         const error = refusal(file, { accept, maxSize })
-        return { id: `f${nextId++}`, file, status: error ? 'failed' : 'waiting', progress: 0, error }
+        const id = `f${nextId++}`
+        owners.current.set(id, sessionUser())
+        return { id, file, status: error ? 'failed' : 'waiting', progress: 0, error }
       })
       if (!multiple) running.current.forEach((c) => c.abort())
       update((all) => (multiple ? [...all, ...next] : next))
       if (!manual) start()
     },
-    [start, update],
+    [start, update, sessionUser],
   )
   const remove = React.useCallback(
     (id: string) => {

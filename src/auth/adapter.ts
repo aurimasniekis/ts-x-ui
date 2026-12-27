@@ -117,7 +117,7 @@ export function goxAuth(client: BaseClient): AuthAdapter {
   const post = <T>(path: string, body?: unknown, query?: Record<string, string>) => client.request<T>(path, { method: 'POST', body, query })
   /** Every answer that describes the session brings the token that the next change needs. */
   const take = <T extends Me | undefined>(me: T): T => {
-    if (me?.csrf_token) client.setCSRFToken(me.csrf_token)
+    if (me?.csrf_token) client.setCSRFToken(me.csrf_token, me.user?.id)
     return me
   }
   const confirmed = (c: Confirmation) => {

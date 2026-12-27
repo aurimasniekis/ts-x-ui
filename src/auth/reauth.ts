@@ -16,14 +16,15 @@ export interface Reauth {
   store: Store<ReauthRequest | null>
   /** Runs a request. When the server wants a recent sign-in, asks for the password and, if that is not enough, for the second factor, then repeats it. */
   guard: MutationGuard
-  /** Gives up what is being asked, and repeats nothing that was started until now: somebody else is here. */
-  cancel: () => void
+  /** Gives up what is being asked, and repeats nothing that was started until now: somebody else is here. A change that was waiting fails with `reason`, or with the server's answer. */
+  cancel: (reason?: Error) => void
 }
 
 /** createReauth makes the guard of a provider. `kindOf` says why a request was refused. */
 export function createReauth(kindOf: (error: unknown) => ReauthKind | undefined): Reauth {
   const store = new Store<ReauthRequest | null>(null)
   let turn = 0
+  let why: Error | undefined
   const ask = (kind: ReauthKind) =>
     new Promise<boolean>((resolve) => {
       const before = store.state
@@ -39,7 +40,8 @@ export function createReauth(kindOf: (error: unknown) => ReauthKind | undefined)
     })
   return {
     store,
-    cancel: () => {
+    cancel: (reason) => {
+      why = reason
       turn++
       store.state?.settle(false)
     },
@@ -51,7 +53,9 @@ export function createReauth(kindOf: (error: unknown) => ReauthKind | undefined)
         } catch (e) {
           const kind = kindOf(e)
           // Asked again after the answer: it may have been cancelled meanwhile.
-          if (!kind || asked === 2 || mine !== turn || !(await ask(kind)) || mine !== turn) throw e
+          if (!kind || asked === 2) throw e
+          if (mine === turn && (await ask(kind)) && mine === turn) continue
+          throw mine === turn ? e : (why ?? e)
         }
       }
     },
