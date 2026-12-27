@@ -247,6 +247,38 @@
     background-color: var(--bg-canvas);
     overscroll-behavior: none;
   }
+  /*
+   * The page has its scrollbar also when it is short, so nothing centred moves
+   * between pages. Not scrollbar-gutter: WebKit ignores it for styled scrollbars,
+   * and the empty gutter stays bright beside the shade of a dialog.
+   * `<html data-scrollbar="auto">` turns all of this off.
+   */
+  @media screen {
+    html:not([data-scrollbar='auto']) {
+      overflow-y: scroll;
+    }
+    /* A layout that fills the screen is the page itself: no empty track beside it. */
+    html:not([data-scrollbar='auto']):has(main > [data-fill], #root > [data-fill], body > [data-fill]) {
+      overflow-y: auto;
+      /* Firefox keeps the scrollbar it has, unless the box is made anew. */
+      display: flow-root;
+    }
+    /* The scroll lock of dialogs and menus: with an overflow on html, that of
+       body no longer reaches the page. The lock's own margin on body keeps the
+       content where the scrollbar was. A body that scrolled by itself would let
+       go of what is sticky. */
+    html:not([data-scrollbar='auto']):has(> body[data-scroll-locked]) {
+      overflow-y: hidden !important;
+    }
+    html:not([data-scrollbar='auto']) body[data-scroll-locked] {
+      overflow: visible !important;
+    }
+    /* Toasts are fixed at the right edge, which moves while the page is locked. */
+    body[data-scroll-locked] [data-sonner-toaster] {
+      /* Sonner's own sheet is not in a layer, and sets the margin. */
+      margin-right: var(--removed-body-scroll-bar-size, 0px) !important;
+    }
+  }
   body,
   [data-theme] {
     color: var(--text-primary);

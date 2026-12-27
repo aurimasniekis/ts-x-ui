@@ -211,11 +211,31 @@ marked on those addresses too. An address may be written encoded
 
 `DetailLayout` spaces its sections itself, so they need no wrapper. A child's own bottom margin replaces that gap, larger or smaller, so `Page.Section` keeps its own margin. Its aside has the same gap.
 
+`SplitLayout`, `WorkspaceLayout` and `EditorLayout` fill the screen. Put one
+directly in `AppShell` (or `main`), without a wrapper: then the page does not
+scroll and has no empty track beside it. Use `data-fill` on a full-height
+layout of your own for the same.
+
 `ResizablePanel` keeps its width under `saveAs` and is operated with the pointer
 or the arrow keys.
 
 `NotFoundPage`, `ForbiddenPage`, `MaintenancePage`, `ServerErrorPage` and
 `ErrorBoundary` cover the rest.
+
+## Scrollbars
+
+Where scrollbars take room, a centred page would move sideways between a short
+and a long page. So the page (`<html>`) always has its scrollbar, also on sign-in
+and other pages without the shell. While a dialog, drawer or menu locks
+scrolling, a margin takes the place of the scrollbar. Scrollbars that float over
+the page, as on phones, look and behave as before.
+
+- A fixed element of your own at the right edge can stay in place while the page
+  is locked: `right: var(--removed-body-scroll-bar-size, 0px)`, added to its own
+  distance. Toasts do this already.
+- `<html data-scrollbar="auto">` turns all of it off, and the scrollbar comes and
+  goes as the browser does it. Do this rather than setting `overflow` on `html`,
+  which would break the scroll lock.
 
 ## Another router
 

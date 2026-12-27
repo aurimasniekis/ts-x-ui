@@ -1,0 +1,125 @@
+import type { Page } from '@playwright/test'
+import { expect, test } from './helpers'
+
+// Nothing moves sideways when a scrollbar comes or goes. These tests need
+// scrollbars that take room, which headless browsers hide: see the projects in
+// playwright.config.ts.
+
+test.skip(({ browserName, headless }) => browserName === 'firefox' && headless && !process.env.CI, 'headless Firefox hides every scrollbar: use pnpm e2e:linux')
+
+async function open(page: Page, address: string, browserName: string) {
+  await page.goto(address)
+  // WebKit on Linux has overlay scrollbars only, unless the page styles them.
+  await expect(page.locator('#main')).toBeVisible()
+  if (browserName === 'webkit') {
+    await page.addStyleTag({ content: '* { scrollbar-width: auto; scrollbar-color: auto } ::-webkit-scrollbar { width: 10px } ::-webkit-scrollbar-thumb { background: gray }' })
+    // WebKit keeps the scrollbar that the page has until it gets a new one.
+    await page.evaluate(() => {
+      const root = document.documentElement
+      root.style.overflowY = 'hidden'
+      void root.offsetWidth
+      root.style.overflowY = ''
+    })
+  }
+  await page.evaluate(() => document.fonts.ready)
+}
+
+/** With reduced motion every change still takes a transition of 1 ms, so it waits for those. */
+const measure = (page: Page) =>
+  page.evaluate(async () => {
+    await Promise.all(document.getAnimations().map((a) => (a instanceof CSSTransition ? a.finished.catch(() => {}) : null)))
+    const box = (selector: string) => document.querySelector(selector)?.getBoundingClientRect()
+    return {
+      sidebar: box('[data-part=sidebar]')?.width,
+      title: box('h1')?.x,
+      centred: box('[data-testid=centred]')?.x,
+      main: box('#main')?.width,
+      scrolled: window.scrollY,
+    }
+  })
+
+/** The room that the scrollbar of the page takes. */
+const room = (page: Page) => page.evaluate(() => window.innerWidth - document.documentElement.clientWidth)
+
+/** Opens each overlay and compares the page with what it was before. */
+async function overlaysMoveNothing(page: Page) {
+  const before = await measure(page)
+  for (const [name, role] of [['Dialog', 'dialog'], ['Drawer', 'dialog'], ['Menu', 'menu']] as const) {
+    await page.getByRole('button', { name, exact: true }).click()
+    await expect(page.getByRole(role)).toBeVisible()
+    await expect(page.locator('body')).toHaveAttribute('data-scroll-locked')
+    expect(await measure(page), `with the ${name.toLowerCase()} open`).toEqual(before)
+    await page.keyboard.press('Escape')
+    await expect(page.locator('body')).not.toHaveAttribute('data-scroll-locked')
+    expect(await measure(page), `after the ${name.toLowerCase()} closed`).toEqual(before)
+  }
+}
+
+for (const width of [1280, 2000, 2560]) {
+  test.describe(`at ${width} px`, () => {
+    test.use({ viewport: { width, height: 860 } })
+
+    for (const dir of ['ltr', 'rtl']) {
+      test(`short and long pages and their overlays move nothing, ${dir}`, async ({ page, browserName }) => {
+        const seen = []
+        for (const show of ['long', 'short']) {
+          await open(page, `/screens/frame?show=${show}`, browserName)
+          await page.evaluate((d) => (document.documentElement.dir = d), dir)
+          if (show === 'long') expect(await room(page), 'the scrollbar takes room').toBeGreaterThan(0)
+          seen.push(await measure(page))
+          await overlaysMoveNothing(page)
+        }
+        expect(seen[1]).toEqual(seen[0])
+      })
+    }
+
+    test('a page with only a full-height layout does not scroll and has no empty strip', async ({ page, browserName }) => {
+      for (const address of ['split', 'split&header=1', 'workspace', 'workspace&header=1']) {
+        await open(page, `/screens/frame?show=${address}`, browserName)
+        const size = await page.evaluate(() => {
+          const page = document.documentElement
+          return { down: page.scrollHeight - page.clientHeight, strip: window.innerWidth - page.clientWidth, right: window.innerWidth - document.querySelector('[data-fill]')!.getBoundingClientRect().right }
+        })
+        expect(size, address).toEqual({ down: 0, strip: 0, right: 0 })
+        await overlaysMoveNothing(page)
+      }
+      // The scrollbar is back on the next page, without loading anew.
+      await page.getByRole('link', { name: 'Home', exact: true }).click()
+      await expect(page.getByRole('heading', { name: 'Frame' })).toBeVisible()
+      expect(await room(page)).toBeGreaterThan(0)
+    })
+  })
+}
+
+test('a locked page keeps its place, what is sticky and its toasts', async ({ page, browserName }) => {
+  await open(page, '/screens/frame?show=long&header=1', browserName)
+  await page.getByRole('button', { name: 'Toast' }).click()
+  const toast = page.locator('[data-sonner-toast]')
+  await expect(toast).toBeVisible()
+  await page.evaluate(() => window.scrollTo(0, 400))
+  const places = async () => [(await toast.boundingBox())!.x, (await page.locator('[data-shell] > [data-part=header]').boundingBox())!.y, (await page.locator('[data-part=sidebar]').boundingBox())!.y, await page.evaluate(() => window.scrollY)]
+  // A toast slides in.
+  await expect.poll(async () => (await toast.boundingBox())!.y).toBeLessThan(800)
+  await page.waitForTimeout(500)
+  const before = await places()
+  await page.getByRole('button', { name: 'Dialog', exact: true }).click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await page.mouse.move(400, 700)
+  await page.mouse.wheel(0, 300)
+  await page.waitForTimeout(200)
+  expect(await places()).toEqual(before)
+})
+
+test('pages without the shell have the same scrollbar', async ({ page, browserName }) => {
+  await open(page, '/screens/frame?show=long', browserName)
+  const taken = await room(page)
+  await open(page, '/screens/login', browserName)
+  expect(await room(page)).toBe(taken)
+})
+
+test('an application can turn it off', async ({ page, browserName }) => {
+  await open(page, '/screens/frame', browserName)
+  expect(await room(page)).toBeGreaterThan(0)
+  await page.evaluate(() => document.documentElement.setAttribute('data-scrollbar', 'auto'))
+  expect(await room(page)).toBe(0)
+})

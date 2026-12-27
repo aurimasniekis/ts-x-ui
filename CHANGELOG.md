@@ -5,6 +5,12 @@ below 1.0, a minor version can break things; such changes are marked.
 
 ## Unreleased
 
+- **The page now always has its scrollbar**, so centred content no longer moves
+  sideways between short and long pages where scrollbars take room, also when a
+  dialog, drawer or menu opens. Toasts stay in place too.
+  `<html data-scrollbar="auto">` turns this off.
+- Fixed: a page with a `SplitLayout`, `WorkspaceLayout` or `EditorLayout` directly
+  in the shell scrolled by the space that `ShellMain` leaves below a page.
 - Fixed: when another user was signed in after a refetch of the session, parts
   of what the first user had loaded could stay. `AuthProvider` now drops it
   however the new user is found out.

@@ -12,6 +12,11 @@ pnpm size              # what kinds of applications download (after a build)
 pnpm verify:consumer   # packs the library and uses it in a new application
 ```
 
+`e2e/scrollbar.spec.ts` runs in Chromium, Firefox and WebKit with scrollbars
+that take room, so `pnpm e2e` needs all three (`pnpm exec playwright install`).
+Firefox hides scrollbars in headless mode: `pnpm e2e` skips its tests, and
+`pnpm e2e:linux` runs them with a virtual display.
+
 ### Pictures
 
 Text is drawn differently on each system, so each has its own pictures in
