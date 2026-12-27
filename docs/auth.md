@@ -35,7 +35,9 @@ It does not cover:
 - a function that sends several requests: each is checked for who is signed in when it starts, so the later ones can be made for the next user;
 - a client that `AuthProvider` does not have, such as a second `createClient`, and an application without `AuthProvider`;
 - a refused CSRF token when the server's answer at `csrfPath` has no `user.id`, or when the adapter never gives that ID to `setCSRFToken`: the change is repeated with the new token. See [other servers](#other-servers);
-- a change that was already sent.
+- a change that was already sent;
+- a rollback of your own: the `onError` of a plain `useMutation` with an optimistic update still runs when the change is refused, and can put data of the user before back into the cache. Invalidate the query in `onSettled`;
+- a mutation that was saved to storage and is resumed in a page loaded for another user: the page sees no change of user, so it is sent.
 
 A `Reauth` of your own, from `createReauth`, has `cancel()`: it gives up the open question, and no change started before is repeated.
 
@@ -88,6 +90,8 @@ const adapter = useMemo(() => ({
 Leave out `info`, `setup` and `completeSetup` when the server does not have them. Keep the adapter stable.
 
 An adapter of your own names whose the CSRF token is: `client.setCSRFToken(me.csrf_token, me.user?.id)`, with the same ID as `me.user.id` and as the `user.id` that the client reads at `csrfPath`. Without the ID, a change that the server refuses for its token is repeated whoever is signed in by then.
+
+An adapter that spreads `goxAuth` keeps the `user.id` of `/auth/me`, because `goxAuth` names the token with it. With another ID, the first change after every new token is refused for the same user.
 
 ## The user's own pages
 
