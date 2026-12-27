@@ -40,7 +40,9 @@ the same tab. One that another tab's renewals outrun twice counts as an ended
 session, also a change with a key.
 
 A change needs the user's ID for this, as above. Without it, or with
-`csrfPath: false`, the refusal counts as an ended session.
+`csrfPath: false`, the refusal counts as an ended session. With `AuthProvider`
+and a `csrfPath`, a refusal because the session was renewed fails with
+`session_renewed` and the page stays.
 
 `useAppMutation` adds a success toast, an error toast, invalidation and the
 question for the password when the server asks for it. `QueryBoundary` shows the

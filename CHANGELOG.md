@@ -22,7 +22,8 @@ below 1.0, a minor version can break things; such changes are marked.
   the value shown. A value between two steps, such as 09:10 with `step={900}` or
   a day with `step={7}` that is no whole number of weeks after 1970-01-01, is now
   not valid: the browser does not send a plain `<form>` with it, and the arrow
-  keys step to other times.
+  keys step to other times. For 09:10 with `step={900}`, set `min="00:10"`:
+  then 09:10 is one of the steps.
 - **Remove `defaultValue` from `DateInput`, `TimeInput`, `DateTimeInput` and
   their form fields**: the types no longer take it, use `value`. The default
   value of the input now stays empty, so a `ref` of yours that reads
@@ -34,9 +35,10 @@ below 1.0, a minor version can break things; such changes are marked.
   where `watch.start` is an event handler, write `() => watch.start()`.
 - **With an adapter of your own, pass the user's ID:**
   `setCSRFToken(token, userId)`, with the ID that `csrfPath` answers as
-  `user.id`. Without it a change with a refused token is repeated as before, and
-  one that was refused because the session was renewed counts as an ended
-  session.
+  `user.id`. Without it a change with a refused token is repeated as before. A
+  change refused because the session was renewed counts as an ended session,
+  unless `AuthProvider` tells the client who is signed in: then it fails with
+  `session_renewed` and the page stays.
 - **With a guard of your own, put `AuthGuard` inside it** to keep the "Your
   session has ended" dialog. It is now shown only over a page of `AuthGuard`.
   Elsewhere, as on a public page, the user becomes signed out and
