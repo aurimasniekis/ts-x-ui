@@ -62,6 +62,7 @@ export function useWebhookActions() {
       onSuccess: (d, w) => {
         const http = d.response_status ? ` with HTTP ${d.response_status}` : ''
         if (d.status === 'succeeded') announce(`${w.name} answered${http}.`, 'success')
+        else if (d.status === 'pending') announce('Not delivered yet. It will be tried again.')
         else announce(`The test to ${w.name} failed${d.last_error ? `: ${d.last_error}` : `${http}.`}`, 'error')
       },
     }),

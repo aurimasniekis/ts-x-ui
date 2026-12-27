@@ -88,11 +88,20 @@ function useApplyVars(el: HTMLElement | null, vars: Vars, mode: string, density:
 
 let warnedOfRootOverflow = false
 
-/** Says why a page with an overflow on <html> scrolls wrongly: the scrollbar rule of the styles is on <body>. */
-function warnOfRootOverflow(root: HTMLElement) {
-  if (warnedOfRootOverflow || root.dataset.scrollbar === 'auto') return
+/** How long an overflow has to stay to be taken for the application's own, and not for a lock of a moment. */
+const ROOT_OVERFLOW_WAIT = 1000
+
+function hasRootOverflow(root: HTMLElement) {
+  if (warnedOfRootOverflow || root.dataset.scrollbar === 'auto') return false
   const { overflowX, overflowY } = getComputedStyle(root)
-  if (![overflowX, overflowY].some((v) => v && v !== 'visible')) return
+  if (![overflowX, overflowY].some((v) => v && v !== 'visible')) return false
+  // A page that scrolls inside its own boxes hides both of <body> too, and behaves as it should.
+  const body = getComputedStyle(document.body)
+  return body.overflowX !== 'hidden' || body.overflowY !== 'hidden'
+}
+
+/** Says why a page with an overflow on <html> scrolls wrongly: the scrollbar rule of the styles is on <body>. */
+function warnOfRootOverflow() {
   warnedOfRootOverflow = true
   console.warn('ts-x-ui: <html> has an overflow of its own, so <body> scrolls by itself: sticky parts do not stay and there is a second scrollbar track. Move the overflow to <body>, or set <html data-scrollbar="auto">.')
 }
@@ -148,11 +157,31 @@ export function ThemeProvider({ children, theme: own, mode: modeProp, defaultMod
 
   React.useLayoutEffect(() => {
     if (!root) return
-    // Bundlers replace this, and drop the hint from a production build.
-    if (process.env.NODE_ENV !== 'production') warnOfRootOverflow(root)
     const color = getComputedStyle(root).getPropertyValue('--bg-canvas').trim()
     if (color) document.querySelector('meta[name="theme-color"]')?.setAttribute('content', color)
   }, [root, vars, mode])
+
+  // A hint for development. It looks when the page has loaded, and again a moment
+  // later before it says anything.
+  React.useEffect(() => {
+    // Bundlers replace this, and drop the hint from a production build.
+    if (process.env.NODE_ENV === 'production' || !root) return
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const look = () => {
+      timer = setTimeout(() => {
+        if (!hasRootOverflow(root)) return
+        timer = setTimeout(() => {
+          if (hasRootOverflow(root)) warnOfRootOverflow()
+        }, ROOT_OVERFLOW_WAIT)
+      }, ROOT_OVERFLOW_WAIT)
+    }
+    if (document.readyState === 'complete') look()
+    else window.addEventListener('load', look, { once: true })
+    return () => {
+      window.removeEventListener('load', look)
+      clearTimeout(timer)
+    }
+  }, [root])
 
   const inherited = own ? undefined : parent.components
   const value = React.useMemo<ThemeState>(

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest'
 import { Button, Card, Dialog, DropdownMenu } from '../index.js'
 import { brandColors, colorTokens, contrast, createTheme, dimensionTokens, mergeComponents, motionTokens, parseColor, shadowTokens, spacingTokens, themeToCSS, ThemeProvider, toHex, useTheme } from './index.js'
 
@@ -48,18 +48,84 @@ describe('brand colours', () => {
 })
 
 describe('the hint about an overflow on <html>', () => {
-  it('warns once, and not with data-scrollbar="auto"', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    const html = document.documentElement
+  const html = document.documentElement
+  let warn: MockInstance
+  beforeEach(() => {
+    // Each test is a page load of its own: the warning is given once.
+    vi.resetModules()
+    vi.useFakeTimers()
+    warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  })
+  afterEach(() => {
+    html.removeAttribute('style')
+    delete html.dataset.scrollbar
+    document.body.removeAttribute('style')
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+  })
+  const open = async () => {
+    const { ThemeProvider } = await import('./provider.js')
+    return () => render(<ThemeProvider storage={false}>a</ThemeProvider>)
+  }
+  const pass = (ms: number) => vi.advanceTimersByTimeAsync(ms)
+
+  it('warns once, and not with data-scrollbar="auto"', async () => {
+    const mount = await open()
     html.style.overflowX = 'hidden'
     html.dataset.scrollbar = 'auto'
-    render(<ThemeProvider storage={false}>a</ThemeProvider>).unmount()
+    mount()
+    await pass(5000)
     expect(warn).not.toHaveBeenCalled()
     delete html.dataset.scrollbar
-    render(<ThemeProvider storage={false}>b</ThemeProvider>).unmount()
-    render(<ThemeProvider storage={false}>c</ThemeProvider>).unmount()
+    mount()
+    mount()
+    await pass(5000)
     expect(warn).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('data-scrollbar="auto"'))
-    warn.mockRestore()
+  })
+
+  it('sees an overflow that comes shortly after the start', async () => {
+    const mount = await open()
+    mount()
+    await pass(500)
+    html.style.overflowX = 'hidden'
+    await pass(5000)
+    expect(warn).toHaveBeenCalledOnce()
+  })
+
+  it('waits for the page to load', async () => {
+    const state = vi.spyOn(document, 'readyState', 'get').mockReturnValue('interactive')
+    const mount = await open()
+    mount()
+    await pass(5000)
+    html.style.overflowX = 'hidden'
+    state.mockReturnValue('complete')
+    window.dispatchEvent(new Event('load'))
+    await pass(5000)
+    expect(warn).toHaveBeenCalledOnce()
+  })
+
+  it('says nothing about a lock of a moment, and still warns later', async () => {
+    const mount = await open()
+    html.style.overflow = 'hidden'
+    const first = mount()
+    await pass(1500)
+    html.style.overflow = ''
+    await pass(5000)
+    expect(warn).not.toHaveBeenCalled()
+    first.unmount()
+    html.style.overflowX = 'hidden'
+    mount()
+    await pass(5000)
+    expect(warn).toHaveBeenCalledOnce()
+  })
+
+  it('says nothing when <body> hides its overflow both ways', async () => {
+    const mount = await open()
+    html.style.overflow = 'hidden'
+    document.body.style.overflow = 'hidden'
+    mount()
+    await pass(5000)
+    expect(warn).not.toHaveBeenCalled()
   })
 })
 

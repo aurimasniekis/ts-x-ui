@@ -25,6 +25,12 @@ below 1.0, a minor version can break things; such changes are marked.
   does not send a plain `<form>` with it, and the arrow keys step to other times.
   Set `min` to count from a time or day of your own. A `ref` of yours that reads
   `defaultValue` gets an empty string.
+- **`checkSession` is given an `AbortSignal`, and `start` of a `createWatch`
+  takes options.** `() => Promise<boolean>` works as before. A `checkSession`
+  with an optional parameter of its own no longer compiles: take the signal
+  first. Where you call `checkSession` of the props or options yourself, pass a
+  signal, such as `new AbortController().signal`. Where `watch.start` is an event
+  handler, write `() => watch.start()`.
 
 ### Also
 
@@ -62,6 +68,13 @@ below 1.0, a minor version can break things; such changes are marked.
   **An adapter of your own has to pass the user's ID:**
   `setCSRFToken(token, userId)`, with the ID that `csrfPath` answers as
   `user.id`. Without it a change with a refused token is repeated as before.
+- Fixed: a test of a webhook whose delivery was still waiting was announced as
+  failed. It now says "Not delivered yet. It will be tried again."
+- Fixed: with `AuthProvider`, an answer of `adapter.me` that came after the
+  question was given up could still be taken over.
+- Fixed: a question of a `createWatch` that was given up left its timer running.
+- Fixed: the development warning about an `overflow` on `<html>` came for a page
+  that hides the overflow of `<body>` too, and for a lock of a moment.
 - Fixed: `useUploads` and `useFileUpload` went on to send waiting files after
   their list had left the page.
 - Fixed: a question of `useConfirm` stayed over the sign-in page after "Sign

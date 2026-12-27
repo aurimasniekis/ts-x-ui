@@ -45,8 +45,9 @@ server, 429 and 5xx mean that it is not known yet. Every other answer, such as
 sessions keeps its live updates.
 
 Once a stream has been open, a later start (`enabled` again, a newly mounted
-provider) asks before it connects. The first start of a page does not. A new
-connection continues after the last change it saw, so nothing is missed. A
+provider) asks before it connects. The first start of a page does not. A later
+start does not report what changed before it. A reconnect continues after the
+last change it saw, so nothing is missed. A
 stream that ends before it has sent its `position` starts anew, and what changed
 in between is not reported.
 
