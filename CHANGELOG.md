@@ -3,6 +3,14 @@
 This project follows [Semantic Versioning](https://semver.org). While it is
 below 1.0, a minor version can break things; such changes are marked.
 
+## Unreleased
+
+### Added
+
+- Groundwork for a timeline view in `/calendar`, with rows of anything and time
+  from left to right: the calculations only. Nothing new is exported, and no
+  application has anything to change.
+
 ## 0.3.0 (2026-12-27)
 
 ### Breaking

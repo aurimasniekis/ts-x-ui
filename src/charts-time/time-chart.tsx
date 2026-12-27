@@ -10,7 +10,7 @@ import { useControlled } from '../hooks/index.js'
 import { cssColor, seriesColor, type ChartColor } from '../charts/colors.js'
 import { ChartFrame, ChartLegend, ChartTooltip, plotFocusClass, stepIndex, type ChartFrameProps, type ChartLegendItem, type ChartPart, type ChartReading } from '../charts/frame.js'
 import { splitParts, useComponentProps, useParts } from '../theme/parts.js'
-import { zoneTicks } from './ticks.js'
+import { zoneTicks } from '../core/ticks.js'
 
 type Value = number | null | undefined
 

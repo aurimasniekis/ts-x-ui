@@ -70,6 +70,13 @@ function offset(ms: number, tz: string): number {
   return utc(p.y, p.m, p.d) + ((p.h * 60 + p.min) * 60 + p.s) * 1000 - Math.floor(ms / 1000) * 1000
 }
 
+/** repeated says whether the clocks of a zone show this time twice, as when summer time ends. */
+export function repeated(ms: number, tz: string): boolean {
+  const own = offset(ms, tz)
+  // The other instant with this time, under the offset from a day before or after.
+  return [offset(ms - DAY, tz), offset(ms + DAY, tz)].some((o) => o !== own && offset(ms + own - o, tz) === o)
+}
+
 /**
  * instantOf is the instant a wall-clock time in a zone names. A time skipped
  * by a change to summer time moves forward; a repeated one takes the first.
