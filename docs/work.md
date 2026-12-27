@@ -111,7 +111,9 @@ The calendar is in its `timeZone`, else in the
 
 `useCalendar` holds the view and the date; both can be controlled, to keep them
 in the address. Without a date it shows today. When the server's zone arrives
-later, today is taken again in that zone, unless the calendar has been moved. `Calendar` is a toolbar with one of the views. For another
+later, today is taken again in that zone, unless the calendar has been moved or
+a day picked, also the one that is shown. "Today" is not a pick and follows the
+zone. `Calendar` is a toolbar with one of the views. For another
 arrangement use `CalendarToolbar`, `WeekView` (also for one day), `MonthView`,
 `AgendaView` and `MiniMonth` yourself.
 

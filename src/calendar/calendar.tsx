@@ -29,22 +29,29 @@ export interface UseCalendarOptions extends CalendarOptions {
 export function useCalendar(o: UseCalendarOptions = {}) {
   const { timeZone, weekStart } = usePrefs(o)
   const [mode, setMode] = useControlled<CalendarMode>({ value: o.mode, defaultValue: o.defaultMode ?? 'week', onChange: o.onModeChange })
-  // Until the calendar is moved it shows the day it was opened on, in the zone as it is now: a server's zone can arrive late.
-  const [opened] = React.useState(Date.now)
-  const [chosen, choose] = useControlled<DateKey | undefined>({ value: o.date, defaultValue: o.defaultDate, onChange: o.onDateChange as ((date: DateKey | undefined) => void) | undefined })
-  const date = chosen ?? keyAt(opened, timeZone)
+  // A picked day stays. Without one the calendar shows the day of `since` in the zone as it is now: a server's zone can arrive late.
+  const [since, setSince] = React.useState(Date.now)
+  const [picked, setPicked] = React.useState(o.defaultDate)
+  const date = o.date ?? picked ?? keyAt(since, timeZone)
   const shown = React.useRef(date)
+  const latest = React.useRef(o)
   React.useLayoutEffect(() => {
     shown.current = date
+    latest.current = o
   })
+  const show = React.useCallback((to: DateKey) => {
+    if (to === shown.current) return
+    shown.current = to
+    latest.current.onDateChange?.(to)
+  }, [])
   const setDate = React.useCallback(
     (next: DateKey | ((prev: DateKey) => DateKey)) => {
       const to = typeof next === 'function' ? next(shown.current) : next
-      if (to === shown.current) return
-      shown.current = to
-      choose(to)
+      // Also the day that is shown: the person picked it.
+      if (latest.current.date === undefined) setPicked(to)
+      show(to)
     },
-    [choose],
+    [show],
   )
   const agendaDays = o.agendaDays ?? 14
   const days = React.useMemo(() => {
@@ -64,7 +71,12 @@ export function useCalendar(o: UseCalendarOptions = {}) {
     range: React.useMemo(() => ({ from: new Date(dayStart(first, timeZone)), to: new Date(dayStart(addDays(last, 1), timeZone)) }), [first, last, timeZone]),
     next: () => move(1),
     previous: () => move(-1),
-    today: () => setDate(keyAt(Date.now(), timeZone)),
+    today: () => {
+      const now = Date.now()
+      setSince(now)
+      setPicked(undefined)
+      show(keyAt(now, timeZone))
+    },
   }
 }
 

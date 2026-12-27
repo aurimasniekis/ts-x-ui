@@ -1,7 +1,8 @@
 import * as React from 'react'
-import { Card, CheckboxGroup, Field, Input, KVList, RadioGroup } from '@aurimasniekis/ts-x-ui'
+import { Card, CheckboxGroup, Field, Input, KVList, RadioGroup, TimeZoneNote } from '@aurimasniekis/ts-x-ui'
 import { ApiProvider } from '@aurimasniekis/ts-x-ui/api'
 import { AuthProvider, MyPermissions, ProfileCard } from '@aurimasniekis/ts-x-ui/auth'
+import { Heatmap } from '@aurimasniekis/ts-x-ui/charts'
 import { FormSection, SchemaForm } from '@aurimasniekis/ts-x-ui/forms'
 import { DateInput, DateRangeInput, DateTimeInput, TimeInput } from '@aurimasniekis/ts-x-ui/inputs'
 import { DashboardLayout, DetailLayout, Page } from '@aurimasniekis/ts-x-ui/layouts'
@@ -29,7 +30,7 @@ mock('GET /auth/me', () => ({ authenticated: true, limited: false, user: { id: '
 mock('GET /auth/tokens', () => [{ id: '1', name: long, hint: 'a1b2', permissions: null, created_at: '2026-01-01T00:00:00Z', expires_at: null, last_used_at: null }])
 mock('GET /event-types', () => ({ items: [{ name: `${long}.created`, description: long }] }))
 
-type Show = 'layouts' | 'fields' | 'settings' | 'user' | 'token' | 'webhook' | 'shortcuts'
+type Show = 'layouts' | 'fields' | 'settings' | 'user' | 'token' | 'webhook' | 'shortcuts' | 'heatmap' | 'note'
 
 export const Route = createFileRoute('/screens/narrow')({
   validateSearch: (s: Record<string, unknown>): { show?: Show } => ({ show: s.show as Show | undefined }),
@@ -46,6 +47,8 @@ export const Route = createFileRoute('/screens/narrow')({
             {show === 'token' && <TokenDialog onClose={() => {}} />}
             {show === 'webhook' && <WebhookDialog onClose={() => {}} onCreated={() => {}} />}
             {show === 'shortcuts' && <Shortcuts />}
+            {show === 'heatmap' && <Heatmaps />}
+            {show === 'note' && <Note />}
           </AuthProvider>
         </AccessProvider>
       </ApiProvider>
@@ -121,6 +124,28 @@ function Settings() {
       <ThemeSetting themes={[{ label: long, description: long, theme: createTheme({ name: 'long' }) }]} onChange={() => {}} />
       <TerraLinkSchema type={{ name: 'tl_demo', summary: long, attributes: [{ name: long, type: 'string', required: true, description: long }] }} />
     </Page>
+  )
+}
+
+// A name of a row that no phone is wide enough for, with and without places to break.
+const names = ['Mon', 'unbroken'.repeat(12), 'a long name of a row '.repeat(5).trim()]
+
+function Heatmaps() {
+  return (
+    <Page>
+      <Card title="Load">
+        <Heatmap label="Load by name" rows={names} columns={Array.from({ length: 24 }, (_, i) => String(i))} labelEvery={6} values={names.map((_, r) => Array.from({ length: 24 }, (_, c) => r + c))} />
+      </Card>
+    </Page>
+  )
+}
+
+/** A place narrower than the name of the zone. */
+function Note() {
+  return (
+    <div className="w-35">
+      <TimeZoneNote timeZone="America/Argentina/ComodRivadavia" />
+    </div>
   )
 }
 

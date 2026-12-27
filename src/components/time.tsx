@@ -46,7 +46,7 @@ export function RelativeTime({ value, className }: { value: string | null | unde
 }
 
 export interface TimestampProps extends Omit<React.ComponentProps<'time'>, 'dateTime'> {
-  /** An instant. A day written as `2026-03-29` stays that day in a zone. */
+  /** An instant. A day written as `2026-03-29` stays that day, without a time. */
   value: string | number | Date | null | undefined
   /** What is written (default `date-time`). */
   format?: 'date' | 'date-time' | 'time'
@@ -83,7 +83,7 @@ export function Timestamp(given: TimestampProps) {
   return exact === full ? time : <Tooltip content={exact}>{time}</Tooltip>
 }
 
-export interface TimeZoneNoteProps extends React.ComponentProps<'p'> {
+export interface TimeZoneNoteProps extends Omit<React.ComponentProps<'p'>, 'children'> {
   /** IANA name; wins over the zone around. */
   timeZone?: string
 }
@@ -99,7 +99,7 @@ export function TimeZoneNote(given: TimeZoneNoteProps) {
   const foreign = foreignZone(useTimeZone(timeZone))
   if (!foreign) return null
   return (
-    <p {...props} className={cn('text-meta font-normal text-muted', themed, className)}>
+    <p {...props} className={cn('text-meta font-normal wrap-anywhere text-muted', themed, className)}>
       Times in {foreign}
     </p>
   )

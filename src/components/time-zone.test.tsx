@@ -2,7 +2,7 @@ import * as React from 'react'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, it, vi } from 'vitest'
-import { RelativeTime, TimeZoneProvider, useTimeFormat } from '../index.js'
+import { RelativeTime, TimeZoneNote, TimeZoneProvider, useTimeFormat } from '../index.js'
 
 // The browser is somewhere else than what is shown.
 vi.hoisted(() => {
@@ -38,6 +38,16 @@ it('shows times in the zone of the provider, and follows it', () => {
 it('is in the zone of the browser without a provider', () => {
   render(<Times />)
   expect(screen.getByTestId('times')).toHaveTextContent(newYork)
+})
+
+it('takes no children for the note, which has its own words', () => {
+  render(
+    <TimeZoneProvider timeZone="Europe/Vilnius">
+      {/* @ts-expect-error they would be dropped */}
+      <TimeZoneNote>Our times</TimeZoneNote>
+    </TimeZoneProvider>,
+  )
+  expect(screen.getByRole('paragraph')).toHaveTextContent('Times in Europe/Vilnius')
 })
 
 it('takes another zone for a part, and for one component', () => {
