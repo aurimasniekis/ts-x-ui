@@ -22,6 +22,18 @@ below 1.0, a minor version can break things; such changes are marked.
 
 ### Fixed
 
+- **A dialog or drawer opened from a menu** gives the focus back to the menu's
+  button when it closes, instead of leaving it on the page. The same holds for
+  any one that is opened by state, without a `Trigger`, also from a popover or
+  the command palette, and the page is not scrolled to it. After a change of the
+  path the focus is left alone. When the row is gone, the focus moves to the
+  control of the next row that says the same, at the same address. This can
+  happen up to 5 seconds after the dialog closed. While a dialog around the lost
+  element is open, the focus stays in it. See
+  [Where the focus goes](docs/customization.md#where-the-focus-goes), also for
+  the limits.
+- The title and description of a dialog or drawer no longer change while it
+  fades out, such as "Disable Bob?" turning into "Disable ?".
 - A time zone is found by its current and its old name, such as Kathmandu and
   Katmandu or Kyiv and Kiev, whichever the browser lists.
 - `TimeZoneNote`, `Timestamp` and `DateTimeInput` no longer take the browser's
