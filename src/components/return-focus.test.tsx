@@ -2,6 +2,7 @@ import * as React from 'react'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { Avatar } from './avatar.js'
 import { Button } from './button.js'
 import { ConfirmDialog, Dialog, DialogContent } from './dialog.js'
 import { Drawer, DrawerContent } from './drawer.js'
@@ -496,7 +497,7 @@ describe('a question inside a dialog that stays open', () => {
 
 describe('a control of the next row', () => {
   /** Rows whose one button goes, and takes its row along. */
-  function Rows({ rows }: { rows: { name: string; label: string; shown?: boolean }[] }) {
+  function Rows({ rows }: { rows: { name: string; label: string; shown?: boolean; avatar?: boolean }[] }) {
     const [left, setLeft] = React.useState(rows)
     const [asked, setAsked] = React.useState<string>()
     return (
@@ -504,6 +505,7 @@ describe('a control of the next row', () => {
         <ul>
           {left.map((r) => (
             <li key={r.name}>
+              {r.avatar && <Avatar name={r.name} />}
               {r.shown !== false && (r.name === 'Alice' ? <a href="#row">{r.name}</a> : <button type="button">{r.name}</button>)}
               <button type="button" onClick={() => setAsked(r.name)}>
                 {r.label}
@@ -536,6 +538,26 @@ describe('a control of the next row', () => {
       { name: 'Bob', label: second },
     ])
     expect(document.activeElement).toBe(screen.getByRole('button', { name: second }))
+  })
+
+  it('takes the name out before the initials that are part of it', async () => {
+    render(
+      <Rows
+        rows={[
+          { name: '山田太郎', label: '削除 山田太郎', avatar: true },
+          { name: '佐藤花子', label: '削除 佐藤花子', avatar: true },
+        ]}
+      />,
+    )
+    // The initials come before the name, as text of their own.
+    await screen.findByText('山田')
+    await screen.findByText('佐藤')
+    const user = userEvent.setup()
+    button('削除 山田太郎').focus()
+    await user.keyboard('{Enter}')
+    await screen.findByRole('alertdialog')
+    await confirm(user)
+    expect(document.activeElement).toBe(button('削除 佐藤花子'))
   })
 
   it.each([

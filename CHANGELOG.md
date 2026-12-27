@@ -39,6 +39,10 @@ below 1.0, a minor version can break things; such changes are marked.
   element is open, the focus stays in it. See
   [Where the focus goes](docs/customization.md#where-the-focus-goes), also for
   the limits.
+- **"Stay" after the browser's Back or Forward** returns the focus to where it
+  was, with `RouterNavigation`, also in a `SettingsSectionForm`.
+- The focus also moves to the next row where rows show initials before the name,
+  such as an `Avatar` beside a name in a script without capitals.
 - The title and description of a dialog or drawer no longer change while it
   fades out, such as "Disable Bob?" turning into "Disable ?".
 - A time zone is found by its current and its old name, such as Kathmandu and
@@ -55,8 +59,9 @@ below 1.0, a minor version can break things; such changes are marked.
   and `useAppMutation` does not hold it as its `error`. What was typed stays,
   and nothing is sent again by itself. When the same user has signed in, one
   message says that the last action may not have been carried out; an upload
-  says that it was not uploaded on the file. `SessionExpiredDialog` takes the
-  message as `notDone`, where an empty text shows none. Without
+  on the file says that it may not have been uploaded.
+  `SessionExpiredDialog` takes the message as `notDone`, where an empty text
+  shows none. Without
   `SessionExpiredDialog`, or when it closes without a sign-in, the error is
   shown as before. A dialog of your own, and a message that you keep yourself
   from a `catch` or `onError`, behave as before.

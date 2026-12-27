@@ -1,5 +1,6 @@
 import * as React from 'react'
 import { createLink, defaultParseSearch, useBlocker as useRouterBlocker, useRouter, useRouterState } from '@tanstack/react-router'
+import { undoingTraversal } from '../core/return-focus.js'
 import { NotFoundPage, ServerErrorPage } from '../layouts/errors.js'
 import { isActive, NavigationProvider, type NavigationAdapter, type NavLinkProps } from '../navigation/adapter.js'
 
@@ -22,8 +23,20 @@ function RouterLink({ to, exact, ...props }: NavLinkProps) {
 
 function useBlocker(dirty: boolean) {
   const b = useRouterBlocker({ shouldBlockFn: () => dirty, enableBeforeUnload: dirty, disabled: !dirty, withResolver: true })
-  return b.status === 'blocked' ? { blocked: true, proceed: b.proceed, reset: b.reset } : undefined
+  if (b.status !== 'blocked') return undefined
+  // A dialog that has proceeded closes like one that stays, and calls reset too.
+  const proceed = () => {
+    proceeded.add(b.proceed)
+    b.proceed()
+  }
+  const reset = () => {
+    // A link is held back before the address changes, Back and Forward only after.
+    if (b.action !== 'PUSH' && b.action !== 'REPLACE' && !proceeded.has(b.proceed)) undoingTraversal()
+    b.reset()
+  }
+  return { blocked: true, proceed, reset }
 }
+const proceeded = new WeakSet<() => void>()
 
 /** RouterNavigation lets the library's links, menus and pages use TanStack Router. Put it inside the router, in the root route. */
 export function RouterNavigation({ children }: { children: React.ReactNode }) {
