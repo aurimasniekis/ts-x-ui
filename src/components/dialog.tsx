@@ -6,7 +6,7 @@ import { useOverlayEscape } from '../core/overlay-stack.js'
 import { usePortalContainer } from '../theme/context.js'
 import { splitParts, useComponentProps, useParts, type Customizable } from '../theme/parts.js'
 import { Button, IconButton } from './button.js'
-import { OverlayContext, useOverlayRoot, useReturnFocus, WhileOpen, type OverlayRootProps } from './overlay-root.js'
+import { OverlayContext, useOverlayRoot, useReturnFocus, useTriggerRef, WhileOpen, type OverlayRootProps } from './overlay-root.js'
 
 function DialogRoot({ children, ...props }: OverlayRootProps) {
   const state = useOverlayRoot(props)
@@ -19,7 +19,9 @@ function DialogRoot({ children, ...props }: OverlayRootProps) {
   )
 }
 
-export const DialogTrigger = D.Trigger
+export function DialogTrigger({ ref, ...props }: React.ComponentProps<typeof D.Trigger>) {
+  return <D.Trigger {...props} ref={useTriggerRef(ref)} />
+}
 export const DialogClose = D.Close
 export const DialogTitle = D.Title
 export const DialogDescription = D.Description

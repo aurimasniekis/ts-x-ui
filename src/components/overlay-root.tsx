@@ -1,4 +1,5 @@
 import * as React from 'react'
+import { composeRefs } from '../core/compose.js'
 import { currentPlace, dialogPlaces, returnFocus, type Place } from '../core/return-focus.js'
 
 interface OverlayState {
@@ -6,6 +7,8 @@ interface OverlayState {
   setOpen: (open: boolean) => void
   /** What had the focus when it opened. */
   place?: Place
+  /** The dialog's own trigger, if it has one. */
+  trigger?: React.RefObject<HTMLElement | null>
 }
 
 export const OverlayContext = React.createContext<OverlayState>({ open: false, setOpen: () => {} })
@@ -40,14 +43,15 @@ export function useOverlayRoot({ open, defaultOpen, onOpenChange }: Omit<Overlay
     setWas(value)
     if (value) setPlace(currentPlace())
   }
-  return React.useMemo(() => ({ open: value, setOpen, place }), [value, setOpen, place])
+  const trigger = React.useRef<HTMLElement>(null)
+  return React.useMemo(() => ({ open: value, setOpen, place, trigger }), [value, setOpen, place])
 }
 
 type ContentProps = Pick<React.ComponentProps<'div'>, 'onFocus'> & { onCloseAutoFocus?: (e: Event) => void }
 
 /** The props that give the focus back when a dialog's surface goes. */
 export function useReturnFocus({ onFocus, onCloseAutoFocus }: ContentProps): Required<ContentProps> {
-  const { place } = React.useContext(OverlayContext)
+  const { place, trigger } = React.useContext(OverlayContext)
   return {
     onFocus: (e) => {
       onFocus?.(e)
@@ -62,9 +66,18 @@ export function useReturnFocus({ onFocus, onCloseAutoFocus }: ContentProps): Req
       // Somewhere else by now, such as in the dialog that replaced this one.
       const at = document.activeElement
       if (at && at !== document.body && !surface.contains(at)) return
+      // A trigger of its own wins: Radix gives the focus back to it.
+      const own = trigger?.current
+      if (own?.isConnected && !own.matches(':disabled')) return
       if (returnFocus(place)) e.preventDefault()
     },
   }
+}
+
+/** The ref for a dialog's own trigger. */
+export function useTriggerRef(ref?: React.Ref<HTMLButtonElement>): React.RefCallback<HTMLButtonElement> {
+  const { trigger } = React.useContext(OverlayContext)
+  return React.useMemo(() => composeRefs<HTMLButtonElement>(ref, trigger as React.RefObject<HTMLButtonElement | null> | undefined), [ref, trigger])
 }
 
 /** Keeps what it shows while the dialog fades out: what it was about is often gone by then. */

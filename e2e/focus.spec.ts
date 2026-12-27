@@ -73,3 +73,30 @@ test('it works on a phone, where rows are cards', async ({ page }) => {
   await expect(actions(page, 'Bob')).toHaveCount(0)
   await expect(actions(page, 'Carol')).toBeFocused()
 })
+
+const item = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
+
+test('an action that opens another page leaves the focus and the scroll alone', async ({ page }) => {
+  await page.goto('/screens/focus/list')
+  await item(page, 'Archive Item 30').press('Enter')
+  await page.getByRole('button', { name: 'Confirm' }).press('Enter')
+  await expect(page.getByRole('heading', { name: 'Archive' })).toBeVisible()
+  await expect(page.getByRole('alertdialog')).toHaveCount(0)
+  // Radix gives the focus back a moment after the dialog is gone.
+  await page.waitForTimeout(300)
+  await expect(page.locator('body')).toBeFocused()
+})
+
+test('a row that goes later does not pull back somebody who has scrolled away', async ({ page }) => {
+  await page.goto('/screens/focus/list')
+  await item(page, 'Keep Item 2').press('Enter')
+  await page.getByRole('button', { name: 'Confirm' }).press('Enter')
+  await expect(item(page, 'Keep Item 2')).toBeFocused()
+  const at = () => page.evaluate(() => window.scrollY + document.body.scrollTop + document.documentElement.scrollTop)
+  await page.mouse.wheel(0, 2000)
+  await expect.poll(at).toBeGreaterThan(500)
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent('live-remove', { detail: 'Item 2' })))
+  await expect(item(page, 'Keep Item 2')).toHaveCount(0)
+  await expect(page.locator('body')).toBeFocused()
+  expect(await at()).toBeGreaterThan(500)
+})

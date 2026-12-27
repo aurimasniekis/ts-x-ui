@@ -1,11 +1,26 @@
 import * as React from 'react'
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Button } from './button.js'
 import { ConfirmDialog, Dialog, DialogContent } from './dialog.js'
 import { Drawer, DrawerContent } from './drawer.js'
 import { ContextMenu, DropdownMenu } from './menu.js'
+import { Popover } from './popover.js'
+import { CommandPalette } from '../navigation/command-palette.js'
+import { openPalette, registerPaletteEntries } from '../navigation/palette.js'
+
+// cmdk needs both, jsdom has neither.
+globalThis.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+Element.prototype.scrollIntoView ??= () => {}
+afterEach(() => {
+  vi.useRealTimers()
+  window.history.replaceState(null, '', '/')
+})
 
 const button = (name: string) => screen.getByRole('button', { name })
 const gone = () => waitFor(() => expect(screen.queryByRole('dialog') ?? screen.queryByRole('alertdialog')).toBeNull())
@@ -187,5 +202,229 @@ describe('the focus after a dialog from a menu', () => {
     await user.click(await screen.findByRole('button', { name: 'Done' }))
     await gone()
     await waitFor(() => expect(document.activeElement).toBe(button('Actions')))
+  })
+})
+
+/** Rows with plain buttons. What the dialog's action does is up to the test. */
+function Plain({ onConfirm, control }: { onConfirm: (row: string, list: Control) => void; control?: { current?: Control } }) {
+  const [rows, setRows] = React.useState(['one', 'two', 'three'])
+  const [asked, setAsked] = React.useState<string>()
+  const [off, setOff] = React.useState<string>()
+  const list: Control = {
+    remove: (row) => setRows((r) => r.filter((x) => x !== row)),
+    add: (row) => setRows((r) => [row, ...r]),
+    disable: setOff,
+    replace: setRows,
+  }
+  if (control) control.current = list
+  return (
+    <main>
+      <ul>
+        {rows.map((r) => (
+          <li key={r}>
+            {['Open', 'Edit', 'Delete'].map((a) => (
+              <button key={a} type="button" aria-label={`${a} ${r}`} disabled={a === 'Delete' && off === r} onClick={() => setAsked(r)}>
+                {a}
+              </button>
+            ))}
+          </li>
+        ))}
+      </ul>
+      <ConfirmDialog open={!!asked} onOpenChange={(o) => !o && setAsked(undefined)} title="Sure?" onConfirm={() => onConfirm(asked!, list)} />
+    </main>
+  )
+}
+interface Control {
+  remove: (row: string) => void
+  add: (row: string) => void
+  disable: (row: string) => void
+  replace: (rows: string[]) => void
+}
+
+/** Opens the dialog from a button with the keyboard. */
+async function press(name: string) {
+  const user = userEvent.setup()
+  button(name).focus()
+  await user.keyboard('{Enter}')
+  await screen.findByRole('alertdialog')
+  return user
+}
+
+/** Radix gives the focus back a moment after the dialog is gone. */
+const settled = () => React.act(() => new Promise<void>((r) => setTimeout(r, 20)))
+
+async function confirm(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(button('Confirm'))
+  await gone()
+  await settled()
+}
+
+describe('where the focus would not certainly help', () => {
+  it.each(['/elsewhere', '/#/elsewhere', '/?page=2'])('leaves it when the page changes to %s', async (to) => {
+    render(
+      <Plain
+        onConfirm={(row, list) => {
+          window.history.pushState(null, '', to)
+          list.remove(row)
+        }}
+      />,
+    )
+    await confirm(await press('Delete two'))
+    expect(document.activeElement).toBe(document.body)
+  })
+
+  it('leaves it when all the rows are others, at the same address', async () => {
+    render(<Plain onConfirm={(_, list) => list.replace(['four', 'five'])} />)
+    await confirm(await press('Delete two'))
+    expect(document.activeElement?.tagName).not.toBe('BUTTON')
+  })
+
+  it.each([
+    ['the wheel', () => document.dispatchEvent(new Event('wheel', { bubbles: true }))],
+    ['a swipe', () => document.dispatchEvent(new Event('touchmove', { bubbles: true }))],
+    ['a key', () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'PageDown', bubbles: true }))],
+  ])('does not pull back after %s', async (_, move) => {
+    const control: { current?: Control } = {}
+    render(<Plain control={control} onConfirm={() => {}} />)
+    await confirm(await press('Delete two'))
+    ;(document.activeElement as HTMLElement).blur()
+    move()
+    await React.act(async () => control.current!.remove('two'))
+    expect(document.activeElement).toBe(document.body)
+  })
+
+  it('does not pull back after some seconds', async () => {
+    const control: { current?: Control } = {}
+    render(<Plain control={control} onConfirm={() => {}} />)
+    await press('Delete two')
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    fireEvent.click(button('Confirm'))
+    // Once for the dialog to close, once for Radix's own timer.
+    await React.act(() => vi.advanceTimersByTimeAsync(500))
+    await React.act(() => vi.advanceTimersByTimeAsync(500))
+    expect(document.activeElement).toBe(button('Delete two'))
+    await React.act(() => vi.advanceTimersByTimeAsync(5000))
+    await React.act(async () => control.current!.remove('two'))
+    expect(document.activeElement).toBe(document.body)
+  })
+
+  it('takes the control at the same position of the next row', async () => {
+    render(<Plain onConfirm={(row, list) => list.remove(row)} />)
+    await confirm(await press('Delete two'))
+    expect(document.activeElement).toBe(button('Delete three'))
+  })
+
+  it('finds the neighbour after rows were added above', async () => {
+    const control: { current?: Control } = {}
+    render(<Plain control={control} onConfirm={(row, list) => list.remove(row)} />)
+    const user = await press('Edit two')
+    React.act(() => control.current!.add('new'))
+    await confirm(user)
+    expect(document.activeElement).toBe(button('Edit three'))
+  })
+
+  it('does not move from a disabled button to the one beside it', async () => {
+    render(<Plain onConfirm={(row, list) => list.disable(row)} />)
+    await confirm(await press('Delete two'))
+    expect(document.activeElement).toBe(document.body)
+  })
+
+  it('does not return to the main area, where Safari leaves the focus on a click', async () => {
+    function Page() {
+      const [open, setOpen] = React.useState(false)
+      return (
+        <main tabIndex={-1}>
+          <Button onClick={() => setOpen(true)}>Ask</Button>
+          <ConfirmDialog open={open} onOpenChange={setOpen} title="Sure?" onConfirm={() => {}} />
+        </main>
+      )
+    }
+    render(<Page />)
+    screen.getByRole('main').focus()
+    React.act(() => button('Ask').click())
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }))
+    await gone()
+    await settled()
+    expect(document.activeElement).toBe(document.body)
+  })
+
+  it.each(['dialog', 'drawer'])('returns to the trigger of a %s, also when the focus was elsewhere', async (kind) => {
+    const Root = kind === 'dialog' ? Dialog : Drawer
+    const Content = kind === 'dialog' ? DialogContent : DrawerContent
+    render(
+      <main tabIndex={-1}>
+        <Root>
+          <Root.Trigger asChild>
+            <Button>Show</Button>
+          </Root.Trigger>
+          <Content title="Details">Text</Content>
+        </Root>
+        <input aria-label="Search" />
+      </main>,
+    )
+    screen.getByRole('textbox').focus()
+    React.act(() => button('Show').click())
+    await screen.findByRole('dialog')
+    await userEvent.keyboard('{Escape}')
+    await gone()
+    await settled()
+    expect(document.activeElement).toBe(button('Show'))
+  })
+})
+
+describe('a dialog from a popover or the command palette', () => {
+  function InPopover({ menu }: { menu?: boolean }) {
+    const [open, setOpen] = React.useState(false)
+    return (
+      <>
+        <Popover>
+          <Popover.Trigger asChild>
+            <Button>Filters</Button>
+          </Popover.Trigger>
+          <Popover.Content>{menu ? <Menu name="More" onSelect={() => setOpen(true)} /> : <Button onClick={() => setOpen(true)}>Reset</Button>}</Popover.Content>
+        </Popover>
+        <ConfirmDialog open={open} onOpenChange={setOpen} title="Sure?" onConfirm={() => {}} />
+      </>
+    )
+  }
+
+  it.each([false, true])('returns from a popover (with a menu: %s)', async (menu) => {
+    render(<InPopover menu={menu} />)
+    const user = userEvent.setup()
+    button('Filters').focus()
+    await user.keyboard('{Enter}')
+    button(menu ? 'More' : 'Reset').focus()
+    await user.keyboard(menu ? '{Enter}{Enter}' : '{Enter}')
+    await screen.findByRole('alertdialog')
+    await user.keyboard('{Escape}')
+    await gone()
+    await settled()
+    // The popover closed when the dialog took the focus: its button is what stays.
+    expect(document.activeElement).toBe(button('Filters'))
+  })
+
+  it('returns to where the palette was opened from', async () => {
+    function Page() {
+      const [open, setOpen] = React.useState(false)
+      React.useEffect(() => registerPaletteEntries('test', [{ id: 'ask', label: 'Ask', group: 'Actions', perform: () => setOpen(true) }]), [])
+      return (
+        <>
+          <Button>Before</Button>
+          <CommandPalette />
+          <ConfirmDialog open={open} onOpenChange={setOpen} title="Sure?" onConfirm={() => {}} />
+        </>
+      )
+    }
+    render(<Page />)
+    const user = userEvent.setup()
+    button('Before').focus()
+    React.act(() => openPalette())
+    await screen.findByRole('combobox')
+    await user.keyboard('{Enter}')
+    await screen.findByRole('alertdialog')
+    await user.keyboard('{Escape}')
+    await gone()
+    await settled()
+    expect(document.activeElement).toBe(button('Before'))
   })
 })

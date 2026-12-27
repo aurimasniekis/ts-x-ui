@@ -7,7 +7,7 @@ import { cn } from '../core/cn.js'
 import { usePortalContainer } from '../theme/context.js'
 import { splitParts, useComponentProps, useParts, type Customizable } from '../theme/parts.js'
 import { IconButton } from './button.js'
-import { OverlayContext, useOverlayRoot, useReturnFocus, WhileOpen, type OverlayRootProps } from './overlay-root.js'
+import { OverlayContext, useOverlayRoot, useReturnFocus, useTriggerRef, WhileOpen, type OverlayRootProps } from './overlay-root.js'
 
 /**
  * Drawer (also exported as Sheet) is one responsive drawer: a 400 px panel from the right on desktop,
@@ -26,7 +26,9 @@ function DrawerRoot({ children, ...props }: OverlayRootProps) {
   )
 }
 
-export const DrawerTrigger = D.Trigger
+export function DrawerTrigger({ ref, ...props }: React.ComponentProps<typeof D.Trigger>) {
+  return <D.Trigger {...props} ref={useTriggerRef(ref)} />
+}
 export const DrawerClose = D.Close
 
 export type DrawerPart = 'overlay' | 'root' | 'handle' | 'header' | 'title' | 'description' | 'body' | 'footer'

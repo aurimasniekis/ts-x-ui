@@ -67,12 +67,28 @@ your components.
 
 ## Where the focus goes
 
-When a `Dialog` or `Drawer` closes, the focus returns to what had it when it
-opened, with or without a `Trigger`. For an item of a `DropdownMenu` that is
-the button of the menu, and for a `ContextMenu` what had the focus when it
-opened. When that element is gone, such as the row that was just deleted, the
-focus moves to the same control of the next row, or of the one before. To send
-it elsewhere, take over:
+When a `Dialog` or `Drawer` with a `Trigger` closes, the focus returns to the
+trigger. One that is opened by state returns it to what had it when it opened.
+For an item of a `DropdownMenu` that is the button of the menu, for a
+`ContextMenu` what had the focus when it opened, for a `Popover` that has closed
+its button, and for the command palette where the palette was opened from.
+
+When that element is gone with its row (`<tr>` or `<li>`), such as the row that
+was just deleted, the focus moves to the control at the same position of the
+next row, or of the one before. If no row has one, it goes to the `<main>` or
+dialog around the list.
+
+Where that would not certainly help, the focus is left where the browser puts
+it:
+
+- the address has changed (also only its query or hash), or none of the rows
+  are left on the page,
+- the element was not in a row, or is still there but disabled,
+- the focus was on `<main>`, where Safari leaves it when a button is clicked,
+- the row goes more than 5 seconds after the dialog closed, or after somebody
+  has pressed a key, clicked or scrolled with the wheel or a finger.
+
+To send it elsewhere, take over:
 
 ```tsx
 <Dialog.Content title="Upload" onCloseAutoFocus={(e) => { e.preventDefault(); search.current?.focus() }} />

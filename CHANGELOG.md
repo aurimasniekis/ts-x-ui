@@ -14,8 +14,9 @@ below 1.0, a minor version can break things; such changes are marked.
 
 - **A dialog or drawer opened from a menu** gives the focus back to the menu's
   button when it closes, instead of leaving it on the page. The same holds for
-  any one that is opened by state, without a `Trigger`. When the element is gone,
-  such as the row that was deleted, the focus moves to the next row's. See
+  any one that is opened by state, without a `Trigger`, also from a popover or
+  the command palette. When the row is gone, the focus moves to the next row's
+  control, on the same page and within 5 seconds. See
   [Where the focus goes](docs/customization.md#where-the-focus-goes).
 - The title and description of a dialog or drawer no longer change while it
   fades out, such as "Disable Bob?" turning into "Disable ?".
