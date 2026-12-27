@@ -6,8 +6,8 @@ import { composeRefs, useEvent } from '../hooks/index.js'
 import { NavLink } from '../navigation/adapter.js'
 import { splitParts, useComponentProps, useParts, type Customizable, type PartRenderer } from '../theme/parts.js'
 import { DAY_MINUTES, rangeTitle, shortDate, timelineLabel, timelineTimes, zoneLabel, type CalendarOptions, type Item, type Prefs } from './model.js'
-import { eventClass, eventStyle, EventTitle, useNow, usePrefs } from './parts.js'
-import { HOUR_MS, inView, MIN_HOUR_WIDTH, placeRows, rowItems, rowsInView, rowTops, severalDays, tickStep, timelineDays, timelineTicks, xOf, type PlacedEvent, type TimelineEvent, type TimelineRowLayout, type TimeRange } from './timeline.js'
+import { eventClass, eventStyle, EventTitle, useNow, useNowOf, usePrefs } from './parts.js'
+import { HOUR_MS, inView, MIN_HOUR_WIDTH, onAt, placeRow, placeRows, rowItems, rowsInView, rowTops, severalDays, SLIVER, tickStep, timelineDays, timelineTicks, xOf, type PlacedEvent, type TimelineEvent, type TimelineRowLayout, type TimeRange } from './timeline.js'
 import { keyAt, MINUTE } from './time.js'
 
 /** Sizes in pixels. Rows are placed before they are drawn, so every height is known here. */
@@ -19,7 +19,7 @@ const HEADER = 52
 /** Above and below the lanes of a row together, and between two lanes. */
 const PAD = 4
 const GAP = 2
-/** A lane when rows grow, and the least an event is drawn at in both directions: a target that is easy to hit. */
+/** A lane when rows grow, and the least size of an event: a target that is easy to hit. Its width gives way to the next event of its lane. */
 const FINE = { lane: 32, least: 24 }
 const COARSE = { lane: 46, least: 44 }
 /** The title of a wider event stays beside the head while the event goes on behind it. */
@@ -58,6 +58,7 @@ export interface TimelineViewProps extends Pick<CalendarOptions, 'timeZone' | 'h
    * Every row is this high, in pixels, for rows whose events normally do not
    * overlap. Overlapping events share the height while each stays easy to hit.
    * The rest is counted in the head of the row, and a click there shows it.
+   * Those on now are shown before the others.
    * Without it rows grow with the events that overlap.
    */
   rowHeight?: number
@@ -75,7 +76,10 @@ export interface TimelineViewProps extends Pick<CalendarOptions, 'timeZone' | 'h
   busy?: boolean
   /** Replaces what is inside an event's box. */
   renderEvent?: (event: TimelineEvent, own: React.ReactNode) => React.ReactNode
-  /** Replaces what is inside the head of a row. It does not make the row higher: see `rowHeight`. */
+  /**
+   * Replaces what is inside the head of a row. It adds no height: a row is as
+   * high as its lanes, or `rowHeight`, and what does not fit is cut off.
+   */
   renderRowHead?: (row: TimelineRow, own: React.ReactNode) => React.ReactNode
   /** Default 44rem. */
   maxHeight?: string
@@ -100,8 +104,8 @@ type Place = { row: string; key: string }
 /** What all events share. It only changes when the view gets other props. */
 interface Shared {
   part: PartRenderer<TimelineViewPart>
-  prefs: Prefs
   labelOf: (item: Item) => string
+  timesOf: (item: Item) => ReturnType<typeof timelineTimes>
   renderEvent: NonNullable<TimelineViewProps['renderEvent']>
   renderRowHead: NonNullable<TimelineViewProps['renderRowHead']>
   onClick: (e: React.MouseEvent<HTMLElement>, event: TimelineEvent) => void
@@ -145,12 +149,23 @@ function Grid({ part, ref, maxHeight = '44rem', rows, events, range: given, rowH
   const size = useMediaQuery('(pointer: coarse)') ? COARSE : FINE
   const { view, at, read } = useView(root)
   const narrow = view.width < NARROW
-  const head = narrow ? NARROW_HEAD : HEAD
   const width = xOf(to, range, hourWidth)
 
   // Three steps, so that a zoom does not work out the events again, and a scroll neither.
   const items = React.useMemo(() => rowItems(rows, events, timeZone), [rows, events, timeZone])
-  const layouts = React.useMemo(() => placeRows(items, range, hourWidth, size.least), [items, range, hourWidth, size.least])
+  const placed = React.useMemo(() => placeRows(items, range, hourWidth, size.least), [items, range, hourWidth, size.least])
+  // With rows of one height: that height, and the lanes that fit in it.
+  const fixed = rowHeight === undefined ? undefined : Math.max(rowHeight, size.least + GAP + PAD, ...(rows.some((r) => r.subtitle) ? [12 + 18 + 16] : []))
+  const fit = fixed === undefined ? Infinity : Math.max(1, Math.floor((fixed - PAD) / (size.least + GAP)))
+  // A narrow head has no room for the "+2" beside the name, so all of them get wider by the button.
+  const head = !narrow ? HEAD : placed.some((row) => row.lanes > fit) ? NARROW_HEAD + size.least + 4 : NARROW_HEAD
+  // Where not all lanes are shown, those with an event on now go first. As text, so that the view is drawn only when they change.
+  const live = useNowOf((now) => placed.flatMap((row, i) => (row.lanes > fit ? [[i, ...onAt(row, now)].join()] : [])).join(';'))
+  const layouts = React.useMemo(() => {
+    const all = [...placed]
+    for (const [i, ...first] of live ? live.split(';').map((r) => r.split(',').map(Number)) : []) if (first.length) all[i!] = placeRow(items[i!]!, range, hourWidth, size.least, { fit, first })
+    return all
+  }, [placed, live, items, range, hourWidth, size.least, fit])
 
   const [active, setActive] = React.useState<Place>()
   const [opened, setOpened] = React.useState(NONE)
@@ -166,19 +181,17 @@ function Grid({ part, ref, maxHeight = '44rem', rows, events, range: given, rowH
   const openLane = current?.placed.lane ?? 0
   const sizes = React.useMemo(() => {
     const need = (r: TimelineRow, lines: number) => 12 + lines * 18 + (r.subtitle ? 16 : 0)
-    const fixed = rowHeight === undefined ? undefined : Math.max(rowHeight, size.least + GAP + PAD, ...(rows.some((r) => r.subtitle) ? [12 + 18 + 16] : []))
     return rows.map((row, i): RowSize => {
       const { lanes, spans } = layouts[i]!
       const grown = Math.max(Math.max(1, lanes) * size.lane + PAD, need(row, narrow ? 2 : 1))
       if (fixed === undefined) return { height: grown, lane: size.lane, lanes: Infinity, more: 0, open: false }
-      const fit = Math.max(1, Math.floor((fixed - PAD) / (size.least + GAP)))
       const more = lanes > fit ? spans.filter((s) => s.lane >= fit).length : 0
       // After a refetch the event with the focus can be among those that are not shown.
       const open = more > 0 && (opened.has(row.id) || (row.id === openRow && openLane >= fit))
       if (open) return { height: Math.max(grown, fixed), lane: size.lane, lanes: Infinity, more, open }
       return { height: fixed, lane: (fixed - PAD) / Math.max(1, Math.min(lanes, fit)), lanes: fit, more, open }
     })
-  }, [rows, layouts, rowHeight, size, narrow, opened, openRow, openLane])
+  }, [rows, layouts, fixed, fit, size, narrow, opened, openRow, openLane])
   const tops = React.useMemo(() => rowTops(sizes.map((s) => ({ lanes: 1, minHeight: s.height })), 0), [sizes])
   const total = tops.at(-1)!
 
@@ -400,19 +413,28 @@ function Grid({ part, ref, maxHeight = '44rem', rows, events, range: given, rowH
     })
   })
 
+  // Times are slow to write, and the label and the box of an event both say them.
+  const timesOf = React.useMemo(() => {
+    const made = new WeakMap<Item, ReturnType<typeof timelineTimes>>()
+    return (item: Item) => {
+      let times = made.get(item)
+      if (!times) made.set(item, (times = timelineTimes(item, prefs)))
+      return times
+    }
+  }, [prefs])
   const labelOf = React.useMemo(() => {
     // A label takes time to make, and an event comes into view again and again.
     const made = new WeakMap<Item, string>()
     const several = severalDays(range, timeZone)
     return (item: Item) => {
       let label = made.get(item)
-      if (label === undefined) made.set(item, (label = timelineLabel(item, prefs, several)))
+      if (label === undefined) made.set(item, (label = (item.event as TimelineEvent).label || timelineLabel(item, prefs, several, timesOf(item))))
       return label
     }
-  }, [range, timeZone, prefs])
+  }, [range, timeZone, prefs, timesOf])
   const shared = React.useMemo<Shared>(
-    () => ({ part, prefs, labelOf, renderEvent, renderRowHead, onClick, onKeyDown, onFocus, onBlur, onHeadFocus, onHeadBlur, onMore, stop }),
-    [part, prefs, labelOf, renderEvent, renderRowHead, onClick, onKeyDown, onFocus, onBlur, onHeadFocus, onHeadBlur, onMore],
+    () => ({ part, labelOf, timesOf, renderEvent, renderRowHead, onClick, onKeyDown, onFocus, onBlur, onHeadFocus, onHeadBlur, onMore, stop }),
+    [part, labelOf, timesOf, renderEvent, renderRowHead, onClick, onKeyDown, onFocus, onBlur, onHeadFocus, onHeadBlur, onMore],
   )
 
   const ticks = React.useMemo(() => timelineTicks(range, hourWidth, prefs), [range, hourWidth, prefs])
@@ -524,8 +546,8 @@ function firstStop(layouts: readonly TimelineRowLayout[], sizes: readonly RowSiz
   const filled = (from: number, by: number) => {
     let row = from
     while (layouts[row]?.spans.length === 0) row += by
-    // The first event of a row is in its first lane, so it is always shown.
-    const placed = layouts[row]?.spans[0]
+    // Every row with events has one in its first lane, which is always shown.
+    const placed = layouts[row]?.spans.find((s) => s.lane < sizes[row]!.lanes)
     return placed && { row, placed }
   }
   return filled(rows.first, 1) ?? filled(rows.first - 1, -1)
@@ -663,7 +685,7 @@ interface EventProps {
 }
 
 const Event = React.memo(function Event({ row, placed, top, height, head, stop, selected, shared }: EventProps) {
-  const { part, prefs, labelOf, renderEvent, onClick, onKeyDown, onFocus, onBlur } = shared
+  const { part, labelOf, timesOf, renderEvent, onClick, onKeyDown, onFocus, onBlur } = shared
   const { item, left, right, cutStart, cutEnd } = placed
   const event = item.event as TimelineEvent
   const width = right - left
@@ -686,18 +708,18 @@ const Event = React.memo(function Event({ row, placed, top, height, head, stop, 
       onKeyDown: (e: React.KeyboardEvent<HTMLElement>) => onKeyDown(e, at),
       onFocus: (e: React.FocusEvent<HTMLElement>) => onFocus(e, at),
       onBlur,
-      style: { left, top, width, height, ...eventStyle(event) },
-      className: cn(eventClass(event, selected), 'absolute flex items-center overflow-clip rounded-sm text-[11.5px] leading-[14px] hover:z-[1] focus-visible:z-[1]', cutStart && 'rounded-l-none', cutEnd && 'rounded-r-none', width > 32 && 'px-1.5'),
+      // Its edge would be wider than a sliver, and so cover what follows.
+      style: { left, top, width, height, ...eventStyle(event), ...(width < 2 * SLIVER && { borderLeftWidth: Math.min(SLIVER, width), borderRightWidth: 0 }) },
+      className: cn(eventClass(event, selected), 'absolute flex items-center overflow-clip rounded-sm text-[11.5px] leading-[14px] hover:z-[1] focus-visible:z-[1]', cutStart && 'rounded-l-none', cutEnd && 'rounded-r-none', width > 32 && 'px-1.5', event.className),
     },
     <span key="in" className={cn('block max-w-full min-w-0', width > SHORT && 'sticky')} style={width > SHORT ? { left: head + 8 } : undefined}>
-      {renderEvent(event, <Text item={item} width={width} height={height} prefs={prefs} />)}
+      {renderEvent(event, <Text item={item} width={width} height={height} times={timesOf(item)} />)}
     </span>,
   )
 })
 
-function Text({ item, width, height, prefs }: { item: Item; width: number; height: number; prefs: Prefs }) {
-  // As in the label.
-  const { start, end, day } = timelineTimes(item, prefs)
+function Text({ item, width, height, times }: { item: Item; width: number; height: number; times: ReturnType<typeof timelineTimes> }) {
+  const { start, end, day } = times
   if (height < 40)
     return (
       <span className="flex min-w-0 items-center gap-1.5">

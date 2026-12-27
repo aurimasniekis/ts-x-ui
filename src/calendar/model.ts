@@ -192,14 +192,14 @@ const datedDay = (k: DateKey, first: DateKey, last: DateKey) => (parseKey(first)
  * also says the day of an event that stays in it, after what is written in its
  * box, so that saying what one sees finds it.
  */
-export function timelineLabel(i: Item, p: Prefs, sayDay = false): string {
+export function timelineLabel(i: Item, p: Prefs, sayDay = false, times?: ReturnType<typeof timelineTimes>): string {
   const e = i.event
   if (e.allDay) {
     const { from, to } = i.bar!
     const last = addDays(to, -1)
     return labelOf(e, e.title, from === last ? `${shortDate(from)}, all day` : `${datedDay(from, from, last)} to ${datedDay(last, from, last)}`)
   }
-  const { start, end, day } = timelineTimes(i, p)
+  const { start, end, day } = times ?? timelineTimes(i, p)
   return labelOf(e, e.title, end ? `${start} – ${end}` : start, sayDay && day ? shortDate(day) : undefined)
 }
 

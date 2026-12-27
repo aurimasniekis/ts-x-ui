@@ -69,5 +69,8 @@ function subscribe(cb: () => void) {
     if (listeners.size === 0) clearInterval(timer)
   }
 }
+/** Something of the current time, every half minute: draws again only when it changes. */
+export const useNowOf = <T,>(of: (now: number) => T): T => React.useSyncExternalStore(subscribe, () => of(now), () => of(now))
+const itself = (t: number) => t
 /** The current time, every half minute: enough for the line that marks it. */
-export const useNow = () => React.useSyncExternalStore(subscribe, () => now, () => now)
+export const useNow = () => useNowOf(itself)

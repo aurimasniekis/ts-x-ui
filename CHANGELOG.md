@@ -20,10 +20,14 @@ below 1.0, a minor version can break things; such changes are marked.
 - `TimelineView` in `/calendar`: rows of anything, such as rooms, people or
   machines, with time from left to right. Only the rows, events and hours in view
   are in the page, for thousands of events, and the keyboard reaches all of them.
-  An event with `to` is a link. Overlapping events make a row grow, or with
-  `rowHeight` share it. A row without events can say so with `empty`. When
-  `range` changes, the time at the left edge stays there if the new range has
-  it, and a range that moved on past it shows its new start.
+  An event with `to` is a link, and can have its own `label` and `className`.
+  Overlapping events make a row grow, or with `rowHeight` share it, those on now
+  first. Short events that follow each other stay in one lane and are drawn
+  narrower where the next one leaves no room; see
+  [Timeline](docs/work.md#timeline) for the scale to choose. A row without
+  events can say so with `empty`. When `range` changes, the time at the left
+  edge stays there if the new range has it, and a range that moved on past it
+  shows its new start.
 
 ### Changed
 

@@ -164,7 +164,8 @@ describe('the keyboard', () => {
     ['the button for more', /^\+1 more in Room 3$/, {}],
     ['a link of renderRowHead', /^About Room 3$/, { renderRowHead: (r: TimelineRow) => <a href="#about">About {r.title}</a> }],
   ] as [string, RegExp, Partial<TimelineViewProps>][])('keeps %s with the focus while its row is scrolled away', async (_, name, props) => {
-    view({ rows: many, events: [...crowd, event('3', 0.1, 1)], rowHeight: 40, ...props })
+    // Overlaps the event at 1, and is not on yet at 00:30.
+    view({ rows: many, events: [...crowd, event('3', 0.6, 0.6)], rowHeight: 40, ...props })
     const el = screen.getByRole(props.renderRowHead ? 'link' : 'button', { name })
     act(() => el.focus())
     scrollTo(0, 3000)
@@ -456,4 +457,24 @@ describe('customizing', () => {
     expect(document.querySelector('[data-part=rowHead]')).toHaveClass('from-theme')
     expect(document.querySelector('[data-part=rowHead]')).toHaveTextContent('Room a no. a')
   })
+})
+
+describe('names and classes of an event', () => {
+  it('takes a label as the whole name and tooltip, and a class', () => {
+    view({ events: [event('a', 1, 1, { label: 'a at 1, 01:00 – 02:00, with a guest', className: 'kind-x' })] })
+    expect(get('a at 1')).toHaveAccessibleName('a at 1, 01:00 – 02:00, with a guest')
+    expect(get('a at 1')).toHaveAttribute('title', 'a at 1, 01:00 – 02:00, with a guest')
+    expect(get('a at 1')).toHaveClass('kind-x', 'absolute')
+  })
+})
+
+describe('rows of one height', () => {
+  it('shows an event that is on now before others, also when that changes', () => {
+    view({ events: [event('a', 0, 0.75, { title: 'first' }), event('a', 0.25, 4, { title: 'on' })], rowHeight: 34 })
+    expect([has('first'), has('on')]).toEqual([true, false])
+    act(() => vi.advanceTimersByTime(30 * 60_000))
+    expect([has('first'), has('on')]).toEqual([false, true])
+    expect(screen.getByRole('button', { name: '+1 more in Room a' })).toBeInTheDocument()
+  })
+
 })

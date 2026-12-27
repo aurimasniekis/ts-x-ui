@@ -128,6 +128,41 @@ Clicking on free time works only with a mouse: also offer a button. A slot is
 give both the same `timeZone`, or neither. Moving events
 by dragging is not included.
 
+### Timeline
+
+```tsx
+<TimelineView label="Rooms" rows={rooms} events={bookings} range={calendar.range} hourWidth={120} />
+```
+
+`TimelineView` has a row for anything and time from left to right. An event
+names its `row`; with `to` it is a link.
+
+Events share a lane when one ends no later than the next starts; only those that
+overlap, or start together, get lanes of their own. A row grows by its lanes, or
+with `rowHeight` they share it: the rest is counted as "+2" in the head, and
+those on now are shown first.
+
+**Short events.** An event is as wide as its time, and at least 24 px (44 px on a
+touch screen) where the next one of its lane leaves the room. Else it ends where
+that one begins, down to a 3 px edge, which pushes the start of what follows by
+3 px at most. At the end of the range an event moves left for its width, into
+free room only. Events closer than that to each other cannot all be seen. Every one
+is still reached by keyboard, and its tooltip says what it is.
+
+Watch your scale. [WCAG 2.5.8](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html)
+asks for pointer targets of 24 × 24 px. Events that touch do not meet its
+exception for spaced targets, and do not count on the one for an essential
+presentation. Choose `hourWidth` so that your usual short event is wide enough:
+`24 * 60 / minutes`, so 96 for a quarter of an hour (176 for 44 px on touch).
+Where shorter ones matter, offer the same on that page another way, such as a
+control that zooms, or a list such as `AgendaView` that opens the same event.
+
+**Name and class.** The name and tooltip of an event are made of its title, times,
+location and calendar. `label` replaces all of it: start it with the title and
+keep the other words that the box shows, in their order, so that people who speak
+to their device can say what they see. `className` styles the box of one event;
+`classNames.event` styles every one, and wins.
+
 ## Activity feed
 
 ```tsx

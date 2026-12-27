@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { expect, noViolations, test } from './helpers'
 
 const HEAD = 176
@@ -73,6 +73,47 @@ test('a fast scroll shows no gaps, in both directions', async ({ page }) => {
   expect(gaps).toEqual([])
 })
 
+/** How far events of a lane reach over the next one of it, in px, at its worst. */
+const overlaps = (grid: Locator) =>
+  grid.evaluate((el) => {
+    let worst = 0
+    let pairs = 0
+    for (const row of el.querySelectorAll('[data-part=row]')) {
+      const lanes = new Map<number, DOMRect[]>()
+      for (const box of [...row.querySelectorAll('[data-part=event]')].map((e) => e.getBoundingClientRect())) lanes.set(Math.round(box.top), [...(lanes.get(Math.round(box.top)) ?? []), box])
+      for (const boxes of lanes.values()) {
+        boxes.sort((a, b) => a.left - b.left)
+        for (let n = 1; n < boxes.length; n++, pairs++) worst = Math.max(worst, boxes[n - 1]!.right - boxes[n]!.left)
+      }
+    }
+    return { worst, pairs }
+  })
+
+for (const [name, width, touch] of [['wide', 1280, false], ['narrow', 360, true]] as const) {
+  test.describe(`${name}, short events`, () => {
+    test.use({ viewport: { width, height: 800 }, hasTouch: touch, isMobile: touch })
+    test('that follow each other share a lane and cover nothing', async ({ page }) => {
+      await page.goto('/components/timeline')
+      const grid = rooms(page)
+      // The morning with the short ones, by day and then zoomed out to a week.
+      for (const [mode, hourWidth] of [['Day', 120], ['Week', 40]] as const) {
+        await page.getByRole('radio', { name: mode }).click()
+        const keys = grid.getByRole('link', { name: /^Keys,/ }).first()
+        await grid.evaluate((el) => el.scrollTo(0, 0))
+        await expect(async () => {
+          await grid.evaluate((el, step) => el.scrollBy(step, 0), hourWidth * 3)
+          await expect(keys).toBeInViewport({ timeout: 100 })
+        }).toPass()
+        const lane = await Promise.all([/^Keys,/, /^Door check,/, /^Briefing,/].map((n) => grid.getByRole('link', { name: n }).first().boundingBox()))
+        expect(new Set(lane.map((b) => b!.y)).size, mode).toBe(1)
+        const { worst, pairs } = await overlaps(grid)
+        expect(pairs, mode).toBeGreaterThan(1)
+        expect(worst, mode).toBeLessThan(0.1)
+      }
+    })
+  })
+}
+
 test('an event opens in a new tab with a middle click, and here with a plain one', async ({ page, context }) => {
   await page.goto('/components/timeline')
   const event = rooms(page).getByRole('link', { name: /^Lunch/ })
@@ -143,10 +184,11 @@ test.describe('on a phone', () => {
     await page.evaluate(() => document.fonts.ready)
     const events = await rooms(page).getByRole('link').all()
     expect(events.length).toBeGreaterThan(3)
-    for (const event of events) {
-      const box = (await event.boundingBox())!
-      expect(box.width).toBeGreaterThanOrEqual(44)
+    const boxes = await Promise.all(events.map(async (event) => (await event.boundingBox())!))
+    for (const box of boxes) {
       expect(box.height).toBeGreaterThanOrEqual(44)
+      // Narrower only where the next one of its lane begins.
+      if (!boxes.some((next) => next.y === box.y && Math.abs(next.x - box.x - box.width) < 0.1)) expect(box.width).toBeGreaterThanOrEqual(44)
     }
     expect((await rooms(page).locator('[data-part=corner]').boundingBox())!.width).toBe(96)
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
