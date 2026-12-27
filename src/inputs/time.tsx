@@ -138,7 +138,11 @@ interface PickerProps extends Omit<InputProps, 'value' | 'defaultValue'> {
 /** The input of the date and time fields, with its clear button. */
 function PickerInput({ text, filled, clearable, clearLabel, onClear, ref, onChange, className, trailing, ...props }: PickerProps) {
   const field = useFieldText(text, ref)
-  const finger = React.useRef(false)
+  // How the next click on the button began, for that click only.
+  const press = React.useRef<'key' | 'mouse' | 'finger'>(undefined)
+  const forget = () => {
+    press.current = undefined
+  }
   return (
     <Input
       {...props}
@@ -165,14 +169,19 @@ function PickerInput({ text, filled, clearable, clearLabel, onClear, ref, onChan
                 // The mouse does not take the focus out of the field.
                 onMouseDown={(e) => e.preventDefault()}
                 onPointerDown={(e) => {
-                  finger.current = e.pointerType !== 'mouse'
+                  press.current = e.pointerType === 'mouse' ? 'mouse' : 'finger'
                 }}
-                onClick={(e) => {
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') press.current = 'key'
+                }}
+                onPointerCancel={forget}
+                onBlur={forget}
+                onClick={() => {
                   onClear()
                   // A focus during a tap opens the picker of a phone, and one that opens on an empty field fills in today or now.
-                  // A click of the keyboard has no detail, whatever a finger did before it.
-                  if (e.detail === 0 || !finger.current) field.inner.current?.focus()
-                  finger.current = false
+                  // VoiceOver on iOS clicks with no sign of either, so there a device with a finger counts as tapped.
+                  if (press.current === 'key' || press.current === 'mouse' || (!press.current && !window.matchMedia('(pointer: coarse)').matches)) field.inner.current?.focus()
+                  forget()
                 }}
               />
             )}
@@ -203,7 +212,7 @@ export function DateInput({ value, onValueChange, clearable, clearLabel = 'Clear
 
 /**
  * TimeInput is a time of day, as HH:MM. A value with seconds is valid without a
- * `step`; the field then keeps showing seconds.
+ * `step`; the field then keeps showing seconds until it is emptied.
  */
 export function TimeInput({ value, onValueChange, clearable, clearLabel = 'Clear time', step, ...props }: DateInputProps) {
   // With no default value the browser counts steps from zero, so the step of a minute calls seconds wrong.
@@ -211,8 +220,28 @@ export function TimeInput({ value, onValueChange, clearable, clearLabel = 'Clear
   const needed = seconds % 1 ? 0.001 : seconds ? 1 : undefined
   // It stays, or the part for the seconds would go away while the time is changed.
   const [fine, setFine] = React.useState(needed)
+  // A time that is half typed has no value, but its field is not empty.
+  const [half, setHalf] = React.useState(false)
   if (needed && (!fine || needed < fine)) setFine(needed)
-  return <PickerInput {...props} step={step ?? fine} type="time" text={value ?? ''} filled={!!value} clearable={clearable} clearLabel={clearLabel} onClear={() => onValueChange(undefined)} onChange={(e) => onValueChange(e.target.value || undefined)} />
+  if (value && half) setHalf(false)
+  // An emptied field forgets it, or a time typed without seconds would not be reported.
+  if (!value && fine && !half) setFine(undefined)
+  return (
+    <PickerInput
+      {...props}
+      step={step ?? fine}
+      type="time"
+      text={value ?? ''}
+      filled={!!value}
+      clearable={clearable}
+      clearLabel={clearLabel}
+      onClear={() => onValueChange(undefined)}
+      onChange={(e) => {
+        setHalf(e.target.validity.badInput)
+        onValueChange(e.target.value || undefined)
+      }}
+    />
+  )
 }
 
 const inputText = (y: number, m: number, d: number, h: number, min: number) => {

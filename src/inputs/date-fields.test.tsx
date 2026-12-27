@@ -190,6 +190,66 @@ describe.each(fields)('$name', ({ Field, first, second, text, clear }) => {
     expect(at()).toHaveFocus()
   })
 
+  const onTouchScreen = (coarse: boolean) => vi.spyOn(window, 'matchMedia').mockImplementation((q) => ({ matches: coarse && q === '(pointer: coarse)' }) as MediaQueryList)
+  // The application keeps the value, so the button stays for the next click.
+  const clicked = () => {
+    render(<Field aria-label="At" clearable value={first} onValueChange={() => {}} />)
+    const button = screen.getByRole('button', { name: clear })
+    return {
+      button,
+      /** Whether the click brought the focus into the field. */
+      focuses: (detail = 1) => {
+        act(() => at().blur())
+        fireEvent.click(button, { detail })
+        return document.activeElement === at()
+      },
+    }
+  }
+
+  it.each([
+    [true, false],
+    [false, true],
+  ])('takes a click that nothing came before, with a coarse pointer %s, for one that may focus: %s', (coarse, focused) => {
+    const media = onTouchScreen(coarse)
+    const { focuses } = clicked()
+    expect(focuses(0)).toBe(focused)
+    expect(focuses(1)).toBe(focused)
+    media.mockRestore()
+  })
+
+  it('goes by what came before each click, and only that one', () => {
+    const media = onTouchScreen(true)
+    const { button, focuses } = clicked()
+    const press = (pointerType: string) => fireEvent.pointerDown(button, { pointerType })
+    // VoiceOver on iOS: touch events, then a click that has no detail in some versions.
+    press('touch')
+    expect(focuses(0)).toBe(false)
+    press('mouse')
+    expect(focuses()).toBe(true)
+    expect(focuses()).toBe(false)
+    press('touch')
+    expect(focuses()).toBe(false)
+    fireEvent.keyDown(button, { key: 'Enter' })
+    expect(focuses(0)).toBe(true)
+    expect(focuses(0)).toBe(false)
+    // A touch that became a scroll, then the keyboard.
+    press('touch')
+    fireEvent.pointerCancel(button)
+    fireEvent.keyDown(button, { key: ' ' })
+    expect(focuses(0)).toBe(true)
+    // A press that no click followed.
+    press('mouse')
+    fireEvent.pointerCancel(button)
+    expect(focuses()).toBe(false)
+    // Leaving the button with Tab is no click.
+    fireEvent.keyDown(button, { key: 'Tab' })
+    expect(focuses(0)).toBe(false)
+    fireEvent.keyDown(button, { key: 'Enter', ctrlKey: true })
+    fireEvent.blur(button)
+    expect(focuses(0)).toBe(false)
+    media.mockRestore()
+  })
+
   it('has no clear button unless asked, or when it cannot be emptied', () => {
     const none = () => {}
     const { rerender } = render(<Field aria-label="At" value={first} onValueChange={none} />)
@@ -251,4 +311,68 @@ it.each([
   expect(at().getAttribute('step')).toBe(step)
   rerender(<TimeInput aria-label="At" value="10:00" step={900} onValueChange={() => {}} />)
   expect(at()).toHaveAttribute('step', '900')
+})
+
+describe('the seconds of a TimeInput', () => {
+  function Time({ seen, keeps }: { seen: (v: string | undefined) => void; keeps?: boolean }) {
+    const [value, setValue] = React.useState<string | undefined>('09:30:15')
+    return (
+      <>
+        <TimeInput
+          aria-label="At"
+          clearable
+          value={value}
+          onValueChange={(v) => {
+            seen(v)
+            if (!keeps) setValue(v)
+          }}
+        />
+        <button type="button" onClick={() => setValue(undefined)}>
+          Outside
+        </button>
+      </>
+    )
+  }
+  /** As a browser says it of a field with only some parts filled; jsdom cannot. */
+  const half = (badInput: boolean) => Object.defineProperty(at(), 'validity', { configurable: true, value: { badInput } })
+
+  it.each(['Clear time', 'Outside'])('are forgotten when it is emptied by "%s"', async (name) => {
+    const user = userEvent.setup()
+    const seen = vi.fn()
+    render(<Time seen={seen} />)
+    await user.click(screen.getByRole('button', { name }))
+    expect(at()).not.toHaveAttribute('step')
+    set('07:45')
+    expect(seen).toHaveBeenLastCalledWith('07:45')
+    expect(at()).not.toHaveAttribute('step')
+  })
+
+  it('stay while a time is typed, and are forgotten when all of it is deleted', async () => {
+    const user = userEvent.setup()
+    render(<Time seen={() => {}} />)
+    half(true)
+    set('')
+    expect(at()).toHaveAttribute('step', '1')
+    set('10:00:00')
+    expect(at()).toHaveAttribute('step', '1')
+    set('')
+    await user.click(screen.getByRole('button', { name: 'Outside' }))
+    expect(at()).toHaveAttribute('step', '1')
+    set('10:00:00')
+    // As "Reset" in a picker does it, or a key that empties every part.
+    half(false)
+    set('')
+    expect(at()).not.toHaveAttribute('step')
+  })
+
+  it('stay when the application keeps the value, until it empties it', async () => {
+    const user = userEvent.setup()
+    render(<Time seen={() => {}} keeps />)
+    half(true)
+    set('')
+    expect(at()).toHaveValue('09:30:15')
+    expect(at()).toHaveAttribute('step', '1')
+    await user.click(screen.getByRole('button', { name: 'Outside' }))
+    expect(at()).not.toHaveAttribute('step')
+  })
 })

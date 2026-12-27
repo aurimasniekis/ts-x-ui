@@ -131,7 +131,9 @@ place of an event; `timeZone=""` is always the browser's.
   second of two equal times at the end of summer time.
 - **Seconds** are shown when `step` asks for them, such as `step={1}`; a step
   below one second shows the fractions too. Without one the field has minutes; a
-  `TimeInput` whose value has seconds shows them and stays valid.
+  `TimeInput` whose value has seconds shows them and stays valid. Until it is
+  emptied, a time that had seconds is reported with seconds, also when they are
+  `00`.
 - **Steps count from `min`**, so give it a round time. Without `min` they count
   from midnight, and days from 1970-01-01, not from the value in the field. With
   `step={900}` 09:10 is therefore not valid: a plain `<form>` is not sent, and the
@@ -171,8 +173,9 @@ and `DateTimeField`. It is off by default, shows while there is a value, and nev
 in a field that is `required`, `disabled` or `readOnly`. Name it with `clearLabel`
 (`clearFromLabel` and `clearToLabel` in a range). Turn it on for a value that may
 be empty: not every picker can empty a field. With the mouse or the keyboard the
-focus stays in the field. After a tap it does not: a phone would open its picker,
-which can fill today or now into an empty field.
+focus stays in the field. After a tap it does not, nor with a screen reader on a
+touch screen: a phone would open its picker, which can fill today or now into an
+empty field.
 
 The default value of these inputs stays empty, so that a picker whose "Reset" sets
 the field back to it, as on iOS, empties the field. `onValueChange(undefined)` is
