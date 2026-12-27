@@ -47,6 +47,22 @@ describe('brand colours', () => {
   })
 })
 
+describe('the hint about an overflow on <html>', () => {
+  it('warns once, and not with data-scrollbar="auto"', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const html = document.documentElement
+    html.style.overflowX = 'hidden'
+    html.dataset.scrollbar = 'auto'
+    render(<ThemeProvider storage={false}>a</ThemeProvider>).unmount()
+    expect(warn).not.toHaveBeenCalled()
+    delete html.dataset.scrollbar
+    render(<ThemeProvider storage={false}>b</ThemeProvider>).unmount()
+    render(<ThemeProvider storage={false}>c</ThemeProvider>).unmount()
+    expect(warn).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('data-scrollbar="auto"'))
+    warn.mockRestore()
+  })
+})
+
 describe('createTheme', () => {
   it('extends another theme and refuses unknown tokens', () => {
     const base = createTheme({ name: 'a', radius: 'none', dark: { colors: { canvas: '#000000' } } })

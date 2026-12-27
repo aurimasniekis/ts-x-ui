@@ -235,7 +235,8 @@ room, so nothing looks different there.
   on `<html>`, as in `html { overflow-x: hidden }`, `<body>` scrolls by itself:
   what is sticky does not stay, there is a second scrollbar track and in
   Chromium the wheel no longer scrolls the page. If it has to stay on `<html>`,
-  use `data-scrollbar="auto"`.
+  use `data-scrollbar="auto"`. During development `ThemeProvider` warns about
+  this once in the console.
 - An `overflow` of your own on `<body>` wins. An application that scrolls inside
   its own boxes, with `body { overflow: hidden }`, has no track.
 - A fixed element of your own at the right edge can stay in place while the page

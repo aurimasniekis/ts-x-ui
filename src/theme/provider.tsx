@@ -86,6 +86,17 @@ function useApplyVars(el: HTMLElement | null, vars: Vars, mode: string, density:
   }, [el, vars, mode, density])
 }
 
+let warnedOfRootOverflow = false
+
+/** Says why a page with an overflow on <html> scrolls wrongly: the scrollbar rule of the styles is on <body>. */
+function warnOfRootOverflow(root: HTMLElement) {
+  if (warnedOfRootOverflow || root.dataset.scrollbar === 'auto') return
+  const { overflowX, overflowY } = getComputedStyle(root)
+  if (![overflowX, overflowY].some((v) => v && v !== 'visible')) return
+  warnedOfRootOverflow = true
+  console.warn('ts-x-ui: <html> has an overflow of its own, so <body> scrolls by itself: sticky parts do not stay and there is a second scrollbar track. Move the overflow to <body>, or set <html data-scrollbar="auto">.')
+}
+
 /** ThemeProvider applies a theme, and gives components their defaults. Providers nest. */
 export function ThemeProvider({ children, theme: own, mode: modeProp, defaultMode, onModeChange, density: densityProp, defaultDensity, onDensityChange, storage, components, scoped, className, style }: ThemeProviderProps) {
   const parent = React.useContext(ThemeContext)
@@ -137,6 +148,8 @@ export function ThemeProvider({ children, theme: own, mode: modeProp, defaultMod
 
   React.useLayoutEffect(() => {
     if (!root) return
+    // Bundlers replace this, and drop the hint from a production build.
+    if (process.env.NODE_ENV !== 'production') warnOfRootOverflow(root)
     const color = getComputedStyle(root).getPropertyValue('--bg-canvas').trim()
     if (color) document.querySelector('meta[name="theme-color"]')?.setAttribute('content', color)
   }, [root, vars, mode])

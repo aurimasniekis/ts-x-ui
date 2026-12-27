@@ -6,7 +6,10 @@
  *
  * Reconnecting is done here instead of by the browser, to back off and to
  * stop when the session ended: a refused stream is a bare error to
- * EventSource, so after one the client asks `checkSession`.
+ * EventSource, so before every reconnect the client asks `checkSession`.
+ * The wait comes first, so that the answer is fresh and the pages of a
+ * restarted server do not all ask at once. A question with no answer is given up
+ * after a time, and counts as "unknown".
  *
  * "Not signed in" is not believed at once. When a session is renewed, the
  * server closes the other streams before their tab has the new cookie.
@@ -37,11 +40,13 @@ export interface WatchOptions {
   onGap: () => void
   onState?: (s: WatchState) => void
   /**
-   * Whether the session still holds, asked when the stream ended. false is asked
+   * Whether the session still holds, asked before every reconnect. false is asked
    * again after 1 s and 4 s more before the watch stops. A throw means
-   * "unknown", and the stream retries.
+   * "unknown": nothing reconnects, and it is asked again after a longer wait.
+   * The same goes for no answer within 15 s. The signal aborts when the answer
+   * is no longer waited for; pass it on to the request.
    */
-  checkSession: () => Promise<boolean>
+  checkSession: (signal: AbortSignal) => Promise<boolean>
   createEventSource?: (url: string) => EventSourceLike
   random?: () => number
 }
@@ -55,6 +60,9 @@ export function backoffDelay(n: number, random: () => number = Math.random): num
 /** The pauses before "not signed in" is asked again; after the last one it is believed. */
 const RECHECKS = [1000, 4000]
 
+/** How long an answer is waited for. A request that hangs may hold up the next one to the same address. */
+const TIME_LIMIT = 15_000
+
 export function createWatch(o: WatchOptions) {
   const make = o.createEventSource ?? ((url: string): EventSourceLike => new EventSource(url) as unknown as EventSourceLike)
   let source: EventSourceLike | undefined
@@ -62,11 +70,10 @@ export function createWatch(o: WatchOptions) {
   let attempt = 0
   let last: number | undefined
   let running = false
-  // Changes with every connect and stop, so that a late answer about an earlier stream is ignored.
-  let turn = 0
+  // The question whose answer is waited for. Any other answer is out of date.
+  let question: AbortController | undefined
 
   function connect() {
-    turn++
     timer = undefined
     o.onState?.(attempt ? 'reconnecting' : 'connecting')
     const src = make(o.url(last))
@@ -99,27 +106,45 @@ export function createWatch(o: WatchOptions) {
     src.close()
     source = undefined
     o.onState?.('reconnecting')
-    const wait = backoffDelay(attempt++, o.random)
-    const mine = turn
-    const retry = () => {
-      if (mine === turn) timer = setTimeout(connect, wait)
+    askLater()
+  }
+
+  function askLater() {
+    timer = setTimeout(ask, backoffDelay(attempt++, o.random), 0)
+  }
+
+  /** Reconnects if the session holds; `asked` counts the "no" answers before this one. */
+  function ask(asked: number) {
+    const mine = (question = new AbortController())
+    const answered = (then: () => void) => {
+      clearTimeout(limit)
+      if (question !== mine) return
+      question = undefined
+      then()
     }
-    const ask = (asked: number) => {
-      o.checkSession().then(
-        (ok) => {
-          if (mine !== turn) return
-          if (ok) retry()
+    const limit = setTimeout(() => {
+      answered(askLater)
+      mine.abort()
+    }, TIME_LIMIT)
+    o.checkSession(mine.signal).then(
+      (ok) =>
+        answered(() => {
+          if (ok) connect()
           else if (asked < RECHECKS.length) timer = setTimeout(ask, RECHECKS[asked], asked + 1)
           else stop()
-        },
-        retry,
-      )
-    }
-    ask(0)
+        }),
+      () => answered(askLater),
+    )
+  }
+
+  function giveUp() {
+    const old = question
+    question = undefined
+    old?.abort()
   }
 
   function stop() {
-    turn++
+    giveUp()
     running = false
     clearTimeout(timer)
     timer = undefined
@@ -129,18 +154,24 @@ export function createWatch(o: WatchOptions) {
   }
 
   return {
-    start() {
+    /** Connects. With `askFirst` only after `checkSession` said that the session holds. */
+    start({ askFirst = false }: { askFirst?: boolean } = {}) {
       if (running) return
       running = true
       attempt = 0
-      connect()
+      if (!askFirst) return connect()
+      o.onState?.('connecting')
+      // Not at once: whoever answers may be starting in the same moment.
+      timer = setTimeout(ask, 0, 0)
     },
     stop,
-    /** Skips the rest of the wait, when the browser is back online. */
+    /** Skips the rest of the wait and asks at once, when the browser is back online. */
     reconnectNow() {
       if (!running || source) return
       clearTimeout(timer)
-      connect()
+      // An answer still on its way is out of date, and its request would hold up the new one.
+      giveUp()
+      ask(0)
     },
   }
 }
