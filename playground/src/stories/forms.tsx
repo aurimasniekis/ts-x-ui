@@ -65,6 +65,29 @@ export default [
     },
   }),
   story({
+    id: 'date-fields',
+    group: 'Inputs',
+    title: 'Dates and times',
+    from: 'inputs',
+    description: 'The fields of the browser. With clearable a button empties them, for pickers that have none.',
+    render: function Dates() {
+      const [day, setDay] = React.useState<string | undefined>('2026-11-15')
+      const [time, setTime] = React.useState<string | undefined>('09:30')
+      const [at, setAt] = React.useState<string | undefined>('2026-11-15T07:30:00.000Z')
+      const [range, setRange] = React.useState<I.DateRange>({ from: '2026-11-01', to: '2026-11-15' })
+      const [kept, setKept] = React.useState<string | undefined>('2026-11-15T07:30:00.000Z')
+      return (
+        <Stack>
+          <Field label="Day" hint={`Kept: ${day ?? 'nothing'}`}>{(f) => <I.DateInput {...f} clearable className="max-w-64" value={day} onValueChange={setDay} />}</Field>
+          <Field label="Time" hint={`Kept: ${time ?? 'nothing'}`}>{(f) => <I.TimeInput {...f} clearable className="max-w-64" value={time} onValueChange={setTime} />}</Field>
+          <Field label="Starts" hint={`Kept: ${at ?? 'nothing'}`}>{(f) => <I.DateTimeInput {...f} clearable className="max-w-64" value={at} onValueChange={setAt} />}</Field>
+          <Field label="Without the button" hint={`Kept: ${kept ?? 'nothing'}`}>{(f) => <I.DateTimeInput {...f} className="max-w-64" value={kept} onValueChange={setKept} />}</Field>
+          <I.DateRangeInput aria-label="Period" clearable value={range} onValueChange={setRange} />
+        </Stack>
+      )
+    },
+  }),
+  story({
     id: 'inputs-more',
     group: 'Inputs',
     title: 'Special inputs',

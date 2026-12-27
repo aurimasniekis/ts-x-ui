@@ -130,8 +130,14 @@ place of an event; `timeZone=""` is always the browser's.
 - **A value nobody edits stays as it is**, with its seconds, also when it is the
   second of two equal times at the end of summer time.
 - **Seconds** are shown when `step` asks for them, such as `step={1}`; a step
-  below one second shows the fractions too. Without one the field has minutes.
-  Steps count from `min`, so give it a round time.
+  below one second shows the fractions too. Without one the field has minutes; a
+  `TimeInput` whose value has seconds shows them and stays valid. Until it is
+  emptied, a time that had seconds is reported with seconds, also when they are
+  `00`.
+- **Steps count from `min`**, so give it a round time. Without `min` they count
+  from midnight, and days from 1970-01-01, not from the value in the field. With
+  `step={900}` 09:10 is therefore not valid: a plain `<form>` is not sent, and the
+  arrow keys go to 09:15. Set `min` to count from another time or day.
 - **A typed time that exists twice** is the first of the two. The text below the
   field tells them apart, such as `EEST` and `EET`.
 - **A typed time that summer time skips** moves forward, 03:30 to 04:30.
@@ -160,6 +166,24 @@ are the two directions; use both with the same zone, from `useTimeZone()`.
 The date and time fields are the browser's own inputs, with its calendar button and
 picker, but without its native look (`appearance: none`): with it, iOS makes a field
 of full width wider than its container.
+
+**Emptying them.** `clearable` puts a small button into `DateInput`, `TimeInput`,
+`DateTimeInput` and both days of `DateRangeInput`, also as `DateField`, `TimeField`
+and `DateTimeField`. It is off by default, shows while there is a value, and never
+in a field that is `required`, `disabled` or `readOnly`. Name it with `clearLabel`
+(`clearFromLabel` and `clearToLabel` in a range). Turn it on for a value that may
+be empty: not every picker can empty a field. With the mouse or the keyboard the
+focus stays in the field. After a tap it does not, nor with a screen reader on a
+touch screen: a phone would open its picker, which can fill today or now into an
+empty field.
+
+The default value of these inputs stays empty, so that a picker whose "Reset" sets
+the field back to it, as on iOS, empties the field. `onValueChange(undefined)` is
+then called. A `reset()` of the form around them does not change them: they show
+their value, so empty it in your state too. The value is back a moment after
+`reset()`, not at once: code that reads the form in the same step finds an empty
+text. In server-rendered HTML the value is in
+the `value` attribute until React takes the page over.
 
 The presets of `DateRangeInput` find today in the zone. `lastDays(7)` does; a preset
 of your own gets the zone as the argument of `range`.
