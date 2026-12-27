@@ -2,6 +2,7 @@ import * as React from 'react'
 import { useMutation, useQueryClient, type QueryKey } from '@tanstack/react-query'
 import { announce } from '../core/announce.js'
 import { ApiError, errorMessage } from './client.js'
+import { claimLapse, showUnlessLapsed, useLapsed } from './session-lapse.js'
 import { announceUserChanged } from './user-changed.js'
 
 export interface AppMutationOptions<V, D> {
@@ -24,11 +25,14 @@ export type MutationGuard = <T>(run: () => Promise<T>) => Promise<T>
 /** The guard of every useAppMutation below. AuthProvider sets one that asks for a fresh sign-in. */
 export const MutationGuardContext = React.createContext<MutationGuard>((run) => run())
 
-/** useAppMutation is useMutation with an announcement and invalidation. */
+/**
+ * useAppMutation is useMutation with an announcement and invalidation. A request
+ * that the session dialog takes over is not an error of the mutation.
+ */
 export function useAppMutation<V = void, D = unknown>(o: AppMutationOptions<V, D>) {
   const qc = useQueryClient()
   const guard = React.useContext(MutationGuardContext)
-  return useMutation<D, Error, V>({
+  const mutation = useMutation<D, Error, V>({
     gcTime: o.forget ? 0 : undefined,
     mutationFn: (v) => guard(() => o.mutationFn(v)),
     onSuccess: async (data, vars) => {
@@ -37,11 +41,16 @@ export function useAppMutation<V = void, D = unknown>(o: AppMutationOptions<V, D
       o.onSuccess?.(data, vars)
     },
     onError: (e, vars) => {
+      // Asked before the mutation holds the error, so it is never drawn.
+      claimLapse(e)
       if (!o.silentErrors) {
         if (e instanceof ApiError && e.code === 'user_changed') announceUserChanged()
-        else announce(errorMessage(e), 'error')
+        else showUnlessLapsed(e, () => announce(errorMessage(e), 'error'))
       }
       o.onError?.(e, vars)
     },
   })
+  const lapsed = useLapsed(mutation.error)
+  if (!lapsed) return mutation
+  return { ...mutation, status: 'idle', isIdle: true, isError: false, error: null, failureCount: 0, failureReason: null } as typeof mutation
 }

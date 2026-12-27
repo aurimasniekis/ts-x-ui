@@ -19,6 +19,7 @@ import { Route as ScreensCalendarRouteImport } from './routes/screens.calendar'
 import { Route as ScreensFrameRouteImport } from './routes/screens.frame'
 import { Route as ScreensLoginRouteImport } from './routes/screens.login'
 import { Route as ScreensNarrowRouteImport } from './routes/screens.narrow'
+import { Route as ScreensSessionRouteImport } from './routes/screens.session'
 import { Route as ScreensStorageRouteImport } from './routes/screens.storage'
 import { Route as ScreensUsersRouteImport } from './routes/screens.users'
 import { Route as ScreensZonesRouteImport } from './routes/screens.zones'
@@ -77,6 +78,11 @@ const ScreensNarrowRoute = ScreensNarrowRouteImport.update({
   path: '/screens/narrow',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ScreensSessionRoute = ScreensSessionRouteImport.update({
+  id: '/screens/session',
+  path: '/screens/session',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ScreensStorageRoute = ScreensStorageRouteImport.update({
   id: '/screens/storage',
   path: '/screens/storage',
@@ -123,6 +129,7 @@ export interface FileRoutesByFullPath {
   '/screens/frame': typeof ScreensFrameRoute
   '/screens/login': typeof ScreensLoginRoute
   '/screens/narrow': typeof ScreensNarrowRoute
+  '/screens/session': typeof ScreensSessionRoute
   '/screens/storage': typeof ScreensStorageRoute
   '/screens/users': typeof ScreensUsersRoute
   '/screens/zones': typeof ScreensZonesRoute
@@ -142,6 +149,7 @@ export interface FileRoutesByTo {
   '/screens/frame': typeof ScreensFrameRoute
   '/screens/login': typeof ScreensLoginRoute
   '/screens/narrow': typeof ScreensNarrowRoute
+  '/screens/session': typeof ScreensSessionRoute
   '/screens/storage': typeof ScreensStorageRoute
   '/screens/users': typeof ScreensUsersRoute
   '/screens/zones': typeof ScreensZonesRoute
@@ -162,6 +170,7 @@ export interface FileRoutesById {
   '/screens/frame': typeof ScreensFrameRoute
   '/screens/login': typeof ScreensLoginRoute
   '/screens/narrow': typeof ScreensNarrowRoute
+  '/screens/session': typeof ScreensSessionRoute
   '/screens/storage': typeof ScreensStorageRoute
   '/screens/users': typeof ScreensUsersRoute
   '/screens/zones': typeof ScreensZonesRoute
@@ -183,6 +192,7 @@ export interface FileRouteTypes {
     | '/screens/frame'
     | '/screens/login'
     | '/screens/narrow'
+    | '/screens/session'
     | '/screens/storage'
     | '/screens/users'
     | '/screens/zones'
@@ -202,6 +212,7 @@ export interface FileRouteTypes {
     | '/screens/frame'
     | '/screens/login'
     | '/screens/narrow'
+    | '/screens/session'
     | '/screens/storage'
     | '/screens/users'
     | '/screens/zones'
@@ -221,6 +232,7 @@ export interface FileRouteTypes {
     | '/screens/frame'
     | '/screens/login'
     | '/screens/narrow'
+    | '/screens/session'
     | '/screens/storage'
     | '/screens/users'
     | '/screens/zones'
@@ -241,6 +253,7 @@ export interface RootRouteChildren {
   ScreensFrameRoute: typeof ScreensFrameRoute
   ScreensLoginRoute: typeof ScreensLoginRoute
   ScreensNarrowRoute: typeof ScreensNarrowRoute
+  ScreensSessionRoute: typeof ScreensSessionRoute
   ScreensStorageRoute: typeof ScreensStorageRoute
   ScreensUsersRoute: typeof ScreensUsersRoute
   ScreensZonesRoute: typeof ScreensZonesRoute
@@ -318,6 +331,13 @@ declare module '@tanstack/react-router' {
       path: '/screens/narrow'
       fullPath: '/screens/narrow'
       preLoaderRoute: typeof ScreensNarrowRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/screens/session': {
+      id: '/screens/session'
+      path: '/screens/session'
+      fullPath: '/screens/session'
+      preLoaderRoute: typeof ScreensSessionRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/screens/storage': {
@@ -398,6 +418,7 @@ const rootRouteChildren: RootRouteChildren = {
   ScreensFrameRoute: ScreensFrameRoute,
   ScreensLoginRoute: ScreensLoginRoute,
   ScreensNarrowRoute: ScreensNarrowRoute,
+  ScreensSessionRoute: ScreensSessionRoute,
   ScreensStorageRoute: ScreensStorageRoute,
   ScreensUsersRoute: ScreensUsersRoute,
   ScreensZonesRoute: ScreensZonesRoute,

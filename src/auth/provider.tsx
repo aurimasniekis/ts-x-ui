@@ -1,8 +1,10 @@
 import * as React from 'react'
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
-import { ApiError, userChanged } from '../api/client.js'
+import { toast } from 'sonner'
+import { ApiError, refusedInSession, userChanged } from '../api/client.js'
 import { useClient } from '../api/context.js'
 import { MutationGuardContext } from '../api/mutation.js'
+import { onLapse, saidItself } from '../api/session-lapse.js'
 import { SessionUserContext } from '../api/session-user.js'
 import { announceUserChanged, USER_CHANGED_TOAST } from '../api/user-changed.js'
 import { ErrorState } from '../components/feedback.js'
@@ -158,16 +160,63 @@ export function AuthProvider({ children, adapter: own, features, loginPath = '/s
     return () => window.removeEventListener('pageshow', restored)
   }, [qc])
 
+  // Not a refusal after which the client has seen that the session holds.
+  const lapsed = React.useCallback((error: unknown) => adapter.isExpired(error) && !refusedInSession.has(error as object), [adapter])
+
   // Any request may be the one that finds out that the session is over.
   React.useEffect(() => {
     if (!signedIn) return
-    const notice = (error: unknown) => adapter.isExpired(error) && setExpired(true)
+    const notice = (error: unknown) => lapsed(error) && setExpired(true)
     const stop = [
       qc.getQueryCache().subscribe((e) => e.type === 'updated' && e.action.type === 'error' && notice(e.action.error)),
       qc.getMutationCache().subscribe((e) => e.type === 'updated' && e.action.type === 'error' && notice(e.action.error)),
     ]
     return () => stop.forEach((s) => s())
-  }, [qc, adapter, signedIn])
+  }, [qc, lapsed, signedIn])
+
+  // While SessionExpiredDialog is there to ask, a request it was refused for is its business,
+  // and not an error for a form or a toast as well. A dialog of the application's own is not
+  // known to be open, so errors are shown as they come.
+  const [dialogs, setDialogs] = React.useState(0)
+  const notDone = React.useRef('')
+  const cover = React.useCallback((message: string) => {
+    notDone.current = message
+    setDialogs((n) => n + 1)
+    return () => setDialogs((n) => n - 1)
+  }, [])
+  const covering = dialogs > 0 && holds && signedIn
+  const [claimed, setClaimed] = React.useState(0)
+  const claimers = React.useRef<{ error: object; user: string | undefined; settle: (answered: boolean) => void }[]>([])
+  // Gives the user who is to be told that something was not done, if anybody is.
+  const answer = React.useCallback((answered: boolean) => {
+    const all = claimers.current.splice(0)
+    all.forEach((c) => c.settle(answered))
+    return answered ? all.find((c) => c.user === here.current && !saidItself(c.error))?.user : undefined
+  }, [])
+  React.useEffect(() => {
+    if (!covering) return
+    return onLapse((error) => {
+      if (!lapsed(error)) return undefined
+      setExpired(true)
+      setClaimed((n) => n + 1)
+      return new Promise<boolean>((settle) => claimers.current.push({ error: error as object, user: here.current, settle }))
+    })
+  }, [covering, lapsed])
+  // The dialog is gone: was somebody signed in again? A second factor still to come is one too.
+  const asking = dialogs > 0 && ended
+  const again = found?.authenticated === true && (!expired || found.limited)
+  // Said once the sign-in is complete, so after a second factor that is still asked for.
+  const owed = React.useRef<string>(undefined)
+  React.useEffect(() => {
+    if (!asking) owed.current = answer(again) ?? owed.current
+    if (owed.current === undefined || !found) return
+    if (found.authenticated) {
+      if (stepFor(found) !== 'done') return
+      if (found.user?.id === owed.current) toast.error(notDone.current, { id: 'ts-x-ui-not-done', duration: 10_000 })
+    }
+    owed.current = undefined
+  }, [asking, again, claimed, found, answer])
+  React.useEffect(() => () => void answer(false), [answer])
 
   // A request was refused where no dialog is shown: ask who is there, so that the guard or
   // the page goes on from the answer.
@@ -288,7 +337,7 @@ export function AuthProvider({ children, adapter: own, features, loginPath = '/s
     await qc.invalidateQueries({ queryKey: ['session'] })
   }, [adapter, qc, navigate, loginPath, reauth, client])
 
-  const page = React.useMemo(() => ({ held, show }), [held, show])
+  const page = React.useMemo(() => ({ held, show, cover }), [held, show, cover])
 
   const { refetch } = session
   const status: AuthStatus = !me ? (session.isError ? 'error' : 'loading') : signedIn ? 'signed-in' : me.authenticated ? 'second-factor' : 'signed-out'
