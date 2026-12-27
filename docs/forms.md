@@ -171,7 +171,9 @@ API client of `ApiProvider` and gives `items`, `add`, `retry` and `remove`;
 hand it to `FileDropzone` as `uploads` with `onFiles={uploads.add}`. Without
 `field` the file itself is the body, with its name in `X-File-Name`
 (URI-encoded). `useUploads` takes any upload function. Type and size are
-checked for the user's sake; the server must check them again.
+checked for the user's sake; the server must check them again. Files that still
+wait when the list leaves the page are not sent. With `AuthProvider`, a file is
+also not sent once somebody else than the person who added it is signed in.
 
 ## SchemaForm
 

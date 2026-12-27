@@ -5,12 +5,18 @@ below 1.0, a minor version can break things; such changes are marked.
 
 ## Unreleased
 
-- Fixed: a change is made only for the user who asked for it. When another user
-  is signed in by then, it fails with the `ApiError` code `user_changed` and
-  `AuthProvider` starts afresh. This covers a change whose CSRF token was
-  refused, one that waited while offline and one that waited for the password.
-  An adapter that calls `setCSRFToken` itself should pass the user's ID as the
-  second argument.
+- Fixed: with `AuthProvider`, a change is made only for the user who asked for
+  it. When another user is signed in by then, it fails with the `ApiError` code
+  `user_changed` and `AuthProvider` starts afresh. This covers a change whose
+  CSRF token was refused, one that waited while offline or for the password, a
+  mutation that would be tried again and the files that wait in `useUploads` and
+  `useFileUpload`. The
+  [limits](docs/auth.md#a-change-and-who-asked-for-it) are in the docs.
+  **An adapter of your own has to pass the user's ID:**
+  `setCSRFToken(token, userId)`, with the ID that `csrfPath` answers as
+  `user.id`. Without it a change with a refused token is repeated as before.
+- Fixed: `useUploads` and `useFileUpload` went on to send waiting files after
+  their list had left the page.
 - Fixed: a question of `useConfirm` stayed over the sign-in page after "Sign
   out instead". It is now answered with no.
 - Fixed: `expiredDialog={false}` held the page without any dialog. It now

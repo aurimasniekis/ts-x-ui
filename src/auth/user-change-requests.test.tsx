@@ -1,9 +1,10 @@
-import { onlineManager, QueryClientProvider, type QueryClient } from '@tanstack/react-query'
+import { onlineManager, QueryClientProvider, useMutation, type QueryClient } from '@tanstack/react-query'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import * as React from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiError, ApiProvider, createClient, createQueryClient, useAppMutation, useClient, type Client } from '../api/index.js'
+import { useUploads } from '../inputs/index.js'
 import { browserNavigation, NavigationProvider } from '../navigation/adapter.js'
 import { ConfirmProvider, Toaster, useConfirm } from '../notifications/index.js'
 import { AuthGuard, AuthProvider, goxAuth, useAuth, useSession, type AuthProviderProps, type Me } from './index.js'
@@ -219,6 +220,99 @@ describe('a password question answered just as the user changes', () => {
   })
 })
 
+describe('a change of useMutation that is tried again', () => {
+  function Retrying() {
+    const name = useSession()?.user?.name
+    const client = useClient()
+    const save = useMutation({ mutationFn: () => client.request('/notes', { method: 'POST' }), retry: 2, retryDelay: 20 })
+    return (
+      <>
+        <p>user {name}</p>
+        <button onClick={() => save.mutate()}>Save</button>
+      </>
+    )
+  }
+  async function start() {
+    // Outside AuthGuard, so that the hook stays and renders again with the new user.
+    const t = setup(<Retrying />)
+    await screen.findByText('user ada')
+    return t
+  }
+  const ended = (t: Awaited<ReturnType<typeof start>>) => waitFor(() => expect(t.qc.getMutationCache().getAll().map((m) => m.state.status)).toEqual(['error']))
+
+  it('is not made for another user', async () => {
+    const t = await start()
+    t.s.session = session('bob')
+    await t.events.click(screen.getByRole('button', { name: 'Save' }))
+    await screen.findByText('user bob')
+    await ended(t)
+    expect(t.s.made).toEqual([])
+  })
+
+  it('is not made for another user after waiting while offline', async () => {
+    const t = await start()
+    act(() => onlineManager.setOnline(false))
+    await t.events.click(screen.getByRole('button', { name: 'Save' }))
+    t.s.session = session('bob')
+    await act(async () => void t.qc.setQueryData(['session'], await goxAuth(t.s.client).me()))
+    await screen.findByText('user bob')
+    await act(async () => onlineManager.setOnline(true))
+    await ended(t)
+    expect(t.s.made).toEqual([])
+  })
+})
+
+it('says that nobody was signed out when another user is there', async () => {
+  const t = await start()
+  t.s.session = session('bob')
+  await t.events.click(screen.getByRole('button', { name: 'Leave' }))
+  expect(await screen.findByText('Somebody else is signed in now, so you were not signed out.')).toBeInTheDocument()
+})
+
+it('asks once who is signed in for several refused changes', async () => {
+  const t = await start()
+  const ask = vi.spyOn(t.qc, 'invalidateQueries')
+  t.s.session = session('bob')
+  await act(async () => {
+    await Promise.allSettled([1, 2, 3].map(() => t.s.client.request('/notes', { method: 'POST' })))
+  })
+  await screen.findByText('user bob')
+  expect(ask.mock.calls.filter(([, o]) => o?.cancelRefetch !== false)).toHaveLength(1)
+})
+
+describe('files of a list that is not under AuthGuard', () => {
+  const sent: string[] = []
+  function Files() {
+    const name = useSession()?.user?.name
+    const uploads = useUploads({ upload: async (file) => void sent.push(file.name), multiple: true, manual: true })
+    return (
+      <>
+        <p>user {name}</p>
+        <button onClick={() => uploads.add([new File(['x'], 'a.txt')])}>Add</button>
+        <button onClick={uploads.start}>Send</button>
+        {uploads.items.map((i) => (
+          <p key={i.id}>
+            {i.file.name} {i.status}
+          </p>
+        ))}
+      </>
+    )
+  }
+  afterEach(() => void sent.splice(0))
+
+  it.each(['ada', 'bob'])('are sent for who added them (%s is signed in)', async (now) => {
+    const t = setup(<Files />)
+    await screen.findByText('user ada')
+    await t.events.click(screen.getByRole('button', { name: 'Add' }))
+    t.s.session = session(now, 'new')
+    await act(() => t.qc.refetchQueries({ queryKey: ['session'] }))
+    await screen.findByText(`user ${now}`)
+    await t.events.click(screen.getByRole('button', { name: 'Send' }))
+    expect(await screen.findByText(now === 'ada' ? 'a.txt done' : 'a.txt failed')).toBeInTheDocument()
+    expect(sent).toEqual(now === 'ada' ? ['a.txt'] : [])
+  })
+})
+
 it('says it once when the change itself reports errors too', async () => {
   const t = setup(
     <AuthGuard>
@@ -229,7 +323,9 @@ it('says it once when the change itself reports errors too', async () => {
   t.s.session = session('bob')
   await t.events.click(screen.getByRole('button', { name: 'Save' }))
   await screen.findByText('user bob')
-  await waitFor(() => expect(screen.getAllByText(CHANGED)).toHaveLength(1))
+  // Also once the toasts of the user before are gone.
+  await act(() => new Promise((resolve) => setTimeout(resolve, 500)))
+  expect(screen.getAllByText(CHANGED)).toHaveLength(1)
 })
 
 describe('a page that the browser restores', () => {

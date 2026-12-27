@@ -144,7 +144,11 @@ export interface BaseClient {
   /** The successful response itself, for downloads and headers. */
   requestRaw: (path: string, o?: RequestOptions) => Promise<Response>
   url: (path: string, query?: RequestOptions['query']) => string
-  /** The token for the next change, and the ID of the user it belongs to. */
+  /**
+   * The token for the next change, and the ID of the user it belongs to, as
+   * `user.id` at csrfPath has it. Without an ID a refused change is repeated
+   * with a renewed token, whoever is signed in by then.
+   */
   setCSRFToken: (token: string | undefined, userId?: string) => void
   /** Whom the page shows. AuthProvider says so; a change made for one user fails with `user_changed` for another. */
   setSessionUser?: (userId: string | undefined) => void
@@ -177,6 +181,9 @@ export function createClient<T = {}>(options: ClientOptions = {}): Client<T> {
   // Whose token it is and whom the page shows, as far as either is known.
   let tokenUser: string | undefined
   let pageUser: string | undefined
+  // Whether tokens come with their user. Until then, the IDs at csrfPath may not be the ones the page has.
+  let named = false
+  const asId = (id: unknown) => (id === undefined || id === null ? undefined : String(id))
   const userListeners = new Set<() => void>()
 
   /** Throws when somebody else than `user`, for whom a change was made, is here now. */
@@ -261,11 +268,11 @@ export function createClient<T = {}>(options: ClientOptions = {}): Client<T> {
   async function renewCSRF(user: string | undefined) {
     const res = await send(csrfPath as string, {})
     const me = (await res.json()) as { csrf_token?: string; user?: { id?: unknown } | null }
-    const now = me.user?.id === undefined ? undefined : String(me.user.id)
+    const now = asId(me.user?.id)
     // The token is left as it was, so the next change of this page is refused too.
-    sameUser(user, now)
+    if (named) sameUser(user, now)
     csrf = me.csrf_token ?? ''
-    tokenUser = now
+    tokenUser = named && user !== undefined ? now : undefined
   }
   const fail = (e: ApiError): never => {
     options.onError?.(e)
@@ -273,7 +280,7 @@ export function createClient<T = {}>(options: ClientOptions = {}): Client<T> {
   }
 
   async function requestRaw(path: string, o: RequestOptions = {}): Promise<Response> {
-    const user = pageUser ?? tokenUser
+    const user = pageUser
     let res: Response
     try {
       res = await send(path, o, user)
@@ -300,7 +307,7 @@ export function createClient<T = {}>(options: ClientOptions = {}): Client<T> {
   }
 
   const upload: BaseClient['upload'] = async (path, body, o = {}) => {
-    const user = pageUser ?? tokenUser
+    const user = pageUser
     await rotation
     const attempt = () =>
       // fetch cannot report the progress of an upload.
@@ -360,9 +367,14 @@ export function createClient<T = {}>(options: ClientOptions = {}): Client<T> {
     requestVersioned: async (path, o) => versioned(await requestRaw(path, o)),
     setCSRFToken: (t, userId) => {
       csrf = t ?? ''
-      tokenUser = userId
+      tokenUser = asId(userId)
+      named ||= tokenUser !== undefined
     },
-    setSessionUser: (userId) => void (pageUser = userId),
+    setSessionUser: (userId) => {
+      pageUser = asId(userId)
+      // What was known about the token is out of date.
+      if (tokenUser !== pageUser) tokenUser = undefined
+    },
     onUserChanged: (listener) => {
       userListeners.add(listener)
       return () => void userListeners.delete(listener)

@@ -2,8 +2,7 @@ import * as React from 'react'
 import { useMutation, useQueryClient, type QueryKey } from '@tanstack/react-query'
 import { announce } from '../core/announce.js'
 import { ApiError, errorMessage } from './client.js'
-import { SessionUserContext } from './session-user.js'
-import { announceUserChanged, userChanged } from './user-changed.js'
+import { announceUserChanged } from './user-changed.js'
 
 export interface AppMutationOptions<V, D> {
   mutationFn: (vars: V) => Promise<D>
@@ -29,20 +28,9 @@ export const MutationGuardContext = React.createContext<MutationGuard>((run) => 
 export function useAppMutation<V = void, D = unknown>(o: AppMutationOptions<V, D>) {
   const qc = useQueryClient()
   const guard = React.useContext(MutationGuardContext)
-  const sessionUser = React.useContext(SessionUserContext)
-  // For whom each run was asked: one paused while offline starts later.
-  const askedBy = React.useRef(new WeakMap<object, string>())
   return useMutation<D, Error, V>({
     gcTime: o.forget ? 0 : undefined,
-    onMutate: (_, run) => {
-      const user = sessionUser()
-      if (user !== undefined) askedBy.current.set(run, user)
-    },
-    mutationFn: (v, run) => {
-      const user = askedBy.current.get(run)
-      if (user !== undefined && user !== sessionUser()) return Promise.reject(userChanged())
-      return guard(() => o.mutationFn(v))
-    },
+    mutationFn: (v) => guard(() => o.mutationFn(v)),
     onSuccess: async (data, vars) => {
       await Promise.all((o.invalidate ?? []).map((queryKey) => qc.invalidateQueries({ queryKey })))
       if (o.success) announce(typeof o.success === 'function' ? o.success(data, vars) : o.success, 'success')

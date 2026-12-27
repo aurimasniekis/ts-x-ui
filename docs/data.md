@@ -11,10 +11,11 @@ await client.api.put('/ships/{id}', { path: { id }, body, ifMatch: etag })
 
 Failures are `ApiError`s with `status`, `code`, `message`, `requestId` and
 `fieldErrors()`. The defaults follow go-x: problem+json, an `X-CSRF-Token`
-renewed once when it is stale, `If-Match` for versions. A change is only repeated
-for the same user: when another one is signed in it fails with the code
-`user_changed`. The client knows who a change is for from `AuthProvider`, or
-from the ID given to `setCSRFToken(token, userId)`. Set `parseError`,
+renewed once when it is stale, `If-Match` for versions. With
+`AuthProvider`, a change is only repeated for the same user: when another one is
+signed in it fails with the code `user_changed`. This needs the user's ID in
+`setCSRFToken(token, userId)`, which `goxAuth` gives; see
+[the limits](auth.md#a-change-and-who-asked-for-it). Set `parseError`,
 `headers` or `csrfPath` for another server. Nothing is retried behind your back
 except that token; TanStack Query decides about the rest.
 

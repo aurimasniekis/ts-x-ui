@@ -1,15 +1,15 @@
 import * as React from 'react'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { ApiError } from '../api/client.js'
 import { useClient } from '../api/context.js'
 import { MutationGuardContext } from '../api/mutation.js'
 import { SessionUserContext } from '../api/session-user.js'
-import { announceUserChanged, userChanged } from '../api/user-changed.js'
+import { announceUserChanged, USER_CHANGED_TOAST, userChanged } from '../api/user-changed.js'
 import { ErrorState } from '../components/feedback.js'
 import { Center } from '../components/layout.js'
 import { Spinner } from '../components/spinner.js'
 import { ServerTimeZone } from '../components/time-zone.js'
-import { announce, dismiss } from '../core/announce.js'
+import { announce, dismissAllBut } from '../core/announce.js'
 import { withdrawQuestions } from '../core/withdraw.js'
 import { useNavigation } from '../navigation/adapter.js'
 import { AppInfoProvider, useAppInfo } from '../navigation/app-info.js'
@@ -20,6 +20,19 @@ import { ReauthDialog, SessionExpiredDialog } from './dialogs.js'
 import { sessionFollowers } from './follow.js'
 import { PageSessionContext } from './page.js'
 import { createReauth } from './reauth.js'
+
+/**
+ * A change of the query client that is still pending is neither started nor
+ * tried again: it was asked for by the user before.
+ */
+function refuseWaiting(qc: QueryClient) {
+  for (const mutation of qc.getMutationCache().getAll()) {
+    if (mutation.state.status !== 'pending') continue
+    mutation.options = { ...mutation.options, mutationFn: () => Promise.reject(userChanged()), retry: false }
+    // Its hook would hand in its own function again when it renders.
+    mutation.setOptions = () => {}
+  }
+}
 
 export interface AuthProviderProps {
   children: React.ReactNode
@@ -73,11 +86,11 @@ export function AuthProvider({ children, adapter: own, features, loginPath = '/s
   const ended = (held || (expired && holds)) && signedIn
   // Whose data is loaded.
   const owner = React.useRef<string>(undefined)
-  // Whom the page shows, who may still owe the second factor. Changes are made for this user.
+  // Who is signed in here, also before the second factor. Changes are made for this user.
   const here = React.useRef<string>(undefined)
   const sessionUser = React.useCallback(() => here.current, [])
-  // A change was just refused because somebody else is signed in.
-  const refused = React.useRef(false)
+  // What was just refused because somebody else is signed in.
+  const refused = React.useRef<'change' | 'sign-out'>(undefined)
 
   // However the session arrives, an answer or a fetch of the application's, somebody else may be in it.
   React.useEffect(() => {
@@ -91,7 +104,7 @@ export function AuthProvider({ children, adapter: own, features, loginPath = '/s
       if (done) owner.current = next.user?.id
       if (next.authenticated) setLeft(false)
       const told = refused.current
-      refused.current = false
+      refused.current = undefined
       if (next.user && (done || next.user.id !== before)) {
         here.current = next.user.id
         client.setSessionUser?.(next.user.id)
@@ -103,9 +116,11 @@ export function AuthProvider({ children, adapter: own, features, loginPath = '/s
         const waiting = reauth.store.state !== null
         reauth.cancel(userChanged())
         withdrawQuestions()
-        dismiss()
+        dismissAllBut(USER_CHANGED_TOAST)
+        refuseWaiting(qc)
         // The new page would not show that something was left undone.
-        if (told || waiting) announceUserChanged()
+        if (told === 'sign-out') announceUserChanged('Somebody else is signed in now, so you were not signed out.')
+        else if (told || waiting) announceUserChanged()
         if (done) {
           setExpired(false)
           void qc.resetQueries({ predicate: (q) => q.queryKey[0] !== 'session' && q.queryKey[0] !== 'setup' })
@@ -126,8 +141,10 @@ export function AuthProvider({ children, adapter: own, features, loginPath = '/s
   React.useEffect(
     () =>
       client.onUserChanged?.(() => {
-        refused.current = true
-        void qc.invalidateQueries({ queryKey: ['session'] })
+        // Further refusals join the question that is running: starting it again would only delay the answer.
+        const asking = refused.current !== undefined
+        refused.current ??= 'change'
+        void qc.invalidateQueries({ queryKey: ['session'] }, { cancelRefetch: !asking })
       }),
     [client, qc],
   )
@@ -170,6 +187,7 @@ export function AuthProvider({ children, adapter: own, features, loginPath = '/s
     if (!gone || left || !owner.current) return
     reauth.cancel()
     withdrawQuestions()
+    here.current = undefined
     client.setSessionUser?.(undefined)
   }, [gone, left, reauth, client])
 
@@ -245,7 +263,10 @@ export function AuthProvider({ children, adapter: own, features, loginPath = '/s
       await adapter.signOut()
     } catch (e) {
       // Somebody else is signed in: their session is not ended, and the page takes them over.
-      if (e instanceof ApiError && e.code === 'user_changed') return
+      if (e instanceof ApiError && e.code === 'user_changed') {
+        refused.current = 'sign-out'
+        return
+      }
       if (!adapter.isExpired(e)) {
         announce('The server could not be told, so you may still be signed in. Try again when it is reachable.', 'error')
         return
@@ -253,6 +274,7 @@ export function AuthProvider({ children, adapter: own, features, loginPath = '/s
     }
     reauth.cancel()
     withdrawQuestions()
+    here.current = undefined
     client.setSessionUser?.(undefined)
     setLeft(true)
     setExpired(false)
