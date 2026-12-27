@@ -144,7 +144,7 @@ const classes: Record<string, { label: string; tone: 'neutral' | 'warning' | 'da
 
 /** McpToolClass shows whether a tool only reads. */
 export function McpToolClass({ value }: { value: string }) {
-  const c = classes[value] ?? { label: value, tone: 'neutral' as const }
+  const c = Object.hasOwn(classes, value) ? classes[value]! : { label: value, tone: 'neutral' as const }
   return <Badge tone={c.tone}>{c.label}</Badge>
 }
 

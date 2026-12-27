@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../api/client.js'
 import { keepSecret, type SecretValue } from '../inputs/text.js'
-import { checkValue, cleanValue, FieldArray, fieldPath, initialValue, kindOf, resolveSchema, SchemaForm, serverErrors, serverSubmit, useAppForm, useSchemaForm, useUnsavedChanges, type Schema } from './index.js'
+import { checkValue, cleanValue, FieldArray, fieldPath, initialValue, kindOf, resolveSchema, SchemaForm, serverErrors, serverSubmit, useAppForm, useSchemaForm, useUnsavedChanges, type Schema, type SchemaWidgets } from './index.js'
 
 describe('useAppForm', () => {
   interface Values {
@@ -193,5 +193,41 @@ describe('SchemaForm', () => {
     expect(screen.getByTestId('shout')).toHaveValue('AB')
     expect(screen.queryByLabelText(/^Id/)).toBeNull()
     expect(screen.getByTestId('own-Mode')).toContainElement(screen.getByLabelText(/^Mode/))
+  })
+})
+
+/** A schema with one property of this name, built from JSON so that a name such as __proto__ stays an own key. */
+function schemaOf(name: string, prop: object): Schema {
+  return JSON.parse(`{"type":"object","properties":{${JSON.stringify(name)}:${JSON.stringify(prop)}}}`) as Schema
+}
+
+describe('SchemaForm with names the schema does not use', () => {
+  it.each(['__proto__', 'constructor'])('shows a value called %s by its own name when x-labels has none for it', (value) => {
+    const schema: Schema = { type: 'object', properties: { one: { type: 'string', title: 'One', enum: [value], 'x-labels': {} }, many: { type: 'array', title: 'Many', items: { type: 'string', enum: [value], 'x-labels': {} } } } }
+    render(<SchemaForm schema={schema} value={{}} onChange={() => {}} />)
+    expect(screen.getByRole('option', { name: value })).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: value })).toBeInTheDocument()
+  })
+
+  it.each(['__proto__', 'constructor'])('gives no value to the widget of a missing property called %s', (name) => {
+    render(<SchemaForm schema={schemaOf(name, { type: 'object' })} value={{}} onChange={() => {}} widgets={{ json: ({ value }) => <output>{typeof value}</output> }} />)
+    expect(screen.getByText('undefined')).toBeInTheDocument()
+  })
+
+  it('keeps the text field when a widget given by name is undefined', () => {
+    // TypeScript refuses it, code without types can pass it.
+    const widgets = { date: undefined } as unknown as SchemaWidgets
+    render(<SchemaForm schema={schemaOf('day', { type: 'string', title: 'Day', format: 'date' })} value={{ day: '2026-01-02' }} onChange={() => {}} widgets={widgets} />)
+    expect(screen.getByRole('textbox', { name: /Day/ })).toHaveValue('2026-01-02')
+  })
+
+  it.each(['__proto__', 'constructor'])('does not take %s from the schema as the widget of a format', (format) => {
+    render(<SchemaForm schema={schemaOf('name', { type: 'string', title: 'Name', format })} value={{ name: 'Ada' }} onChange={() => {}} />)
+    expect(screen.getByRole('textbox', { name: /Name/ })).toHaveValue('Ada')
+  })
+
+  it('shows no error and no field for a property called __proto__ that has none', () => {
+    render(<SchemaForm schema={schemaOf('__proto__', { type: 'string', title: 'Proto' })} value={Object.create(null)} onChange={() => {}} />)
+    expect(screen.getByRole('textbox', { name: /Proto/ })).toBeInTheDocument()
   })
 })

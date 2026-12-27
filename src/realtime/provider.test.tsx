@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiProvider, createClient } from '../api/index.js'
 import { AuthGuard, AuthProvider, goxAuth, useSession, type Me } from '../auth/index.js'
 import { browserNavigation, NavigationProvider } from '../navigation/adapter.js'
-import { RealtimeProvider } from './index.js'
+import { RealtimeProvider, type Affected } from './index.js'
 import type { EventSourceLike } from './watch.js'
 
 class FakeSource implements EventSourceLike {
@@ -55,7 +55,7 @@ describe('RealtimeProvider and the session', () => {
     return null
   }
 
-  async function start(checkSession?: (signal: AbortSignal) => Promise<boolean>) {
+  async function start(checkSession?: (signal: AbortSignal) => Promise<boolean>, affected: Affected = { ship: [['ships']] }) {
     const client = createClient({
       fetch: async (_, init) => {
         asked++
@@ -77,7 +77,7 @@ describe('RealtimeProvider and the session', () => {
     const tree = (enabled: boolean, key = 'first') => (
       <QueryClientProvider client={qc}>
         <ApiProvider client={client}>
-          <RealtimeProvider key={key} enabled={enabled} affected={{ ship: [['ships']] }} createEventSource={create} checkSession={checkSession}>
+          <RealtimeProvider key={key} enabled={enabled} affected={affected} createEventSource={create} checkSession={checkSession}>
             <Ships />
           </RealtimeProvider>
         </ApiProvider>
@@ -90,6 +90,30 @@ describe('RealtimeProvider and the session', () => {
   }
   const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
   const close = (how: string) => act(() => (how === 'end' ? sources.at(-1)!.emit('end') : sources.at(-1)!.onerror?.()))
+
+  const change = (type: string) => act(() => sources[0]!.emit('change', { seq: 5, type, id: 'x', action: 'updated' }))
+
+  it.each(['__proto__', 'constructor'])('has no rule for a kind called %s, and applies the rest of its batch', async (type) => {
+    await start()
+    change(type)
+    change('ship')
+    await pass(200)
+    expect(load).toHaveBeenCalledTimes(2)
+  })
+
+  it('goes on with later changes after a batch that threw', async () => {
+    await start(undefined, {
+      ship: [['ships']],
+      crate: () => {
+        throw new Error('no crates')
+      },
+    })
+    change('crate')
+    await expect(pass(200)).rejects.toThrow('no crates')
+    change('ship')
+    await pass(200)
+    expect(load).toHaveBeenCalledTimes(2)
+  })
 
   it.each(['end', 'error'])('survives a session renewed in another tab and loads what was missed (%s)', async (how) => {
     await start()
