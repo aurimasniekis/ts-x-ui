@@ -224,7 +224,8 @@ describe('RealtimeProvider inside AuthProvider', () => {
     session = [200, me('viewer')]
     await pass(10_000)
     expect(screen.getByText('user viewer')).toBeInTheDocument()
-    expect(screen.getByText('ships for viewer, load 2')).toBeInTheDocument()
+    // Loaded once or twice: what starts anew may ask again, with the staleTime of 0 here.
+    expect(screen.getByText(/^ships for viewer, load [23]$/)).toBeInTheDocument()
     expect(sources).toHaveLength(2)
     expect(sources[1]!.closed).toBe(false)
     // The answer that found them is the one that takes them over.

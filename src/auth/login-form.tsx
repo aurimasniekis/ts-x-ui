@@ -8,6 +8,7 @@ import { Input, PasswordInput } from '../components/input.js'
 import { splitParts, useComponentProps, useParts, type Customizable } from '../theme/parts.js'
 import { safeNext, stepFor, type Me } from './adapter.js'
 import { useAuth } from './context.js'
+import { HeldSessionContext } from './page.js'
 
 export type LoginStep = 'password' | 'code' | 'recovery'
 
@@ -44,6 +45,11 @@ export interface LoginFormState {
 export function useLoginForm({ next, onDone, error: initialError, fresh }: UseLoginFormOptions = {}): LoginFormState {
   const { adapter, me, store, retry } = useAuth()
   const half = !fresh && stepFor(me) === 'code'
+  // A sign-in page, unlike the dialog over a page, has nothing to hold on to.
+  const { held, release } = React.useContext(HeldSessionContext)
+  React.useEffect(() => {
+    if (!fresh && held) release()
+  }, [fresh, held, release])
   const [chosen, setStep] = React.useState<LoginStep>()
   const step = chosen ?? (half ? 'code' : 'password')
   const [error, setError] = React.useState(initialError)
