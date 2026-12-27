@@ -48,7 +48,10 @@ it('asks before unsaved changes are left', async () => {
 window.scrollTo = () => {}
 
 describe('"Stay" after the browser\'s Back', () => {
-  afterEach(() => window.history.replaceState(null, '', '/'))
+  afterEach(() => {
+    vi.restoreAllMocks()
+    window.history.replaceState(null, '', '/')
+  })
 
   /** A form with unsaved changes, opened from another page, in the browser's own history. */
   async function form() {
@@ -73,8 +76,17 @@ describe('"Stay" after the browser\'s Back', () => {
     await userEvent.click(await screen.findByRole('link', { name: 'Edit' }))
     const field = await screen.findByRole('textbox', { name: 'Name' })
     field.focus()
+    const state: unknown = window.history.state
     return {
       field,
+      // A browser brings the address back before the dialog has closed. jsdom is often slower, and then
+      // the focus comes back without the fix too. So this `go` restores the form's entry at once.
+      restoreAtOnce: () =>
+        vi.spyOn(window.history, 'go').mockImplementation(() => {
+          // The browser's own method: the history's patched one would count this as a navigation.
+          History.prototype.replaceState.call(window.history, state, '', '/form')
+          window.dispatchEvent(new PopStateEvent('popstate', { state }))
+        }),
       done: () => {
         view.unmount()
         history.destroy()
@@ -90,13 +102,15 @@ describe('"Stay" after the browser\'s Back', () => {
   ] as const
 
   it.each(stay)('returns the focus to the field, without scrolling (%s)', async (_, answer) => {
-    const { field, done } = await form()
+    const { field, restoreAtOnce, done } = await form()
     await back()
     await screen.findByRole('alertdialog')
     expect(location.pathname).toBe('/')
     const focus = vi.spyOn(field, 'focus')
+    const go = restoreAtOnce()
     await answer()
     await closed()
+    expect(go).toHaveBeenCalledWith(1)
     await waitFor(() => expect(location.pathname).toBe('/form'))
     await waitFor(() => expect(document.activeElement).toBe(field))
     expect(focus).toHaveBeenLastCalledWith({ preventScroll: true })
