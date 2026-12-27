@@ -162,8 +162,25 @@ export function secondFactorProof(input: string): Proof {
 export type SignInStep = 'password' | 'code' | 'done'
 export const stepFor = (me: Pick<Me, 'authenticated' | 'limited'> | undefined): SignInStep => (!me?.authenticated ? 'password' : me.limited ? 'code' : 'done')
 
-/** sessionQuery is who is signed in. A router can fetch it before a page loads: `stepFor(await queryClient.fetchQuery(sessionQuery(auth)))`. */
-export const sessionQuery = (auth: AuthAdapter) => queryOptions({ queryKey: ['session'], queryFn: ({ signal }) => auth.me(signal), staleTime: 60_000 })
+/**
+ * sessionQuery is who is signed in. A router can fetch it before a page loads: `stepFor(await queryClient.fetchQuery(sessionQuery(auth)))`.
+ * When nobody is any more, it asks once more: another tab may have renewed the session while the question was on its way.
+ */
+export const sessionQuery = (auth: AuthAdapter) =>
+  queryOptions({
+    queryKey: ['session'],
+    queryFn: async ({ signal, client, queryKey }) => {
+      const had = client.getQueryData<Me>(queryKey)?.authenticated
+      try {
+        const me = await auth.me(signal)
+        if (!had || me.authenticated) return me
+      } catch (e) {
+        if (!had || !auth.isExpired(e)) throw e
+      }
+      return auth.me(signal)
+    },
+    staleTime: 60_000,
+  })
 export const serverInfoQuery = (auth: AuthAdapter) => queryOptions({ queryKey: ['features'], queryFn: ({ signal }) => auth.info!(signal), staleTime: 5 * 60_000 })
 export const setupQuery = (auth: AuthAdapter) => queryOptions({ queryKey: ['setup'], queryFn: ({ signal }) => auth.setup!(signal), staleTime: 60_000 })
 export const sessionsQuery = (auth: AuthAdapter) => queryOptions({ queryKey: ['sessions'], queryFn: ({ signal }) => auth.sessions(signal) })

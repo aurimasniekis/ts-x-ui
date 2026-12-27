@@ -28,6 +28,17 @@ below 1.0, a minor version can break things; such changes are marked.
 
 ### Also
 
+- Fixed: a request that was sent before the session was renewed, as by a new
+  password, and refused after it brought up "Your session has ended" although the
+  user was still signed in, also in other tabs. The client now asks who is signed
+  in. For the same user, a read is sent once more, and so is a change with an
+  `Idempotency-Key`; **any other change fails with the new `ApiError` code
+  `session_renewed`**, because it may have been made. See
+  [API client](docs/data.md#api-client). When a session ended, there is one more
+  request to `/auth/me` before the dialog.
+- Fixed: an answer of `/auth/me` from before a renewal could sign the user out in
+  the page. It is now asked again.
+- Fixed: an upload that was cancelled while it waited to be sent was sent.
 - Added: `clearable` for `DateInput`, `TimeInput`, `DateTimeInput` and
   `DateRangeInput`, a button that empties the field. It is off by default.
 - Fixed: the date and time fields could not be emptied by a picker whose "Reset"
