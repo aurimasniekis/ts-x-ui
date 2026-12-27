@@ -393,8 +393,13 @@
     /* 1 ms, not 0, so exit animations still fire animationend. */
     animation-duration: 1ms !important;
     animation-iteration-count: 1 !important;
+    /* 1 ms, not 0: libraries such as the floating query devtools wait for transitionend, which a zero-length transition never fires. */
     transition-duration: 1ms !important;
     scroll-behavior: auto !important;
+  }
+  /* No time at all on body: a transition of 1 ms there ends a frame late, and the scroll lock of a dialog moves centred content in that frame. */
+  body {
+    transition-duration: 0s !important;
   }
 }
 

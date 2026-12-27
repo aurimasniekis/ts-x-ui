@@ -7,6 +7,7 @@ import { Kbd, KbdCombo } from '../components/kbd.js'
 import { cn } from '../core/cn.js'
 import { useOverlayEscape } from '../core/overlay-stack.js'
 import { useIsMobile, useLayoutMode } from '../core/platform.js'
+import { currentPlace, dialogPlaces, type Place } from '../core/return-focus.js'
 import { usePermissions } from '../permissions/index.js'
 import { usePortalContainer } from '../theme/context.js'
 import { useNavigation } from './adapter.js'
@@ -39,6 +40,13 @@ export function CommandPalette({ placeholder = 'Jump to a page or run a commandâ
   const { navigate } = useNavigation()
   const [query, setQuery] = React.useState('')
   useOverlayEscape(open, closePalette)
+  // For a dialog that a command opens: it goes back to where the palette was opened from.
+  const [place, setPlace] = React.useState<Place>()
+  const [was, setWas] = React.useState(false)
+  if (open !== was) {
+    setWas(open)
+    if (open) setPlace(currentPlace())
+  }
   React.useEffect(() => {
     if (open) setQuery('')
   }, [open])
@@ -59,6 +67,9 @@ export function CommandPalette({ placeholder = 'Jump to a page or run a commandâ
         <D.Overlay className="fixed inset-0 z-[60] bg-scrim data-[state=closed]:animate-fade-out data-[state=open]:animate-fade-in max-md:hidden" />
         <D.Content
           aria-describedby={undefined}
+          onFocus={(e) => {
+            if (place) dialogPlaces.set(e.currentTarget, place)
+          }}
           onEscapeKeyDown={(e) => e.preventDefault()}
           className={cn(
             'fixed z-[60] flex flex-col overflow-hidden outline-none',

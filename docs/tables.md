@@ -40,6 +40,8 @@ A column sorts, searches, filters and sums by the row's property with its `id`; 
 
 `onRowClick` makes the whole row a target for the mouse. The keyboard needs a link or button in the first column as well.
 
+Give `rowLabel` when the first column is a number or a date. Without it a row is named by the raw value, such as `1201` where the cell shows `1,201`, so a focus that goes back to a row's control by its label finds none. `rowLabel={(v) => v.name}` names the row by what a person reads.
+
 ## Columns that start hidden, and columns that only filter
 
 ```tsx

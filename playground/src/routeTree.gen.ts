@@ -21,10 +21,12 @@ import { Route as ScreensLoginRouteImport } from './routes/screens.login'
 import { Route as ScreensNarrowRouteImport } from './routes/screens.narrow'
 import { Route as ScreensSessionRouteImport } from './routes/screens.session'
 import { Route as ScreensStorageRouteImport } from './routes/screens.storage'
+import { Route as ScreensUsersRouteImport } from './routes/screens.users'
 import { Route as ScreensZonesRouteImport } from './routes/screens.zones'
 import { Route as SettingsAppearanceRouteImport } from './routes/settings.appearance'
 import { Route as SettingsStorageRouteImport } from './routes/settings.storage'
 import { Route as SettingsTerraformRouteImport } from './routes/settings.terraform'
+import { Route as ScreensFocusPageRouteImport } from './routes/screens.focus.$page'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -86,6 +88,11 @@ const ScreensStorageRoute = ScreensStorageRouteImport.update({
   path: '/screens/storage',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ScreensUsersRoute = ScreensUsersRouteImport.update({
+  id: '/screens/users',
+  path: '/screens/users',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ScreensZonesRoute = ScreensZonesRouteImport.update({
   id: '/screens/zones',
   path: '/screens/zones',
@@ -106,6 +113,11 @@ const SettingsTerraformRoute = SettingsTerraformRouteImport.update({
   path: '/terraform',
   getParentRoute: () => SettingsRoute,
 } as any)
+const ScreensFocusPageRoute = ScreensFocusPageRouteImport.update({
+  id: '/screens/focus/$page',
+  path: '/screens/focus/$page',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -119,11 +131,13 @@ export interface FileRoutesByFullPath {
   '/screens/narrow': typeof ScreensNarrowRoute
   '/screens/session': typeof ScreensSessionRoute
   '/screens/storage': typeof ScreensStorageRoute
+  '/screens/users': typeof ScreensUsersRoute
   '/screens/zones': typeof ScreensZonesRoute
   '/settings/appearance': typeof SettingsAppearanceRoute
   '/settings/storage': typeof SettingsStorageRoute
   '/settings/terraform': typeof SettingsTerraformRoute
   '/components/': typeof ComponentsIndexRoute
+  '/screens/focus/$page': typeof ScreensFocusPageRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -137,11 +151,13 @@ export interface FileRoutesByTo {
   '/screens/narrow': typeof ScreensNarrowRoute
   '/screens/session': typeof ScreensSessionRoute
   '/screens/storage': typeof ScreensStorageRoute
+  '/screens/users': typeof ScreensUsersRoute
   '/screens/zones': typeof ScreensZonesRoute
   '/settings/appearance': typeof SettingsAppearanceRoute
   '/settings/storage': typeof SettingsStorageRoute
   '/settings/terraform': typeof SettingsTerraformRoute
   '/components': typeof ComponentsIndexRoute
+  '/screens/focus/$page': typeof ScreensFocusPageRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -156,11 +172,13 @@ export interface FileRoutesById {
   '/screens/narrow': typeof ScreensNarrowRoute
   '/screens/session': typeof ScreensSessionRoute
   '/screens/storage': typeof ScreensStorageRoute
+  '/screens/users': typeof ScreensUsersRoute
   '/screens/zones': typeof ScreensZonesRoute
   '/settings/appearance': typeof SettingsAppearanceRoute
   '/settings/storage': typeof SettingsStorageRoute
   '/settings/terraform': typeof SettingsTerraformRoute
   '/components/': typeof ComponentsIndexRoute
+  '/screens/focus/$page': typeof ScreensFocusPageRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -176,11 +194,13 @@ export interface FileRouteTypes {
     | '/screens/narrow'
     | '/screens/session'
     | '/screens/storage'
+    | '/screens/users'
     | '/screens/zones'
     | '/settings/appearance'
     | '/settings/storage'
     | '/settings/terraform'
     | '/components/'
+    | '/screens/focus/$page'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -194,11 +214,13 @@ export interface FileRouteTypes {
     | '/screens/narrow'
     | '/screens/session'
     | '/screens/storage'
+    | '/screens/users'
     | '/screens/zones'
     | '/settings/appearance'
     | '/settings/storage'
     | '/settings/terraform'
     | '/components'
+    | '/screens/focus/$page'
   id:
     | '__root__'
     | '/'
@@ -212,11 +234,13 @@ export interface FileRouteTypes {
     | '/screens/narrow'
     | '/screens/session'
     | '/screens/storage'
+    | '/screens/users'
     | '/screens/zones'
     | '/settings/appearance'
     | '/settings/storage'
     | '/settings/terraform'
     | '/components/'
+    | '/screens/focus/$page'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -231,8 +255,10 @@ export interface RootRouteChildren {
   ScreensNarrowRoute: typeof ScreensNarrowRoute
   ScreensSessionRoute: typeof ScreensSessionRoute
   ScreensStorageRoute: typeof ScreensStorageRoute
+  ScreensUsersRoute: typeof ScreensUsersRoute
   ScreensZonesRoute: typeof ScreensZonesRoute
   ComponentsIndexRoute: typeof ComponentsIndexRoute
+  ScreensFocusPageRoute: typeof ScreensFocusPageRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -321,6 +347,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ScreensStorageRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/screens/users': {
+      id: '/screens/users'
+      path: '/screens/users'
+      fullPath: '/screens/users'
+      preLoaderRoute: typeof ScreensUsersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/screens/zones': {
       id: '/screens/zones'
       path: '/screens/zones'
@@ -348,6 +381,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/settings/terraform'
       preLoaderRoute: typeof SettingsTerraformRouteImport
       parentRoute: typeof SettingsRoute
+    }
+    '/screens/focus/$page': {
+      id: '/screens/focus/$page'
+      path: '/screens/focus/$page'
+      fullPath: '/screens/focus/$page'
+      preLoaderRoute: typeof ScreensFocusPageRouteImport
+      parentRoute: typeof rootRouteImport
     }
   }
 }
@@ -380,8 +420,10 @@ const rootRouteChildren: RootRouteChildren = {
   ScreensNarrowRoute: ScreensNarrowRoute,
   ScreensSessionRoute: ScreensSessionRoute,
   ScreensStorageRoute: ScreensStorageRoute,
+  ScreensUsersRoute: ScreensUsersRoute,
   ScreensZonesRoute: ScreensZonesRoute,
   ComponentsIndexRoute: ComponentsIndexRoute,
+  ScreensFocusPageRoute: ScreensFocusPageRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -2,6 +2,7 @@ import * as React from 'react'
 import { ContextMenu as C, DropdownMenu as M } from 'radix-ui'
 import { Check, ChevronRight } from 'lucide-react'
 import { cn } from '../core/cn.js'
+import { rememberContextOrigin } from '../core/return-focus.js'
 import { usePortalContainer } from '../theme/context.js'
 import { useThemeClasses } from '../theme/parts.js'
 import { KbdCombo } from './kbd.js'
@@ -135,8 +136,20 @@ export function ContextMenuItem({ className, destructive, shortcut, children, ..
   )
 }
 
+function ContextMenuRoot({ onOpenChange, ...props }: React.ComponentProps<typeof C.Root>) {
+  return (
+    <C.Root
+      {...props}
+      onOpenChange={(open) => {
+        if (open) rememberContextOrigin()
+        onOpenChange?.(open)
+      }}
+    />
+  )
+}
+
 /** ContextMenu opens on a right click or a long press. Offer the same actions elsewhere too. */
-export const ContextMenu = Object.assign((props: React.ComponentProps<typeof C.Root>) => <C.Root {...props} />, {
+export const ContextMenu = Object.assign(ContextMenuRoot, {
   Trigger: C.Trigger,
   Content: ContextMenuContent,
   Item: ContextMenuItem,
