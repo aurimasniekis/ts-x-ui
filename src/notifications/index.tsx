@@ -1,6 +1,7 @@
 import * as React from 'react'
 import { ConfirmDialog, type ConfirmDialogProps } from '../components/dialog.js'
 import { KeepTimeZone, useZoneAround } from '../components/time-zone.js'
+import { onWithdraw } from '../core/withdraw.js'
 
 export { announce, dismiss } from '../core/announce.js'
 export { Toaster } from './toaster.js'
@@ -19,20 +20,29 @@ const Context = React.createContext<((o: ConfirmOptions, around: Around) => Prom
 
 /** ConfirmProvider holds the dialog of useConfirm. createApplication includes it. */
 export function ConfirmProvider({ children }: { children: React.ReactNode }) {
-  const [state, setState] = React.useState<{ options: ConfirmOptions; around: Around; open: boolean }>()
+  const [state, setState] = React.useState<{ options: ConfirmOptions; around: Around; open: boolean; resolve: (ok: boolean) => void }>()
   const answer = React.useRef<((ok: boolean) => void) | undefined>(undefined)
-  const settle = (ok: boolean) => {
+  const settle = React.useCallback((ok: boolean) => {
     answer.current?.(ok)
     answer.current = undefined
-  }
+  }, [])
+  // Another user is here: the question is not theirs, and leaves the screen at once.
+  React.useEffect(
+    () =>
+      onWithdraw(() => {
+        settle(false)
+        setState(undefined)
+      }),
+    [settle],
+  )
   const confirm = React.useCallback(
     (options: ConfirmOptions, around: Around): Promise<boolean> =>
       new Promise((resolve) => {
         settle(false) // a question that was still open is answered with no
         answer.current = resolve
-        setState({ options, around, open: true })
+        setState({ options, around, open: true, resolve })
       }),
-    [],
+    [settle],
   )
   return (
     <Context.Provider value={confirm}>
@@ -44,13 +54,14 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
             {...state.options}
             open={state.open}
             onOpenChange={(open) => {
-              if (open) return
+              // An action that ends late does not answer the next question.
+              if (open || (answer.current && answer.current !== state.resolve)) return
               settle(false)
               setState((s) => s && { ...s, open: false })
             }}
             onConfirm={async () => {
               await state.options.action?.()
-              settle(true)
+              if (answer.current === state.resolve) settle(true)
             }}
           />
         </KeepTimeZone>

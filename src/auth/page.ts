@@ -1,11 +1,11 @@
 import * as React from 'react'
 
-/** What AuthProvider tells a sign-in page. Not part of the package's API. */
-export interface HeldSession {
+/** What AuthProvider and the pages inside tell each other. Not part of the package's API. */
+export interface PageSession {
   /** The server says nobody is signed in, and the page of the user before is still shown. */
   held: boolean
-  /** Lets go of that page: a sign-in page is shown. */
-  release: () => void
+  /** An AuthGuard shows its page, until the returned function is called. Only such a page is held. */
+  show: () => () => void
 }
 
-export const HeldSessionContext = React.createContext<HeldSession>({ held: false, release: () => {} })
+export const PageSessionContext = React.createContext<PageSession>({ held: false, show: () => () => {} })

@@ -10,7 +10,7 @@ import { NavLink, useNavigation } from '../navigation/adapter.js'
 import { splitParts, useComponentProps, useParts, type Customizable } from '../theme/parts.js'
 import { safeNext, setupQuery, ssoErrorText, stepFor, type SetupInput } from './adapter.js'
 import { useAuth } from './context.js'
-import { HeldSessionContext } from './page.js'
+import { PageSessionContext } from './page.js'
 import { LoginForm, useLoginForm, type ExtraProvider, type LoginFormState } from './login-form.js'
 
 export type AuthScreenPart = 'root' | 'background' | 'side' | 'main' | 'column' | 'header' | 'logo' | 'title' | 'description' | 'card' | 'footer'
@@ -102,7 +102,7 @@ const param = (name: string) => (typeof window === 'undefined' ? undefined : (ne
  */
 export function LoginPage({ title, appName, next = param('next'), ssoError = param('sso_error'), securityPath = '/settings/security', setupPath = '/setup', onDone, extraProviders, fields, children, ...screen }: LoginPageProps) {
   const { adapter, me, status, error, retry } = useAuth()
-  const { held } = React.useContext(HeldSessionContext)
+  const { held } = React.useContext(PageSessionContext)
   const { navigate } = useNavigation()
   // Not while the page of an ended session is still held: that is nobody to go on as.
   const done = stepFor(me) === 'done' && !held

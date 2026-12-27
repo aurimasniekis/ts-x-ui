@@ -33,7 +33,7 @@ stream that ends before it has sent its `position` starts anew, and what changed
 in between is not reported.
 
 Inside an `AuthProvider` the page follows the session. After the third "not
-signed in" the dialog "Your session has ended" opens over the page, as it does
+signed in" the dialog "Your session has ended" opens over a page of `AuthGuard`, as it does
 when saving is refused. The page stays, with its forms and what was typed in
 them. After a sign-out in another tab this is the same, because the server
 answers the same. Behind the dialog, what was already loaded stays readable,

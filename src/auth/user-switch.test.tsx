@@ -5,20 +5,27 @@ import * as React from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { ApiProvider, createClient, createQueryClient, useAppMutation, useClient } from '../api/index.js'
 import { browserNavigation, NavigationProvider } from '../navigation/adapter.js'
+import { announce, toast, Toaster, ConfirmProvider, useConfirm, type ConfirmOptions } from '../notifications/index.js'
 import { createReauth } from './reauth.js'
-import { AuthGuard, AuthProvider, goxAuth, LoginPage, useSession, type AuthAdapter, type Me } from './index.js'
+import { AuthGuard, AuthProvider, goxAuth, LoginPage, useAuth, useSession, type AuthAdapter, type AuthProviderProps, type Me } from './index.js'
 
 const user = (id: string): Me => ({ authenticated: true, limited: false, user: { id, username: id, name: id }, roles: [], permissions: [], two_factor_enabled: false, has_password: true, csrf_token: `t-${id}`, providers: [] })
 const visitor: Me = { ...user('nobody'), authenticated: false, user: null }
 
 /** A server that knows who is signed in. */
-function setup(ui: React.ReactNode, o: { info?: boolean } = {}) {
-  const server = { session: user('ada') as Me, fresh: false, sent: [] as string[] }
+function setup(ui: React.ReactNode, o: { info?: boolean; expiredDialog?: AuthProviderProps['expiredDialog'] } = {}) {
+  const server = { session: user('ada') as Me, fresh: false, over: false, sent: [] as string[], slow: undefined as Promise<void> | undefined, asked: 0 }
   const client = createClient({
     fetch: async (input, init) => {
       const path = String(input).replace('/api/v1', '')
       const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': status < 400 ? 'application/json' : 'application/problem+json' } })
-      if (path === '/auth/me') return json(200, server.session)
+      if (path === '/auth/me') {
+        // The answer is the one of the moment it was asked, however long it takes.
+        const session = server.session
+        server.asked++
+        await server.slow
+        return json(200, session)
+      }
       if (path === '/features') return json(200, { name: 'App', version: '1', features: {} })
       if (path === '/auth/login') {
         server.session = user((JSON.parse(String(init?.body)) as { username: string }).username)
@@ -26,6 +33,7 @@ function setup(ui: React.ReactNode, o: { info?: boolean } = {}) {
       }
       if (path === '/notes') return json(200, `notes of ${server.session.user?.id}`)
       if (path === '/danger') {
+        if (server.over) return json(401, { code: 'unauthenticated', status: 401 })
         server.sent.push(server.session.user?.id ?? 'nobody')
         return server.fresh ? json(200, {}) : json(403, { code: 'reauth_required', status: 403 })
       }
@@ -36,12 +44,18 @@ function setup(ui: React.ReactNode, o: { info?: boolean } = {}) {
   const adapter: AuthAdapter = { ...goxAuth(client), ...(o.info === false ? { info: undefined } : {}) }
   const qc: QueryClient = createQueryClient()
   const navigate = vi.fn()
+  // In the order of createApplication: what asks and announces stands outside AuthProvider.
   render(
     <QueryClientProvider client={qc}>
       <ApiProvider client={client}>
-        <NavigationProvider adapter={{ ...browserNavigation, navigate }}>
-          <AuthProvider adapter={adapter}>{ui}</AuthProvider>
-        </NavigationProvider>
+        <ConfirmProvider>
+          <NavigationProvider adapter={{ ...browserNavigation, navigate }}>
+            <AuthProvider adapter={adapter} {...('expiredDialog' in o ? { expiredDialog: o.expiredDialog } : {})}>
+              {ui}
+            </AuthProvider>
+          </NavigationProvider>
+          <Toaster />
+        </ConfirmProvider>
       </ApiProvider>
     </QueryClientProvider>,
   )
@@ -173,4 +187,165 @@ it('does not ask for a change that was refused only after the user changed', asy
   refuse(new Error('reauth_required'))
   await expect(change).rejects.toThrow('reauth_required')
   expect(reauth.store.state).toBeNull()
+})
+
+describe('what the first user was asked or told', () => {
+  /** A page that asks before it does something. */
+  function Asking({ options, then }: { options?: Partial<ConfirmOptions>; then: (ok: boolean) => void }) {
+    const confirm = useConfirm()
+    const name = useSession()?.user?.name
+    return (
+      <>
+        <p>user {name}</p>
+        <button onClick={() => void confirm({ title: `Delete the notes of ${name}?`, confirmLabel: 'Delete', ...options }).then(then)}>Ask</button>
+      </>
+    )
+  }
+  const ask = async (props: React.ComponentProps<typeof Asking>) => {
+    const s = setup(
+      <AuthGuard>
+        <Asking {...props} />
+      </AuthGuard>,
+    )
+    await s.events.click(await screen.findByRole('button', { name: 'Ask' }))
+    await screen.findByRole('alertdialog')
+    return s
+  }
+
+  it('answers the question with no and takes the toasts away', async () => {
+    const then = vi.fn()
+    const s = await ask({ then })
+    act(() => void toast('Note archived', { action: { label: 'Undo', onClick: () => {} } }))
+    expect(await screen.findByText('Note archived')).toBeInTheDocument()
+    await s.refetch(user('bob'))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+    expect(then).toHaveBeenCalledExactlyOnceWith(false)
+    await waitFor(() => expect(screen.queryByText('Note archived')).not.toBeInTheDocument())
+  })
+
+  it('leaves both to the same user', async () => {
+    const then = vi.fn()
+    const s = await ask({ then })
+    act(() => void announce('Note archived'))
+    await s.refetch({ ...user('ada'), csrf_token: 'renewed' })
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument()
+    expect(await screen.findByText('Note archived')).toBeInTheDocument()
+    expect(then).not.toHaveBeenCalled()
+  })
+
+  it('does not let an action that ends late answer the next question', async () => {
+    let finish!: () => void
+    const then = vi.fn()
+    const s = await ask({ then, options: { action: () => new Promise<void>((resolve) => (finish = resolve)) } })
+    await s.events.click(screen.getByRole('button', { name: 'Delete' }))
+    await s.refetch(user('bob'))
+    await screen.findByText('user bob')
+    await s.events.click(screen.getByRole('button', { name: 'Ask' }))
+    await screen.findByRole('alertdialog', { name: 'Delete the notes of bob?' })
+    await act(async () => finish())
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument()
+    expect(then).toHaveBeenCalledExactlyOnceWith(false)
+  })
+
+  it('answers with no when the session ends and no page is held', async () => {
+    const then = vi.fn()
+    const s = setup(
+      <AuthGuard>
+        <Asking then={then} />
+      </AuthGuard>,
+      { expiredDialog: null },
+    )
+    await s.events.click(await screen.findByRole('button', { name: 'Ask' }))
+    await s.refetch(visitor)
+    await waitFor(() => expect(then).toHaveBeenCalledExactlyOnceWith(false))
+  })
+})
+
+describe('when there is nothing to hold', () => {
+  it('goes to the sign-in page after a refetch, without a dialog for an ended session', async () => {
+    const s = setup(page, { expiredDialog: null })
+    await screen.findByText('notes of ada')
+    await s.refetch(visitor)
+    await waitFor(() => expect(s.navigate).toHaveBeenCalledWith(expect.stringContaining('/sign-in'), { replace: true }))
+    expect(screen.queryByText('notes of ada')).not.toBeInTheDocument()
+  })
+
+  it('goes there after a refused request too', async () => {
+    const s = setup(page, { expiredDialog: null })
+    await screen.findByText('notes of ada')
+    s.server.over = true
+    s.server.session = visitor
+    await s.events.click(screen.getByRole('button', { name: 'Do it' }))
+    await waitFor(() => expect(s.navigate).toHaveBeenCalledWith(expect.stringContaining('/sign-in'), { replace: true }))
+  })
+
+  function Public() {
+    const { status } = useAuth()
+    const client = useClient()
+    const danger = useAppMutation({ mutationFn: () => client.request('/danger', { method: 'POST' }), silentErrors: true })
+    return (
+      <>
+        <p>{status}</p>
+        <button onClick={() => danger.mutate()}>Do it</button>
+      </>
+    )
+  }
+
+  it.each(['refetch', 'request'])('shows a public page as signed out, without a dialog (%s)', async (how) => {
+    const s = setup(<Public />)
+    await screen.findByText('signed-in')
+    if (how === 'refetch') await s.refetch(visitor)
+    else {
+      s.server.over = true
+      s.server.session = visitor
+      await s.events.click(screen.getByRole('button', { name: 'Do it' }))
+    }
+    expect(await screen.findByText('signed-out')).toBeInTheDocument()
+    expect(dialog()).not.toBeInTheDocument()
+    expect(s.navigate).not.toHaveBeenCalled()
+  })
+
+  it('closes the password question when the session ended and the page is left', async () => {
+    function App() {
+      const [at, setAt] = React.useState<'page' | 'login'>('page')
+      const s = useAuth()
+      return (
+        <>
+          <button onClick={() => setAt('login')}>Navigate</button>
+          {at === 'page' ? page : <LoginPage />}
+          <p>{s.status}</p>
+        </>
+      )
+    }
+    const s = setup(<App />)
+    await screen.findByText('notes of ada')
+    await s.events.click(screen.getByRole('button', { name: 'Do it' }))
+    await screen.findByRole('dialog', { name: 'Confirm it is you' })
+    await s.refetch(visitor)
+    act(() => void fireEvent.click(screen.getByText('Navigate', { selector: 'button' })))
+    await screen.findByRole('button', { name: 'Sign in' })
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
+})
+
+it('ignores an answer of nobody that arrives after a new sign-in', async () => {
+  const s = setup(page)
+  await screen.findByText('notes of ada')
+  await s.refetch(visitor)
+  const over = await screen.findByRole('dialog', { name: 'Your session has ended' })
+  let arrive!: () => void
+  s.server.slow = new Promise<void>((resolve) => (arrive = resolve))
+  const asked = s.server.asked
+  act(() => void s.qc.refetchQueries({ queryKey: ['session'] }))
+  await waitFor(() => expect(s.server.asked).toBe(asked + 1))
+  s.server.slow = undefined
+  await s.events.type(within(over).getByLabelText('Username'), 'bob')
+  await s.events.type(within(over).getByLabelText('Password'), 'secret{Enter}')
+  expect(await screen.findByText('user bob')).toBeInTheDocument()
+  await act(async () => {
+    arrive()
+    await new Promise((resolve) => setTimeout(resolve, 50))
+  })
+  expect(screen.getByText('user bob')).toBeInTheDocument()
+  expect(dialog()).not.toBeInTheDocument()
 })
