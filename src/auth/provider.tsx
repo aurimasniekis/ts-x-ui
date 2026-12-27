@@ -3,6 +3,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiError } from '../api/client.js'
 import { useClient } from '../api/context.js'
 import { MutationGuardContext } from '../api/mutation.js'
+import { SessionUserContext } from '../api/session-user.js'
+import { userChanged } from '../api/user-changed.js'
 import { ErrorState } from '../components/feedback.js'
 import { Center } from '../components/layout.js'
 import { Spinner } from '../components/spinner.js'
@@ -70,6 +72,11 @@ export function AuthProvider({ children, adapter: own, features, loginPath = '/s
   const ended = (held || (expired && holds)) && signedIn
   // Whose data is loaded.
   const owner = React.useRef<string>(undefined)
+  // Whom the page shows, who may still owe the second factor. Changes are made for this user.
+  const here = React.useRef<string>(undefined)
+  const sessionUser = React.useCallback(() => here.current, [])
+  // A change was just refused because somebody else is signed in.
+  const refused = React.useRef(false)
 
   // However the session arrives, an answer or a fetch of the application's, somebody else may be in it.
   React.useEffect(() => {
@@ -82,12 +89,20 @@ export function AuthProvider({ children, adapter: own, features, loginPath = '/s
       seen = next
       if (done) owner.current = next.user?.id
       if (next.authenticated) setLeft(false)
+      const told = refused.current
+      refused.current = false
+      if (next.user && (done || next.user.id !== before)) {
+        here.current = next.user.id
+        client.setSessionUser?.(next.user.id)
+      }
       if (!before || !next.user) return
       if (next.user.id !== before) {
         // Nothing of the user before may stay, also not on screen or in a question still open.
-        reauth.cancel()
+        reauth.cancel(userChanged())
         withdrawQuestions()
         dismiss()
+        // The new page would not show that something was left undone.
+        if (told) announce(userChanged().message)
         if (done) {
           setExpired(false)
           void qc.resetQueries({ predicate: (q) => q.queryKey[0] !== 'session' && q.queryKey[0] !== 'setup' })
@@ -102,7 +117,26 @@ export function AuthProvider({ children, adapter: own, features, loginPath = '/s
     return qc.getQueryCache().subscribe((e) => {
       if (e.type === 'updated' && e.action.type === 'success' && e.query.queryKey[0] === 'session') follow(e.query.state.data as Me)
     })
-  }, [qc, adapter, reauth])
+  }, [qc, adapter, reauth, client])
+
+  // The client found somebody else signed in: ask who, and the answer is followed above.
+  React.useEffect(
+    () =>
+      client.onUserChanged?.(() => {
+        refused.current = true
+        void qc.invalidateQueries({ queryKey: ['session'] })
+      }),
+    [client, qc],
+  )
+
+  // A page that the browser brings back as it was left may show who is no longer signed in.
+  React.useEffect(() => {
+    const restored = (e: PageTransitionEvent) => {
+      if (e.persisted) void qc.invalidateQueries({ queryKey: ['session'] })
+    }
+    window.addEventListener('pageshow', restored)
+    return () => window.removeEventListener('pageshow', restored)
+  }, [qc])
 
   // Any request may be the one that finds out that the session is over.
   React.useEffect(() => {
@@ -132,7 +166,8 @@ export function AuthProvider({ children, adapter: own, features, loginPath = '/s
     if (!gone || left || !owner.current) return
     reauth.cancel()
     withdrawQuestions()
-  }, [gone, left, reauth])
+    client.setSessionUser?.(undefined)
+  }, [gone, left, reauth, client])
 
   const store = React.useCallback(
     (next: Me) => {
@@ -205,12 +240,15 @@ export function AuthProvider({ children, adapter: own, features, loginPath = '/s
     try {
       await adapter.signOut()
     } catch (e) {
+      // Somebody else is signed in: their session is not ended, and the page takes them over.
+      if (e instanceof ApiError && e.code === 'user_changed') return
       if (!adapter.isExpired(e)) {
         announce('The server could not be told, so you may still be signed in. Try again when it is reachable.', 'error')
         return
       }
     }
     reauth.cancel()
+    client.setSessionUser?.(undefined)
     setLeft(true)
     setExpired(false)
     const now = qc.getQueryData(sessionQuery(adapter).queryKey)
@@ -219,7 +257,7 @@ export function AuthProvider({ children, adapter: own, features, loginPath = '/s
     clearUserData(qc)
     // Visitors have a CSRF token too, and a sign-in needs it.
     await qc.invalidateQueries({ queryKey: ['session'] })
-  }, [adapter, qc, navigate, loginPath, reauth])
+  }, [adapter, qc, navigate, loginPath, reauth, client])
 
   const page = React.useMemo(() => ({ held, show }), [held, show])
 
@@ -252,6 +290,7 @@ export function AuthProvider({ children, adapter: own, features, loginPath = '/s
     <AuthContext.Provider value={value}>
       <PageSessionContext.Provider value={page}>
       <AccessProvider value={access}>
+        <SessionUserContext.Provider value={sessionUser}>
         <MutationGuardContext.Provider value={reauth.guard}>
           <AppInfoProvider app={app}>
             <ServerTimeZone timeZone={info.data?.timezone}>
@@ -261,6 +300,7 @@ export function AuthProvider({ children, adapter: own, features, loginPath = '/s
             </ServerTimeZone>
           </AppInfoProvider>
         </MutationGuardContext.Provider>
+        </SessionUserContext.Provider>
       </AccessProvider>
       </PageSessionContext.Provider>
     </AuthContext.Provider>

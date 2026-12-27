@@ -20,10 +20,11 @@
 - shows times in the `timezone` the server names, see [Time zone](application.md#time-zone);
 - asks for the password, or the second factor, when the server answers `reauth_required` or `mfa_required`, and then repeats the change. This works for every `useAppMutation`; use `useAuth().reauth.guard(run)` for other calls. A change that is cancelled fails with the server's answer;
 - shows a dialog over a page of `AuthGuard` when the session ended, so nothing that was typed is lost. A request that is refused opens it, and so does [live updates](data.md#realtime) or a refetch of the session finding that nobody is signed in, also after a sign-out in another tab. The page stays behind the dialog with what it had loaded, until somebody signs in, "Sign out instead" is pressed or the guard's page is left. Where no `AuthGuard` is shown, as on a public page, the user just becomes signed out, without a dialog. With two-factor sign-in a half-filled form is still lost: after the password the code is asked on the sign-in page. Sign out with `signOut()` of `useAuth()`: a session that an application ends on its own looks the same as one that ran out;
-- starts afresh when another user signs in, however that is found out: what was loaded for the first one is dropped and fetched again, `AuthGuard` builds its page anew, so no dialog or draft stays, a question of `useConfirm` is answered with no, and toasts are taken away. A question for the password that is still open is cancelled, so its change is not repeated. A change that was already sent may still report how it ended. The same user notices nothing after a new sign-in or a new password. State that you keep outside `AuthGuard` is yours to reset, for example with `key={useAuth().me?.user?.id}`.
+- starts afresh when another user signs in, however that is found out: what was loaded for the first one is dropped and fetched again, `AuthGuard` builds its page anew, so no dialog or draft stays, a question of `useConfirm` is answered with no, and toasts are taken away. A question for the password that is still open is cancelled, so its change is not repeated. A change that was already sent may still report how it ended. The same user notices nothing after a new sign-in or a new password. State that you keep outside `AuthGuard` is yours to reset, for example with `key={useAuth().me?.user?.id}`;
+- makes a change only for the user who asked for it. It tells the client whom the page shows. When another user is signed in by then, a refused change is not repeated, and a change that waited, while offline or for the password, is not made. It fails with the `ApiError` code `user_changed` and the page starts afresh;
+- asks who is signed in when the browser brings a page back from its back/forward cache.
 
 `reauthDialog` and `expiredDialog` replace the dialogs; `null` leaves them out. With `expiredDialog={null}` no page is held: an ended session leads to the sign-in page, and what was typed is lost. This is the simple way to keep the sign-in page.
-
 A `Reauth` of your own, from `createReauth`, has `cancel()`: it gives up the open question, and no change started before is repeated.
 
 `useAuth()` has `status` (`loading`, `error`, `signed-out`, `second-factor`, `signed-in`), `me`, `server`, `signOut()` and the adapter.
@@ -36,7 +37,6 @@ A `Reauth` of your own, from `createReauth`, has `cancel()`: it gives up the ope
 ```
 
 Another user starts a guard's page afresh.
-
 A guard is for people, not for security: the server decides again on every request. `safeNext(next)` turns any address that leaves the origin into `/`. Use it wherever `next` comes from the address.
 
 ## The sign-in page
@@ -71,6 +71,8 @@ const adapter = useMemo(() => ({
 ```
 
 Leave out `info`, `setup` and `completeSetup` when the server does not have them. Keep the adapter stable.
+
+An adapter that sets the CSRF token itself names whose it is, `client.setCSRFToken(me.csrf_token, me.user?.id)`, and the `user.id` that the client reads at `csrfPath` is the same ID as `me.user.id`.
 
 ## The user's own pages
 

@@ -5,6 +5,14 @@ below 1.0, a minor version can break things; such changes are marked.
 
 ## Unreleased
 
+- Fixed: a change is made only for the user who asked for it. When another user
+  is signed in by then, it fails with the `ApiError` code `user_changed` and
+  `AuthProvider` starts afresh. This covers a change whose CSRF token was
+  refused, one that waited while offline and one that waited for the password.
+  An adapter that calls `setCSRFToken` itself should pass the user's ID as the
+  second argument.
+- Fixed: a page that the browser brings back from its back/forward cache now
+  asks who is signed in.
 - Fixed: when another user was signed in after a refetch of the session, parts
   of what the first user had loaded could stay. `AuthProvider` now drops it
   however the new user is found out.
