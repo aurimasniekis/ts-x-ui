@@ -5,6 +5,14 @@ below 1.0, a minor version can break things; such changes are marked.
 
 ## Unreleased
 
+- Fixed: the breadcrumbs of a page and the back link of `Page.Header` no
+  longer mark the parent page as the current page. Only the crumb of the page
+  itself has `aria-current`.
+- Fixed: with TanStack Router, an encoded slash (`%2F`) in an address is no
+  longer taken for an encoded percent sign (`%252F`) when links are marked.
+
+## Unreleased
+
 - Fixed: on iOS, date and time fields of full width were wider than their
   container. Inputs of type `date`, `time`, `datetime-local`, `month` and
   `week` now have `appearance: none`, and their value starts at the left instead
