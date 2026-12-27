@@ -207,12 +207,17 @@ export function AuthProvider({ children, adapter: own, features, loginPath = '/s
   const again = found?.authenticated === true && (!expired || found.limited)
   // Said once the sign-in is complete, so after a second factor that is still asked for.
   const owed = React.useRef<string>(undefined)
+  const said = React.useRef(0)
   React.useEffect(() => {
     if (!asking) owed.current = answer(again) ?? owed.current
     if (owed.current === undefined || !found) return
     if (found.authenticated) {
       if (stepFor(found) !== 'done') return
-      if (found.user?.id === owed.current) toast.error(notDone.current, { id: 'ts-x-ui-not-done', duration: 10_000 })
+      if (found.user?.id === owed.current && notDone.current) {
+        // A new toast each time: a screen reader is not told of one that only stays.
+        toast.dismiss(`ts-x-ui-not-done-${said.current}`)
+        toast.error(notDone.current, { id: `ts-x-ui-not-done-${++said.current}`, duration: 10_000 })
+      }
     }
     owed.current = undefined
   }, [asking, again, claimed, found, answer])
