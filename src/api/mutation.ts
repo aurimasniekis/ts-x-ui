@@ -1,9 +1,9 @@
 import * as React from 'react'
 import { useMutation, useQueryClient, type QueryKey } from '@tanstack/react-query'
 import { announce } from '../core/announce.js'
-import { errorMessage } from './client.js'
+import { ApiError, errorMessage } from './client.js'
 import { SessionUserContext } from './session-user.js'
-import { userChanged } from './user-changed.js'
+import { announceUserChanged, userChanged } from './user-changed.js'
 
 export interface AppMutationOptions<V, D> {
   mutationFn: (vars: V) => Promise<D>
@@ -49,7 +49,10 @@ export function useAppMutation<V = void, D = unknown>(o: AppMutationOptions<V, D
       o.onSuccess?.(data, vars)
     },
     onError: (e, vars) => {
-      if (!o.silentErrors) announce(errorMessage(e), 'error')
+      if (!o.silentErrors) {
+        if (e instanceof ApiError && e.code === 'user_changed') announceUserChanged()
+        else announce(errorMessage(e), 'error')
+      }
       o.onError?.(e, vars)
     },
   })

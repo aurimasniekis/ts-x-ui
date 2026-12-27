@@ -1,0 +1,33 @@
+
+> @aurimasniekis/ts-x-ui@0.2.0 check /var/lib/spaceman-agent/spaces/spa-kit-7jr4nx6t/worktrees/fix-no-repeat-after-user-change
+> pnpm typecheck && pnpm lint && pnpm test && pnpm build
+
+
+> @aurimasniekis/ts-x-ui@0.2.0 typecheck /var/lib/spaceman-agent/spaces/spa-kit-7jr4nx6t/worktrees/fix-no-repeat-after-user-change
+> tsc -p tsconfig.json --noEmit --incremental --tsBuildInfoFile node_modules/.cache/typecheck.tsbuildinfo
+
+
+> @aurimasniekis/ts-x-ui@0.2.0 lint /var/lib/spaceman-agent/spaces/spa-kit-7jr4nx6t/worktrees/fix-no-repeat-after-user-change
+> eslint .
+
+
+> @aurimasniekis/ts-x-ui@0.2.0 test /var/lib/spaceman-agent/spaces/spa-kit-7jr4nx6t/worktrees/fix-no-repeat-after-user-change
+> vitest run
+
+
+ RUN  v5.1.2 /var/lib/spaceman-agent/spaces/spa-kit-7jr4nx6t/worktrees/fix-no-repeat-after-user-change
+
+
+ Test Files  45 passed (45)
+      Tests  686 passed (686)
+   Start at  11:22:05
+   Duration  14.83s (tests 42%, environment 28%, import 19%, setup 7%, transform 4%)
+
+Environment  jsdom was created 45 times · 34.64s total, 28% of tracked time
+             create it once per worker with pool: 'vmThreads' (keeps per-file isolation) or isolate: false (shares it across files)
+             learn more: https://vitest.dev/guide/improving-performance#test-environments
+
+
+> @aurimasniekis/ts-x-ui@0.2.0 build /var/lib/spaceman-agent/spaces/spa-kit-7jr4nx6t/worktrees/fix-no-repeat-after-user-change
+> node scripts/build.mjs
+

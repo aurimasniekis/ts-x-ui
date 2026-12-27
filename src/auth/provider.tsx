@@ -4,7 +4,7 @@ import { ApiError } from '../api/client.js'
 import { useClient } from '../api/context.js'
 import { MutationGuardContext } from '../api/mutation.js'
 import { SessionUserContext } from '../api/session-user.js'
-import { userChanged } from '../api/user-changed.js'
+import { announceUserChanged, userChanged } from '../api/user-changed.js'
 import { ErrorState } from '../components/feedback.js'
 import { Center } from '../components/layout.js'
 import { Spinner } from '../components/spinner.js'
@@ -99,11 +99,13 @@ export function AuthProvider({ children, adapter: own, features, loginPath = '/s
       if (!before || !next.user) return
       if (next.user.id !== before) {
         // Nothing of the user before may stay, also not on screen or in a question still open.
+        // A change waiting for the password is left undone now.
+        const waiting = reauth.store.state !== null
         reauth.cancel(userChanged())
         withdrawQuestions()
         dismiss()
         // The new page would not show that something was left undone.
-        if (told) announce(userChanged().message)
+        if (told || waiting) announceUserChanged()
         if (done) {
           setExpired(false)
           void qc.resetQueries({ predicate: (q) => q.queryKey[0] !== 'session' && q.queryKey[0] !== 'setup' })
