@@ -71,7 +71,7 @@ const views: [show: string, grids: number, ready: (page: Page) => Promise<void>]
     2,
     async (page) => {
       await page.getByRole('radio', { name: 'Only selected' }).click()
-      await expect(page.getByRole('group', { name: 'Permissions of the token' })).toBeVisible()
+      await expect(page.getByRole('group', { name: 'Permissions of the token' }).getByRole('checkbox').first()).toBeVisible()
     },
   ],
   ['webhook', 2, (page) => expect(page.getByRole('checkbox', { name: /created/ })).toBeVisible()],
