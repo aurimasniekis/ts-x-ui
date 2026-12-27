@@ -299,9 +299,10 @@ describe('the label', () => {
   it('says the day where the range covers more than one', () => {
     expect(severalDays(whole('2026-01-06', '2026-01-07', VILNIUS), VILNIUS)).toBe(false)
     expect(severalDays(whole('2026-01-06', '2026-01-08', VILNIUS), VILNIUS)).toBe(true)
-    expect(label('2026-01-06T09:00+02:00', '2026-01-06T10:00+02:00', {}, true)).toBe('Run, Tue 6 Jan 09:00 – 10:00')
-    expect(label('2026-01-06T22:00+02:00', '2026-01-07T00:00+02:00', {}, true)).toBe('Run, Tue 6 Jan 22:00 – 00:00')
-    expect(label('2026-01-06T09:00+02:00', '2026-01-06T09:00+02:00', {}, true)).toBe('Run, Tue 6 Jan 09:00')
+    expect(label('2026-01-06T09:00+02:00', '2026-01-06T10:00+02:00', {}, true)).toBe('Run, 09:00 – 10:00, Tue 6 Jan')
+    expect(label('2026-01-06T09:00+02:00', '2026-01-06T10:00+02:00', { location: 'Hall', calendar: 'Work' }, true)).toBe('Run, 09:00 – 10:00, Hall, Tue 6 Jan, Work')
+    expect(label('2026-01-06T22:00+02:00', '2026-01-07T00:00+02:00', {}, true)).toBe('Run, 22:00 – 00:00, Tue 6 Jan')
+    expect(label('2026-01-06T09:00+02:00', '2026-01-06T09:00+02:00', {}, true)).toBe('Run, 09:00, Tue 6 Jan')
     expect(label('2026-01-06T23:00+02:00', '2026-01-07T00:30+02:00', {}, true)).toBe('Run, Tue 6 Jan 23:00 – Wed 7 Jan 00:30')
   })
 
@@ -327,6 +328,12 @@ describe('the label', () => {
     expect(label('2026-10-25T03:30+03:00', '2026-10-25T03:30+02:00')).toBe('Run, 03:30 EEST – 03:30 EET')
     expect(label('2026-10-25T03:10+02:00', '2026-10-25T03:20+02:00')).toBe('Run, 03:10 EET – 03:20 EET')
     expect(label('2026-03-29T02:00+02:00', '2026-03-29T05:00+03:00')).toBe('Run, 02:00 EET – 05:00 EEST')
+  })
+
+  it('says the year of an event that goes into another one', () => {
+    expect(label('2026-01-06T00:00+02:00', '2027-01-06T00:00+02:00')).toBe('Run, Tue 6 Jan 2026 00:00 – Wed 6 Jan 2027 00:00')
+    expect(label('2026-12-31T22:00+02:00', '2027-01-01T00:00+02:00', {}, true)).toBe('Run, 22:00 – 00:00, Thu 31 Dec')
+    expect(label('2026-12-30', '2027-01-02', { allDay: true })).toBe('Run, Wed 30 Dec 2026 to Fri 1 Jan 2027')
   })
 
   it('says an all-day event as the calendar does', () => {

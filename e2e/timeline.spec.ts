@@ -1,0 +1,134 @@
+import type { Page } from '@playwright/test'
+import { expect, noViolations, test } from './helpers'
+
+const HEAD = 176
+const HEADER = 52
+const rooms = (page: Page) => page.getByRole('region', { name: 'Rooms' })
+const machines = (page: Page) => page.getByRole('region', { name: 'Machines' })
+
+test('heads, hours and the title of a long event stay in view', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 500 })
+  await page.goto('/components/timeline')
+  const grid = rooms(page)
+  await grid.evaluate((el) => void (el.style.maxHeight = '180px'))
+  await expect.poll(async () => (await grid.boundingBox())!.height).toBe(180)
+  await grid.evaluate((el) => el.scrollTo(900, 90))
+  const box = (await grid.boundingBox())!
+  const head = (await grid.getByText('Dock hall').boundingBox())!
+  expect(head.x).toBeGreaterThan(box.x)
+  expect(head.x - box.x).toBeLessThan(HEAD)
+  const title = grid.getByRole('link', { name: /^Trade fair/ }).getByText('Trade fair')
+  await expect(title).toBeVisible()
+  const at = (await title.boundingBox())!.x - box.x
+  expect(at).toBeGreaterThanOrEqual(HEAD)
+  expect(at).toBeLessThan(HEAD + 16)
+  expect((await grid.getByText('EET', { exact: true }).boundingBox())!.y - box.y).toBeLessThan(HEADER)
+  // Nothing lies over them.
+  const top = await grid.evaluate((el) => {
+    const b = el.getBoundingClientRect()
+    return [
+      [90, 30],
+      [90, 120],
+      [400, 40],
+    ].map(([x, y]) => document.elementFromPoint(b.x + x!, b.y + y!)!.closest('[data-part=header], [data-part=rowHead]')?.getAttribute('data-part'))
+  })
+  expect(top).toEqual(['header', 'rowHead', 'header'])
+  // The heads touch, or the line for now shows between them when it is below.
+  const gaps = await grid.locator('[data-part=rowHead]').evaluateAll((heads) => heads.slice(1).map((h, i) => h.getBoundingClientRect().top - heads[i]!.getBoundingClientRect().bottom))
+  expect(gaps.length).toBeGreaterThan(2)
+  expect(Math.max(...gaps.map(Math.abs))).toBeLessThan(0.1)
+  await noViolations(page)
+})
+
+test('a fast scroll shows no gaps, in both directions', async ({ page }) => {
+  await page.goto('/components/timeline-many')
+  const gaps = await machines(page).evaluate(async (el, { HEAD, HEADER }) => {
+    const out: string[] = []
+    const frame = () => new Promise((done) => requestAnimationFrame(done))
+    const check = (what: string) => {
+      const b = el.getBoundingClientRect()
+      const rows = [...el.querySelectorAll('[data-part=row]')].map((r) => ({ r, box: r.getBoundingClientRect() })).filter(({ box }) => box.bottom > b.top + HEADER && box.top < b.bottom)
+      const high = rows.reduce((sum, { box }) => sum + Math.min(box.bottom, b.bottom) - Math.max(box.top, b.top + HEADER), 0)
+      if (high < el.clientHeight - HEADER - 2) out.push(`${what}: rows ${high}`)
+      for (const { r, box } of rows) {
+        // Runs begin every 144 px and are at least 40 px long; the first can begin 118 px after the start.
+        const runs = [...r.querySelectorAll('[data-part=event]')].map((e) => e.getBoundingClientRect())
+        const edges = [b.left + HEAD, ...runs.flatMap((e) => [e.left, e.right]).filter((x) => x > b.left + HEAD && x < b.right), b.right]
+        const wide = Math.max(...edges.slice(1).map((x, i) => (runs.some((e) => e.left <= edges[i]! + 1 && e.right >= x - 1) ? 0 : x - edges[i]!)))
+        if (wide > 120) out.push(`${what}: ${wide} px in the row at ${box.top}`)
+      }
+    }
+    el.scrollTo(0, 0)
+    await frame()
+    // First within what is drawn around the view, then further. The browser can tell about a scroll a frame late.
+    for (const by of [90, 180, 390, 1100, -1100, -390, -180, -90])
+      for (let n = 0; n < 8; n++) {
+        el.scrollBy(n % 3 ? by : 0, n % 3 === 1 ? 0 : by)
+        await frame()
+        if (Math.abs(by) > 200) await frame()
+        check(`by ${by}, step ${n}`)
+      }
+    return out
+  }, { HEAD, HEADER })
+  expect(gaps).toEqual([])
+})
+
+test('an event opens in a new tab with a middle click, and here with a plain one', async ({ page, context }) => {
+  await page.goto('/components/timeline')
+  const event = rooms(page).getByRole('link', { name: /^Lunch/ })
+  await expect(event).toHaveAttribute('href', '/components/timeline?booking=galley-12')
+  const opened = context.waitForEvent('page')
+  await event.click({ button: 'middle' })
+  await expect(await opened).toHaveURL(/\?booking=galley-12$/)
+  await event.click()
+  await expect(page.getByText('Lunch', { exact: true })).toHaveCount(2)
+  await expect(page).toHaveURL(/\/timeline$/)
+
+  await page.goto('/components/timeline-many')
+  await machines(page).getByRole('link', { name: /^Run 11,/ }).first().click()
+  await expect(page).toHaveURL(/\?run=m1-11$/)
+  // Every event leads to this page, and none of them is the page.
+  await expect(machines(page).locator('[data-part=event][aria-current]')).toHaveCount(0)
+})
+
+test('the keyboard reaches the last of 120 rows and comes back', async ({ page }) => {
+  await page.goto('/components/timeline-many')
+  const grid = machines(page)
+  await grid.focus()
+  await page.keyboard.press('Tab')
+  /** The event with the focus is in view and nothing covers it. */
+  const free = () =>
+    grid.evaluate((el, [HEAD, HEADER]) => {
+      const [a, b] = [document.activeElement!.getBoundingClientRect(), el.getBoundingClientRect()]
+      return a.left >= b.left + HEAD! && a.top >= b.top + HEADER! && a.right <= b.right && a.bottom <= b.bottom
+    }, [HEAD, HEADER])
+  await page.keyboard.press('Control+End')
+  await expect(grid.getByRole('group', { name: 'Machine 120, 40 events' }).getByRole('link', { name: /^Run 40,/ })).toBeFocused()
+  expect(await free()).toBe(true)
+  for (const key of ['ArrowLeft', 'ArrowLeft', 'ArrowLeft', 'ArrowLeft', 'ArrowUp', 'ArrowUp', 'Home', 'ArrowUp', 'End']) {
+    await page.keyboard.press(key)
+    expect(await free(), key).toBe(true)
+  }
+  await noViolations(page)
+  await page.keyboard.press('Control+Home')
+  await expect(grid.getByRole('group', { name: 'Machine 1, 40 events' }).getByRole('link', { name: /^Run 1,/ })).toBeFocused()
+  expect(await free()).toBe(true)
+})
+
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 360, height: 800 }, hasTouch: true, isMobile: true })
+  test('events are easy to hit, and only the timeline scrolls sideways', async ({ page }) => {
+    await page.goto('/components/timeline')
+    await page.evaluate(() => document.fonts.ready)
+    const events = await rooms(page).getByRole('link').all()
+    expect(events.length).toBeGreaterThan(3)
+    for (const event of events) {
+      const box = (await event.boundingBox())!
+      expect(box.width).toBeGreaterThanOrEqual(44)
+      expect(box.height).toBeGreaterThanOrEqual(44)
+    }
+    expect((await rooms(page).locator('[data-part=corner]').boundingBox())!.width).toBe(96)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
+    await noViolations(page)
+  })
+})

@@ -14,11 +14,14 @@ import { layoutBars } from './layout.js'
 import { clock, hourLabel, itemsOf, rangeTitle, shortDate, type CalendarEvent, type Item, type Prefs } from './model.js'
 import { addDays, DAY_MINUTES, dayStart, keyAt, MINUTE, type DateKey } from './time.js'
 
-const HOUR_MS = 60 * MINUTE
+export const HOUR_MS = 60 * MINUTE
 
+/** An event of a row. */
 export interface TimelineEvent extends CalendarEvent {
-  /** The id of its row. */
+  /** The id of its row. An event of an unknown row is not drawn. */
   row: string
+  /** An address of the application. It makes the event a link: people can open it in a new tab and copy its address. */
+  to?: string
 }
 
 /** From the first instant until before the second, in milliseconds. */
@@ -49,7 +52,7 @@ function trackOf<T extends Extent>(spans: readonly T[]): Track<T> {
 export const MIN_HOUR_WIDTH = 0.5
 
 const widthOf = (hourWidth: number) => Math.max(hourWidth, MIN_HOUR_WIDTH)
-const xOf = (t: number, range: TimeRange, hourWidth: number) => ((t - range.from) / HOUR_MS) * widthOf(hourWidth)
+export const xOf = (t: number, range: TimeRange, hourWidth: number) => ((t - range.from) / HOUR_MS) * widthOf(hourWidth)
 
 /** How much a touching event may reach into the one before through rounding, in px. */
 const ROUNDING = 0.001
@@ -58,6 +61,10 @@ const ROUNDING = 0.001
 
 export interface PlacedEvent extends Extent {
   item: Item
+  /** Its place among the events of the row. */
+  index: number
+  /** Names it within the row, also when two events there have the same id. */
+  key: string
   /** From 0, the top. */
   lane: number
   /** It goes on before the start of the range, or after its end. */
@@ -78,15 +85,18 @@ export interface TimelineRowLayout extends Track<PlacedEvent> {
 export function placeRow(items: readonly Item[], range: TimeRange, hourWidth: number, minWidth: number): TimelineRowLayout {
   const { from, to } = range
   const width = xOf(to, range, hourWidth)
+  const seen = new Map<string, number>()
   const spans = items
     // An event without a length is in the range that it starts in.
     .filter((i) => i.startAt < to && (i.endAt > from || (i.startAt === i.endAt && i.startAt >= from)))
     .sort((a, b) => a.startAt - b.startAt || b.endAt - a.endAt || a.id.localeCompare(b.id))
-    .map((item): PlacedEvent => {
+    .map((item, index): PlacedEvent => {
       // One at the very end of the range moves left to keep its width.
       const left = Math.max(0, Math.min(xOf(Math.max(item.startAt, from), range, hourWidth), width - minWidth))
       const right = Math.max(xOf(Math.min(item.endAt, to), range, hourWidth), left + minWidth)
-      return { item, left, right, lane: 0, cutStart: item.startAt < from, cutEnd: item.endAt > to }
+      const nth = seen.get(item.id) ?? 0
+      seen.set(item.id, nth + 1)
+      return { item, index, key: nth ? `${item.id}\n${nth}` : item.id, left, right, lane: 0, cutStart: item.startAt < from, cutEnd: item.endAt > to }
     })
   // By place in the list, not by the event's id: two events can have the same one.
   const keys = spans.map((_, n) => String(n).padStart(9, '0'))
@@ -120,8 +130,7 @@ export const tickStep = (hourWidth: number) => STEPS.find((s) => (s / HOUR_MS) *
 
 export interface Tick extends Extent {
   at: number
-  /** A time of day, or from a day apart the date. */
-  /** Made when first read, so only ticks in view pay for it. */
+  /** A time of day, or from a day apart the date. Made when first read, so only ticks in view pay for it. */
   readonly text: string
 }
 

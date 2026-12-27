@@ -32,6 +32,8 @@ const defaults: Record<string, Record<string, unknown>> = {
   'bar-chart': { layout: 'grouped', orientation: 'vertical' },
   'code-editor': { language: 'yaml', readOnly: false },
   calendar: { mode: 'week', hour12: true, busy: false },
+  timeline: { fixed: true, busy: false },
+  'timeline-many': { rows: '120' },
   'activity-feed': { live: true, empty: false },
   board: { readOnly: false },
 }

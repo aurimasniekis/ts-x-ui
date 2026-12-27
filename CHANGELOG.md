@@ -5,6 +5,19 @@ below 1.0, a minor version can break things; such changes are marked.
 
 ## Unreleased
 
+### Added
+
+- `TimelineView` in `/calendar`: rows of anything, such as rooms, people or
+  machines, with time from left to right. Only the rows, events and hours in view
+  are in the page, for thousands of events, and the keyboard reaches all of them.
+  An event with `to` is a link. Overlapping events make a row grow, or with
+  `rowHeight` share it. A row without events can say so with `empty`.
+
+### Fixed
+
+- With TanStack Router, an `aria-current` you set on a `NavLink` stays on a link
+  to the current page, as it does without a router.
+
 ### Changed
 
 - The calendar views take less time with many all-day events, and `layoutBars`

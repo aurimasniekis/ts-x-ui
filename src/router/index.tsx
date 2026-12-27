@@ -3,9 +3,10 @@ import { createLink, defaultParseSearch, useBlocker as useRouterBlocker, useRout
 import { NotFoundPage, ServerErrorPage } from '../layouts/errors.js'
 import { isActive, NavigationProvider, type NavigationAdapter, type NavLinkProps } from '../navigation/adapter.js'
 
-const Anchor = createLink((props: React.ComponentProps<'a'>) => {
+/** `own` is laid over what TanStack sets on an active link. */
+const Anchor = createLink(({ own, ...props }: React.ComponentProps<'a'> & { own?: object }) => {
   // eslint-disable-next-line jsx-a11y/anchor-has-content -- children come with the props
-  return <a {...props} />
+  return <a {...props} {...own} />
 }) as unknown as React.ComponentType<Record<string, unknown>>
 
 const usePathname = () => useRouterState({ select: (s) => s.location.pathname })
@@ -17,7 +18,9 @@ function RouterLink({ to, exact, ...props }: NavLinkProps) {
   const search = query ? defaultParseSearch(`?${query}`) : undefined
   // TanStack marks a link by its own rule, over the props given here. These options make it the rule of `isActive`.
   const activeOptions = { exact: !!exact, includeSearch: false }
-  return <Anchor to={path} search={search} hash={hash} activeOptions={activeOptions} activeProps={{}} data-status={active ? 'active' : undefined} aria-current={active ? 'page' : undefined} {...props} />
+  // As without a router, an `aria-current` of the caller stays, also an empty one.
+  const own = 'aria-current' in props ? { 'aria-current': props['aria-current'] } : undefined
+  return <Anchor own={own} to={path} search={search} hash={hash} activeOptions={activeOptions} activeProps={{}} data-status={active ? 'active' : undefined} aria-current={active ? 'page' : undefined} {...props} />
 }
 
 function useBlocker(dirty: boolean) {

@@ -87,7 +87,7 @@ export function layoutBars(bars: readonly Bar[]): { rows: Map<string, number>; c
   const taken: Bar[][] = []
   const rows = new Map<string, number>()
   // With a start that is no number the starts do not rise, so nothing is forgotten.
-  const rising = !bars.some((b) => Number.isNaN(b.start))
+  const rising = bars.every((b) => typeof b.start === 'number' && !Number.isNaN(b.start))
   for (const b of sorted) {
     let r = taken.findIndex((row) => {
       // A bar that ended before this start ends before every later one too.

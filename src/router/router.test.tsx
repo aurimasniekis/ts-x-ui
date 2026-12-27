@@ -110,6 +110,22 @@ describe('which links are marked', () => {
   })
 })
 
+it('leaves an aria-current of the caller on a link to this page', async () => {
+  const go = await site(
+    <>
+      <NavLink to="/guide?item=1" aria-current={undefined}>
+        One
+      </NavLink>
+      <NavLink to="/guide?item=2" aria-current="true">
+        Two
+      </NavLink>
+    </>,
+  )
+  await go('/guide?item=2')
+  expect(screen.getByRole('link', { name: 'One' })).not.toHaveAttribute('aria-current')
+  expect(screen.getByRole('link', { name: 'Two' })).toHaveAttribute('aria-current', 'true')
+})
+
 describe('the navigation of the shell', () => {
   const navigation: Navigation = [
     { id: 'home', label: 'Home', to: '/' },
