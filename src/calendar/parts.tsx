@@ -35,13 +35,14 @@ export function eventStyle({ color, status, free }: CalendarEvent): React.CSSPro
   return { backgroundColor: `color-mix(in srgb, ${color} ${free || status === 'cancelled' ? 10 : 22}%, var(--bg-surface))`, borderLeftColor: color }
 }
 
+// High contrast drops backgrounds and shadows, so edges and the selection are borders there.
 export const eventClass = ({ status }: CalendarEvent, selected: boolean) =>
   cn(
-    'border-l-[3px] border-l-secondary bg-surface-hover text-left text-primary transition-[filter] hover:brightness-110 -outline-offset-1',
+    'border-l-[3px] border-l-secondary bg-surface-hover text-left text-primary transition-[filter] hover:brightness-110 -outline-offset-1 forced-colors:border forced-colors:border-l-[3px]',
     status === 'proposed' && 'border border-l-[3px] border-dashed border-accent bg-accent-soft',
     status === 'tentative' && 'border border-l-[3px] border-dashed border-strong',
     status === 'cancelled' && 'text-secondary line-through',
-    selected && 'ring-2 ring-accent',
+    selected && 'ring-2 ring-accent forced-colors:border-2 forced-colors:border-l-[3px] forced-colors:border-[Highlight]',
   )
 
 export const EventTitle = ({ item }: { item: Item }) => (
@@ -68,5 +69,8 @@ function subscribe(cb: () => void) {
     if (listeners.size === 0) clearInterval(timer)
   }
 }
+/** Something of the current time, every half minute: draws again only when it changes. */
+export const useNowOf = <T,>(of: (now: number) => T): T => React.useSyncExternalStore(subscribe, () => of(now), () => of(now))
+const itself = (t: number) => t
 /** The current time, every half minute: enough for the line that marks it. */
-export const useNow = () => React.useSyncExternalStore(subscribe, () => now, () => now)
+export const useNow = () => useNowOf(itself)

@@ -17,6 +17,19 @@ below 1.0, a minor version can break things; such changes are marked.
 
 ### Added
 
+- `TimelineView` in `/calendar`: rows of anything, such as rooms, people or
+  machines, with time from left to right. Only the rows, events and hours in view
+  are in the page, for thousands of events, and the keyboard reaches all of them
+  and shows the text of each.
+  An event with `to` is a link and can have a `className`, and `eventLabel`
+  adds to the names.
+  Overlapping events make a row grow, or with `rowHeight` share it, those on now
+  first. Short events that follow each other stay in one lane and are drawn
+  narrower where the next one leaves no room; see
+  [Timeline](docs/work.md#timeline) for the scale to choose. A row without
+  events can say so with `empty`. When `range` changes, the time at the left
+  edge stays there if the new range has it, and a range that moved on past it
+  shows its new start.
 - **Give up an event that Pulse refuses.** When `PulseStatus` has the new
   `refused`, `PulseConnection` shows the event that holds the others back, and
   people who may manage settings can give it up with
@@ -39,6 +52,7 @@ below 1.0, a minor version can break things; such changes are marked.
 - **Live changes go on after a change that cannot be applied.** One that throws,
   such as in a rule of `affected`, no longer stops the ones after it, and a
   kind such as `constructor` has no rule of its own.
+- A long tooltip no longer goes off the right edge of a 320 px screen.
 - **A dialog or drawer opened from a menu** gives the focus back to the menu's
   button when it closes, instead of leaving it on the page. The same holds for
   any one that is opened by state, without a `Trigger`, also from a popover or
@@ -61,6 +75,10 @@ below 1.0, a minor version can break things; such changes are marked.
   own zone for another one when it goes by two names, and name a zone by its
   current name. `Etc/UTC` counts as `UTC` in WebKit too.
 - `TimezoneSelect` finds a city typed with accents, such as São Paulo.
+- With TanStack Router, an `aria-current` you set on a `NavLink` stays on a link
+  to the current page, as it does without a router.
+- In high contrast (forced colours), `WeekView` shows the line for now and the
+  selected event again, and events of `WeekView` and `MonthView` have edges.
 - With reduced motion, opening or closing a dialog no longer moves centred content
   sideways for a frame, where a scrollbar takes room.
 - No "sign in" error is left after signing in again in "Your session has

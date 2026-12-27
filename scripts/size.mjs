@@ -21,7 +21,8 @@ const cases = {
   'Authenticated application': standard,
   'CRUD application': crud,
   'Dashboard application': [...standard, [['TimeChart'], '/charts-time'], [['BarChart', 'Sparkline'], '/charts']],
-  'Everything': [...crud, [['TimeChart'], '/charts-time'], [['BarChart', 'Sparkline', 'Heatmap'], '/charts'], [['Combobox', 'SecretInput'], '/inputs'], [['CodeEditor'], '/editor'], [['Markdown'], '/markdown'], [['WebhooksPage'], '/webhooks'], [['McpPage'], '/mcp'], [['PulsePage'], '/pulse'], [['TerraLinkPage'], '/terralink'], [['StoragePage'], '/storage'], [['JobsPage'], '/jobs'], [['CredentialList'], '/credentials'], [['JSONViewer'], '/technical'], [['Calendar', 'useCalendar'], '/calendar'], [['TerminalPlayer', 'LiveTerminal'], '/terminal'], [['ActivityFeed'], '/feed'], [['Board', 'SortableList'], '/board']],
+  'Calendar only': [[['Calendar', 'useCalendar'], '/calendar']],
+  'Everything': [...crud, [['TimeChart'], '/charts-time'], [['BarChart', 'Sparkline', 'Heatmap'], '/charts'], [['Combobox', 'SecretInput'], '/inputs'], [['CodeEditor'], '/editor'], [['Markdown'], '/markdown'], [['WebhooksPage'], '/webhooks'], [['McpPage'], '/mcp'], [['PulsePage'], '/pulse'], [['TerraLinkPage'], '/terralink'], [['StoragePage'], '/storage'], [['JobsPage'], '/jobs'], [['CredentialList'], '/credentials'], [['JSONViewer'], '/technical'], [['Calendar', 'useCalendar', 'TimelineView'], '/calendar'], [['TerminalPlayer', 'LiveTerminal'], '/terminal'], [['ActivityFeed'], '/feed'], [['Board', 'SortableList'], '/board']],
 }
 // What a kind of application must not contain, by module path.
 const never = {
@@ -30,6 +31,7 @@ const never = {
   'Authenticated application': /react-table|uplot|codemirror|react-markdown|ghostty|dnd-kit/,
   'CRUD application': /uplot|react-markdown|ghostty|dnd-kit/,
   'Dashboard application': /codemirror|react-markdown|ghostty|dnd-kit/,
+  'Calendar only': /calendar\/timeline|react-router|uplot|codemirror|react-markdown|ghostty|dnd-kit/,
 }
 
 const measure = async ([name, imports], i) => {

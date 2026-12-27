@@ -1,9 +1,8 @@
 import * as React from 'react'
 import { Tooltip as T } from 'radix-ui'
-import { cn } from '../core/cn.js'
-import { usePortalContainer } from '../theme/context.js'
-import { useComponentProps, useThemeClasses } from '../theme/parts.js'
+import { useComponentProps } from '../theme/parts.js'
 import { KbdCombo } from './kbd.js'
+import { TooltipBox } from './tooltip-box.js'
 
 /** TooltipProvider shares the delay between tooltips, so that moving along a toolbar shows the next at once. Optional. */
 export const TooltipProvider = T.Provider
@@ -23,29 +22,15 @@ export interface TooltipProps {
 /** Tooltip supplements, never replaces, a visible or accessible name. Touch devices never see it. */
 export function Tooltip(props: TooltipProps) {
   const { content, shortcut, side = 'top', align, delay = 400, className, children } = useComponentProps('Tooltip', props)
-  const themed = useThemeClasses('Tooltip')
-  const container = usePortalContainer()
   const within = React.useContext(Within)
   if (!content) return children
   const root = (
     <T.Root delayDuration={delay}>
       <T.Trigger asChild>{children}</T.Trigger>
-      <T.Portal container={container}>
-        <T.Content
-          side={side}
-          align={align}
-          sideOffset={6}
-          collisionPadding={8}
-          className={cn(
-            'z-[80] flex max-w-xs items-center gap-2 rounded-md bg-tooltip px-2 py-1 text-meta text-tooltip-text shadow-float data-[state=closed]:animate-fade-out data-[state=delayed-open]:animate-fade-in pointer-coarse:hidden',
-            themed,
-            className,
-          )}
-        >
-          {content}
-          {shortcut && <KbdCombo combo={shortcut} />}
-        </T.Content>
-      </T.Portal>
+      <TooltipBox side={side} align={align} className={className}>
+        {content}
+        {shortcut && <KbdCombo combo={shortcut} />}
+      </TooltipBox>
     </T.Root>
   )
   return within ? root : <T.Provider>{root}</T.Provider>

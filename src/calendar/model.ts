@@ -165,30 +165,42 @@ export function eventLabel(i: Item, p: Prefs, startFirst = false): string {
   return labelOf(e, startFirst && !i.bar ? `${clock(i.startAt, p)} ${e.title}` : e.title, startFirst && !i.bar ? i.endAt > i.startAt && `until ${clock(i.endAt, p)}` : when)
 }
 
-const labelOf = (e: CalendarEvent, title: string, when: string | false) => [title, when, e.location, e.calendar, e.status && e.status !== 'confirmed' ? e.status : ''].filter(Boolean).join(', ')
+const labelOf = (e: CalendarEvent, title: string, when: string | false, day?: string) => [title, when, e.location, day, e.calendar, e.status && e.status !== 'confirmed' ? e.status : ''].filter(Boolean).join(', ')
 
 /**
- * The label on a timeline, where no column says the day and time passes evenly:
- * the times also of a long event, the dates when it leaves its day, and the
- * zone names when the clocks change inside it or show one of its times twice.
- * With `sayDay`, for a range of more than one day, also the day of an event
- * that stays in it. An event of 24 hours or more always says its days.
+ * The times of an event on a timeline, where no column says the day and time
+ * passes evenly: with the dates when it leaves its day, the years when it leaves
+ * its year, and the zone names when the clocks change inside it or show one of
+ * its times twice. An event of 24 hours or more always has its days.
  */
-export function timelineLabel(i: Item, p: Prefs, sayDay = false): string {
+export function timelineTimes({ startAt, endAt }: Item, p: Prefs): { start: string; end?: string; /** Of an event that stays in it. */ day?: DateKey } {
+  const tz = p.timeZone
+  // The last instant of the event: one that ends at midnight stays in its day.
+  const [first, last] = [keyAt(startAt, tz), keyAt(Math.max(startAt, endAt - 1), tz)]
+  // One of 24 hours can stay in a day of 25: without dates it would read "00:00 – 00:00".
+  const leaves = endAt - startAt >= DAY_MS || first !== last
+  const zones = zoneLabel(startAt, tz) !== zoneLabel(endAt, tz) || repeated(startAt, tz) || repeated(endAt, tz)
+  const at = (t: number) => [leaves && datedDay(keyAt(t, tz), first, last), clock(t, p), zones && zoneLabel(t, tz)].filter(Boolean).join(' ')
+  return { start: at(startAt), end: endAt > startAt ? at(endAt) : undefined, day: leaves ? undefined : first }
+}
+
+/** Over a new year, a date alone does not say which one. */
+const datedDay = (k: DateKey, first: DateKey, last: DateKey) => (parseKey(first).y === parseKey(last).y ? shortDate(k) : `${shortDate(k)} ${parseKey(k).y}`)
+
+/**
+ * The label on a timeline. With `sayDay`, for a range of more than one day, it
+ * also says the day of an event that stays in it, after what is written in its
+ * box, so that saying what one sees finds it.
+ */
+export function timelineLabel(i: Item, p: Prefs, sayDay = false, times?: ReturnType<typeof timelineTimes>): string {
   const e = i.event
   if (e.allDay) {
     const { from, to } = i.bar!
-    return daysBetween(from, to) > 1 ? eventLabel(i, p) : labelOf(e, e.title, `${shortDate(from)}, all day`)
+    const last = addDays(to, -1)
+    return labelOf(e, e.title, from === last ? `${shortDate(from)}, all day` : `${datedDay(from, from, last)} to ${datedDay(last, from, last)}`)
   }
-  const { startAt, endAt } = i
-  const tz = p.timeZone
-  // The last instant of the event: one that ends at midnight stays in its day.
-  // One of 24 hours can stay in a day of 25: without dates it would read "00:00 – 00:00".
-  const leaves = endAt - startAt >= DAY_MS || keyAt(startAt, tz) !== keyAt(Math.max(startAt, endAt - 1), tz)
-  const zones = zoneLabel(startAt, tz) !== zoneLabel(endAt, tz) || repeated(startAt, tz) || repeated(endAt, tz)
-  const at = (t: number, dated: boolean) => [dated && shortDate(keyAt(t, tz)), clock(t, p), zones && zoneLabel(t, tz)].filter(Boolean).join(' ')
-  const start = at(startAt, sayDay || leaves)
-  return labelOf(e, e.title, endAt > startAt ? `${start} – ${at(endAt, leaves)}` : start)
+  const { start, end, day } = times ?? timelineTimes(i, p)
+  return labelOf(e, e.title, end ? `${start} – ${end}` : start, sayDay && day ? shortDate(day) : undefined)
 }
 
 export { DAY_MINUTES, zoneLabel }

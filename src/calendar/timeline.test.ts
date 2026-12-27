@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { itemsOf, prefsOf, timelineLabel, type CalendarEvent } from './model.js'
-import { inView, MARGIN, MIN_HOUR_WIDTH, placeRow, placeRows, rowItems, rowsInView, rowTops, severalDays, tickStep, timelineDays, timelineTicks, type TimelineEvent, type TimeRange } from './timeline.js'
+import { inView, MARGIN, MIN_HOUR_WIDTH, onAt, placeRow, placeRows, rowItems, rowsInView, rowTops, severalDays, tickStep, timelineDays, timelineTicks, type TimelineEvent, type TimeRange } from './timeline.js'
 import { dayStart } from './time.js'
 
 const HOUR = 3_600_000
@@ -107,19 +107,84 @@ describe('placement', () => {
     ])
   })
 
-  it('gives short events the least width, and lanes by the drawn width', () => {
-    const row = place([event('a', 1, 1), event('b', 1.125, 1.15), event('c', 1.3, 2), event('end', 23.9, 24), event('zero', 0, 0)])
-    expect(row.spans.map((s) => [s.item.id, s.left, s.right, s.lane])).toEqual([
-      ['zero', 0, 24, 0],
-      ['a', 100, 124, 0],
-      ['b', 112.5, 136.5, 1],
-      ['c', 130, 200, 0],
-      ['end', 2376, 2400, 0],
+  const boxes = (row: ReturnType<typeof place>) => row.spans.map((s) => [s.item.id, s.left, s.right, s.lane])
+
+  it('keeps events that follow each other in one lane, however short', () => {
+    const row = place([event('a', 1, 1.05), event('b', 1.05, 1.1), event('c', 1.1, 2), event('d', 5, 5.1), event('e', 6, 7)])
+    expect(row.lanes).toBe(1)
+    expect(boxes(row)).toEqual([
+      ['a', 100, expect.closeTo(105), 0],
+      ['b', expect.closeTo(105), expect.closeTo(110), 0],
+      ['c', expect.closeTo(110), 200, 0],
+      // Room enough: the least width.
+      ['d', 500, 524, 0],
+      ['e', 600, 700, 0],
     ])
-    expect(row.lanes).toBe(2)
   })
 
-  it('lets events that touch share a lane', () => expect(place([event('a', 1, 2), event('b', 2, 3)]).lanes).toBe(1))
+  it('draws a sliver of an event with less room, and never over the next', () => {
+    const row = place([event('a', 1, 1.001), event('b', 1.001, 2), event('c', 3, 3.001), event('d', 3.001, 3.002), event('e', 3.002, 4)])
+    expect(row.lanes).toBe(1)
+    expect(boxes(row).map((b) => b.slice(1, 3))).toEqual([
+      [100, 103],
+      [103, 200],
+      [300, 303],
+      // Each as much later as the one before needs, never more than 3 px after its start.
+      [303, expect.closeTo(303.2)],
+      [expect.closeTo(303.2), 400],
+    ])
+  })
+
+  it('moves an event at the end of the range into free room only', () => {
+    expect(boxes(place([event('a', 1, 2), event('end', 23.9, 24)]))[1]).toEqual(['end', 2376, 2400, 0])
+    expect(boxes(place([event('a', 23.5, 23.8), event('end', 23.9, 24)]))).toEqual([
+      ['a', 2350, expect.closeTo(2380), 0],
+      ['end', expect.closeTo(2380), 2400, 0],
+    ])
+    expect(boxes(place([event('a', 23, 23.9), event('end', 23.9, 24)]))).toEqual([
+      ['a', 2300, expect.closeTo(2390), 0],
+      ['end', expect.closeTo(2390), 2400, 0],
+    ])
+    expect(boxes(place([event('a', 23, 23.999), event('end', 23.999, 24)]))).toEqual([
+      ['a', 2300, 2397, 0],
+      ['end', 2397, 2400, 0],
+    ])
+  })
+
+  it('gives events that overlap or start together lanes of their own', () => {
+    expect(place([event('a', 1, 2), event('b', 1.5, 3)]).lanes).toBe(2)
+    expect(place([event('a', 1, 1), event('b', 1, 1)]).lanes).toBe(2)
+    expect(boxes(place([event('a', 1, 2), event('zero', 1, 1)])).map((b) => [b[0], b[3]])).toEqual([['a', 0], ['zero', 1]])
+    // One without a length can be followed by one that starts later.
+    expect(place([event('a', 1, 1), event('b', 1.1, 2)]).lanes).toBe(1)
+  })
+
+  it('uses the width of a touch screen only as far as there is room', () => {
+    expect(boxes(place([event('a', 1, 1.3), event('b', 1.3, 1.4)], 44)).map((b) => b.slice(1, 3))).toEqual([
+      [100, 130],
+      [130, 174],
+    ])
+  })
+
+  it('moves an event that is on now into a shown lane, and leaves other times alone', () => {
+    const events = [event('a', 1, 4), event('now', 2, 6), event('b', 5, 7), event('later', 8, 9), event('beside', 8, 9.5)]
+    const plain = place(events)
+    const lanes = (row: typeof plain) => Object.fromEntries(row.spans.map((s) => [s.item.id, s.lane]))
+    expect(lanes(plain)).toEqual({ a: 0, now: 1, b: 0, beside: 0, later: 1 })
+    const first = onAt(plain, at(4.5))
+    expect(first).toEqual([1])
+    const raised = placeRow(itemsOf(events, 'UTC'), day('2026-01-06'), 100, 24, { fit: 1, first })
+    // It trades places with what it overlaps; after that both are as before.
+    expect(lanes(raised)).toEqual({ a: 1, now: 0, b: 1, beside: 0, later: 1 })
+    expect(raised.lanes).toBe(2)
+  })
+
+  it('shows as many of the events that are on now as fit', () => {
+    const events = [event('a', 1, 4), event('b', 2, 5), event('c', 3, 6)]
+    const raised = placeRow(itemsOf(events, 'UTC'), day('2026-01-06'), 100, 24, { fit: 2, first: [1, 2] })
+    expect(raised.spans.map((s) => s.lane).sort()).toEqual([0, 1, 2])
+    expect(raised.spans.filter((s) => s.lane < 2).map((s) => s.item.id)).toEqual(['b', 'c'])
+  })
 
   it('covers whole days with an all-day event', () => {
     const row = placeRow(itemsOf([{ id: 'a', title: 'a', allDay: true, start: '2026-10-25', end: '2026-10-26' }], VILNIUS), whole('2026-10-24', '2026-10-27', VILNIUS), 10, 24)
@@ -164,6 +229,18 @@ describe('placement of many and of awkward events', () => {
   ])('gives one lane to touching events of exactly the least width, at %s px an hour', (hourWidth, minWidth) => {
     const events = Array.from({ length: 40 }, (_, i) => event(`${i}`, (i * 25) / 60, ((i + 1) * 25) / 60))
     expect(placeRow(itemsOf(events, 'UTC'), day('2026-01-06'), hourWidth, minWidth).lanes).toBe(1)
+  })
+
+  // Six of ten minutes before midnight, at 5 px an hour: less than 1 px each, and no room after them.
+  it('leaves none without width at the end of the range, and none over another', () => {
+    const events = Array.from({ length: 6 }, (_, i) => event(`${i}`, 23 + i / 6, 23 + (i + 1) / 6))
+    const { spans, lanes } = placeRow(itemsOf(events, 'UTC'), day('2026-01-06'), 5, 24)
+    expect(lanes).toBe(1)
+    for (const [n, s] of spans.entries()) {
+      expect(s.right - s.left).toBeGreaterThanOrEqual(1)
+      expect(s.left).toBeGreaterThanOrEqual(spans[n - 1]?.right ?? 0)
+      expect(s.right).toBeLessThanOrEqual(24 * 5)
+    }
   })
 
   it('does not let events with the same id cover each other', () => {
@@ -299,9 +376,10 @@ describe('the label', () => {
   it('says the day where the range covers more than one', () => {
     expect(severalDays(whole('2026-01-06', '2026-01-07', VILNIUS), VILNIUS)).toBe(false)
     expect(severalDays(whole('2026-01-06', '2026-01-08', VILNIUS), VILNIUS)).toBe(true)
-    expect(label('2026-01-06T09:00+02:00', '2026-01-06T10:00+02:00', {}, true)).toBe('Run, Tue 6 Jan 09:00 – 10:00')
-    expect(label('2026-01-06T22:00+02:00', '2026-01-07T00:00+02:00', {}, true)).toBe('Run, Tue 6 Jan 22:00 – 00:00')
-    expect(label('2026-01-06T09:00+02:00', '2026-01-06T09:00+02:00', {}, true)).toBe('Run, Tue 6 Jan 09:00')
+    expect(label('2026-01-06T09:00+02:00', '2026-01-06T10:00+02:00', {}, true)).toBe('Run, 09:00 – 10:00, Tue 6 Jan')
+    expect(label('2026-01-06T09:00+02:00', '2026-01-06T10:00+02:00', { location: 'Hall', calendar: 'Work' }, true)).toBe('Run, 09:00 – 10:00, Hall, Tue 6 Jan, Work')
+    expect(label('2026-01-06T22:00+02:00', '2026-01-07T00:00+02:00', {}, true)).toBe('Run, 22:00 – 00:00, Tue 6 Jan')
+    expect(label('2026-01-06T09:00+02:00', '2026-01-06T09:00+02:00', {}, true)).toBe('Run, 09:00, Tue 6 Jan')
     expect(label('2026-01-06T23:00+02:00', '2026-01-07T00:30+02:00', {}, true)).toBe('Run, Tue 6 Jan 23:00 – Wed 7 Jan 00:30')
   })
 
@@ -327,6 +405,12 @@ describe('the label', () => {
     expect(label('2026-10-25T03:30+03:00', '2026-10-25T03:30+02:00')).toBe('Run, 03:30 EEST – 03:30 EET')
     expect(label('2026-10-25T03:10+02:00', '2026-10-25T03:20+02:00')).toBe('Run, 03:10 EET – 03:20 EET')
     expect(label('2026-03-29T02:00+02:00', '2026-03-29T05:00+03:00')).toBe('Run, 02:00 EET – 05:00 EEST')
+  })
+
+  it('says the year of an event that goes into another one', () => {
+    expect(label('2026-01-06T00:00+02:00', '2027-01-06T00:00+02:00')).toBe('Run, Tue 6 Jan 2026 00:00 – Wed 6 Jan 2027 00:00')
+    expect(label('2026-12-31T22:00+02:00', '2027-01-01T00:00+02:00', {}, true)).toBe('Run, 22:00 – 00:00, Thu 31 Dec')
+    expect(label('2026-12-30', '2027-01-02', { allDay: true })).toBe('Run, Wed 30 Dec 2026 to Fri 1 Jan 2027')
   })
 
   it('says an all-day event as the calendar does', () => {

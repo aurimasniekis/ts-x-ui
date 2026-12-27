@@ -128,6 +128,57 @@ Clicking on free time works only with a mouse: also offer a button. A slot is
 give both the same `timeZone`, or neither. Moving events
 by dragging is not included.
 
+### Timeline
+
+```tsx
+<TimelineView label="Rooms" rows={rooms} events={bookings} range={calendar.range} hourWidth={120} />
+```
+
+`TimelineView` has a row for anything and time from left to right. An event
+names its `row`; with `to` it is a link.
+
+Events share a lane when one ends no later than the next starts; only those that
+overlap, or start together, get lanes of their own. A row grows by its lanes, or
+with `rowHeight` they share it: the rest is counted as "+2" in the head, and
+those on now are shown first. A row also opens when a refetch or the time
+hides the event with the focus, and stays open until "Less".
+
+**Short events.** An event is as wide as its time, and at least 24 px (44 px on a
+touch screen) where the next one of its lane leaves the room. Else it ends where
+that one begins, down to a 3 px edge, which pushes the start of what follows by
+3 px at most. At the end of the range an event moves left for its width, into
+free room only; several in the last few pixels are 1 px each. So thin an event
+cannot all be told apart, but every one is still reached by keyboard. Its text is
+in a tooltip: under the pointer, and on an event that the keyboard brings the
+focus to, until Escape (in a `Dialog` that Escape also closes the dialog).
+
+Watch your scale. [WCAG 2.5.8](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html)
+asks for pointer targets of 24 × 24 px. Events that touch do not meet its
+exception for spaced targets, and do not count on the one for an essential
+presentation. Choose `hourWidth` so that your usual short event is wide enough:
+`24 * 60 / minutes`, so 96 for a quarter of an hour (176 for 44 px on touch).
+Where shorter ones matter, offer the same on that page another way, such as a
+control that zooms, or a list such as `AgendaView` that opens the same event.
+
+**Name and class.** The name and tooltip of an event are made of its title, times,
+location, calendar and status, as "Run, 09:00 – 10:30, Hall, Work, cancelled".
+`eventLabel` changes them. Its `own` is that text: keep it whole and add to it,
+so that people who speak to their device can still say what they see, and none
+loses the status.
+
+```tsx
+<TimelineView
+  label="Rooms"
+  rows={rooms}
+  events={bookings}
+  range={calendar.range}
+  eventLabel={(event, own) => (event.free ? `${own}, time not taken` : own)}
+/>
+```
+
+`className` styles the box of one event; `classNames.event` styles every one, and
+wins.
+
 ## Activity feed
 
 ```tsx

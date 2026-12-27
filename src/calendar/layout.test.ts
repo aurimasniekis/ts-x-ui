@@ -147,6 +147,17 @@ describe('layoutBars with much to place', () => {
     }
   })
 
+  it('keeps bars apart whose start is no number, as before', () => {
+    // The type forbids it. JavaScript and casts get there.
+    const bars = [
+      { id: 'a', start: '2026-01-15', end: '2026-01-17' },
+      { id: 'b', start: '2026-01-11', end: '2026-01-25' },
+      { id: 'c', start: undefined, end: '2026-01-12' },
+    ] as unknown as Bar[]
+    expect(layoutBars(bars)).toEqual(everyBar(bars))
+    expect(layoutBars(bars.slice(0, 2)).count).toBe(2)
+  })
+
   it('looks only at the last bar of a row', () => {
     let reads = 0
     const bars = Array.from({ length: 1000 }, (_, i) => ({

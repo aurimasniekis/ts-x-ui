@@ -10,15 +10,19 @@
 import { zoneTicks } from '../core/ticks.js'
 import { zoneLabel } from '../core/time-zone.js'
 import { repeated, zoned } from '../core/zoned.js'
-import { layoutBars } from './layout.js'
 import { clock, hourLabel, itemsOf, rangeTitle, shortDate, type CalendarEvent, type Item, type Prefs } from './model.js'
 import { addDays, DAY_MINUTES, dayStart, keyAt, MINUTE, type DateKey } from './time.js'
 
-const HOUR_MS = 60 * MINUTE
+export const HOUR_MS = 60 * MINUTE
 
+/** An event of a row. */
 export interface TimelineEvent extends CalendarEvent {
-  /** The id of its row. */
+  /** The id of its row. An event of an unknown row is not drawn. */
   row: string
+  /** An address of the application. It makes the event a link: people can open it in a new tab and copy its address. */
+  to?: string
+  /** Classes for the box of this event, such as for a kind of its own. */
+  className?: string
 }
 
 /** From the first instant until before the second, in milliseconds. */
@@ -33,7 +37,11 @@ export interface Extent {
   right: number
 }
 
-/** Extents in the order of their left edges, ready to be asked what is in view. */
+/**
+ * Extents in the order of their left edges, ready to be asked what is in view.
+ * An event that was moved for its width can be out of order by less than
+ * `MARGIN`.
+ */
 export interface Track<T extends Extent> {
   spans: readonly T[]
   /** The furthest right edge up to each span. It finds a long one that began before the view. */
@@ -49,15 +57,24 @@ function trackOf<T extends Extent>(spans: readonly T[]): Track<T> {
 export const MIN_HOUR_WIDTH = 0.5
 
 const widthOf = (hourWidth: number) => Math.max(hourWidth, MIN_HOUR_WIDTH)
-const xOf = (t: number, range: TimeRange, hourWidth: number) => ((t - range.from) / HOUR_MS) * widthOf(hourWidth)
+export const xOf = (t: number, range: TimeRange, hourWidth: number) => ((t - range.from) / HOUR_MS) * widthOf(hourWidth)
 
-/** How much a touching event may reach into the one before through rounding, in px. */
-const ROUNDING = 0.001
+/**
+ * The least an event is drawn at when the next one of its lane leaves it less
+ * room: the width of its edge, so that it can be seen. The next one begins as
+ * much later at most, and its box never begins before this one ends. Screens
+ * draw whole pixels, so up to 1 px of an edge can still reach over the next.
+ */
+export const SLIVER = 3
 
 // ---- Placement ------------------------------------------------------------------
 
 export interface PlacedEvent extends Extent {
   item: Item
+  /** Its place among the events of the row. */
+  index: number
+  /** Names it within the row, also when two events there have the same id. */
+  key: string
   /** From 0, the top. */
   lane: number
   /** It goes on before the start of the range, or after its end. */
@@ -71,29 +88,111 @@ export interface TimelineRowLayout extends Track<PlacedEvent> {
 }
 
 /**
- * placeRow puts the events of one row on the axis. Events outside the range are
- * left out, those over an edge are cut there. None is narrower than `minWidth`,
- * and lanes follow the drawn widths, so short events never cover each other.
+ * When not all lanes of a row are shown: how many are, and the events that
+ * must be among them if they can, by their `index`. Those are the ones on now,
+ * so all of them overlap.
  */
-export function placeRow(items: readonly Item[], range: TimeRange, hourWidth: number, minWidth: number): TimelineRowLayout {
+export interface Shown {
+  fit: number
+  first: readonly number[]
+}
+
+/** Two events of a lane: the second starts when the first has ended. Never two with the same start. */
+const follows = (a: Item, b: Item) => a.endAt <= b.startAt && a.startAt < b.startAt
+
+/** The lane of each item, from items in the order of their starts, and how many there are. */
+function lanesOf(items: readonly Item[]): { lane: number[]; count: number } {
+  const last: Item[] = []
+  const lane = items.map((item) => {
+    let n = last.findIndex((o) => follows(o, item))
+    if (n < 0) n = last.length
+    last[n] = item
+    return n
+  })
+  return { lane, count: last.length }
+}
+
+/**
+ * showFirst moves events into the lanes that are shown. Each trades places with
+ * what is in its way, and that with what is then in its way, so the other times
+ * of the row stay as they were.
+ */
+function showFirst(items: readonly Item[], lane: number[], { fit, first }: Shown) {
+  for (const n of first) {
+    const from = lane[n]!
+    if (from < fit) continue
+    let to = 0
+    while (to < fit && first.some((o) => lane[o] === to)) to++
+    if (to === fit) return
+    // The run of events in the two lanes that this one is part of.
+    let run: number[] = []
+    let end = -Infinity
+    for (let i = 0; i < items.length; i++) {
+      if (lane[i] !== from && lane[i] !== to) continue
+      if (run.length && follows({ ...items[run.at(-1)!]!, endAt: end }, items[i]!)) {
+        if (run.includes(n)) break
+        run = []
+      }
+      run.push(i)
+      end = Math.max(end, items[i]!.endAt)
+    }
+    for (const i of run) lane[i] = lane[i] === from ? to : from
+  }
+}
+
+/**
+ * placeRow puts the events of one row on the axis. Events outside the range are
+ * left out, those over an edge are cut there. Lanes follow the times alone: two
+ * events share one when one ends no later than the other starts.
+ *
+ * An event is `minWidth` wide where its lane has the room, else it ends where
+ * the next one begins. No box in a lane overlaps another. Where more events end
+ * a range than `SLIVER` px each can show, the last of them are 1 px each.
+ */
+export function placeRow(items: readonly Item[], range: TimeRange, hourWidth: number, minWidth: number, shown?: Shown): TimelineRowLayout {
   const { from, to } = range
   const width = xOf(to, range, hourWidth)
-  const spans = items
+  const seen = new Map<string, number>()
+  const sorted = items
     // An event without a length is in the range that it starts in.
     .filter((i) => i.startAt < to && (i.endAt > from || (i.startAt === i.endAt && i.startAt >= from)))
     .sort((a, b) => a.startAt - b.startAt || b.endAt - a.endAt || a.id.localeCompare(b.id))
-    .map((item): PlacedEvent => {
-      // One at the very end of the range moves left to keep its width.
-      const left = Math.max(0, Math.min(xOf(Math.max(item.startAt, from), range, hourWidth), width - minWidth))
-      const right = Math.max(xOf(Math.min(item.endAt, to), range, hourWidth), left + minWidth)
-      return { item, left, right, lane: 0, cutStart: item.startAt < from, cutEnd: item.endAt > to }
-    })
-  // By place in the list, not by the event's id: two events can have the same one.
-  const keys = spans.map((_, n) => String(n).padStart(9, '0'))
-  const { rows, count } = layoutBars(spans.map((s, n) => ({ id: keys[n]!, start: s.left, end: Math.max(s.left, s.right - ROUNDING) })))
-  spans.forEach((s, n) => (s.lane = rows.get(keys[n]!)!))
+  const { lane, count } = lanesOf(sorted)
+  if (shown) showFirst(sorted, lane, shown)
+  /** The last event of each lane. */
+  const lanes: PlacedEvent[] = []
+  const spans = sorted.map((item, index): PlacedEvent => {
+    const before = lanes[lane[index]!]
+    const start = xOf(Math.max(item.startAt, from), range, hourWidth)
+    // One near the end of the range moves left for its width, into free room only.
+    let left = start > width - minWidth ? Math.min(start, Math.max(width - minWidth, before?.right ?? 0)) : start
+    left = Math.max(0, Math.min(left, width - SLIVER))
+    if (before) {
+      left = Math.min(width, Math.max(left, Math.min(before.left, start) + SLIVER))
+      before.right = Math.min(before.right, left)
+    }
+    const right = Math.max(left, Math.min(width, Math.max(xOf(Math.min(item.endAt, to), range, hourWidth), left + minWidth)))
+    const nth = seen.get(item.id) ?? 0
+    seen.set(item.id, nth + 1)
+    return (lanes[lane[index]!] = { item, index, key: nth ? `${item.id}\n${nth}` : item.id, left, right, lane: lane[index]!, cutStart: item.startAt < from, cutEnd: item.endAt > to })
+  })
+  // At the end of the range several can be left with almost no width. Each gets 1 px, and those before make room.
+  /** Where the next event of each lane begins, and whether it was moved for its 1 px. */
+  const next: { left: number; moved: boolean }[] = []
+  for (let i = spans.length - 1; i >= 0; i--) {
+    const s = spans[i]!
+    const after = next[s.lane]
+    s.right = Math.min(s.right, after?.left ?? width)
+    const thin = s.right - s.left
+    const moved = thin < 1 && (thin <= 0 || s.left >= width - SLIVER || !!after?.moved)
+    if (moved) s.left = Math.max(0, s.right - 1)
+    next[s.lane] = { left: s.left, moved }
+  }
   return { ...trackOf(spans), lanes: count }
 }
+
+/** The events of a row that are on at a time, by their `index`. */
+export const onAt = ({ spans }: TimelineRowLayout, t: number) => spans.filter((s) => s.item.startAt <= t && t < s.item.endAt).map((s) => s.index)
 
 /**
  * rowItems sorts the events to their rows, in the order the rows are given. An
@@ -120,8 +219,7 @@ export const tickStep = (hourWidth: number) => STEPS.find((s) => (s / HOUR_MS) *
 
 export interface Tick extends Extent {
   at: number
-  /** A time of day, or from a day apart the date. */
-  /** Made when first read, so only ticks in view pay for it. */
+  /** A time of day, or from a day apart the date. Made when first read, so only ticks in view pay for it. */
   readonly text: string
 }
 
