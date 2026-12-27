@@ -493,7 +493,7 @@ describe('the other pages', () => {
 
   it.each([
     ['delivered', { status: 'succeeded', response_status: 200, last_error: '' }, 'Chat answered with HTTP 200.'],
-    ['still waiting', { status: 'pending', response_status: 0, last_error: '' }, 'Not delivered yet. It will be tried again.'],
+    ['still waiting', { status: 'pending', response_status: 0, last_error: '' }, 'Not delivered yet. It is still waiting to be sent.'],
     ['given up', { status: 'dead', response_status: 500, last_error: 'HTTP 500' }, 'The test to Chat failed: HTTP 500'],
   ])('announces a test of a webhook that is %s', async (_, delivery, message) => {
     const hook = { id: 'w1', name: 'Chat', url: 'https://x.example/hook', enabled: true, event_types: [], secret_hint: 'abcd', timeout_seconds: 10, max_attempts: 8, last_status: '', created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z' }

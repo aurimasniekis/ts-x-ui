@@ -80,12 +80,7 @@ below 1.0, a minor version can break things; such changes are marked.
   `setCSRFToken(token, userId)`, with the ID that `csrfPath` answers as
   `user.id`. Without it a change with a refused token is repeated as before.
 - Fixed: a test of a webhook whose delivery was still waiting was announced as
-  failed. It now says "Not delivered yet. It will be tried again."
-- Fixed: with `AuthProvider`, an answer of `adapter.me` that came after the
-  question was given up could still be taken over.
-- Fixed: a question of a `createWatch` that was given up left its timer running.
-- Fixed: the development warning about an `overflow` on `<html>` came for a page
-  that hides the overflow of `<body>` too, and for a lock of a moment.
+  failed. It now says "Not delivered yet. It is still waiting to be sent."
 - Fixed: `useUploads` and `useFileUpload` went on to send waiting files after
   their list had left the page.
 - Fixed: a question of `useConfirm` stayed over the sign-in page after "Sign

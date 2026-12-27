@@ -95,7 +95,8 @@ function hasRootOverflow(root: HTMLElement) {
   if (warnedOfRootOverflow || root.dataset.scrollbar === 'auto') return false
   const { overflowX, overflowY } = getComputedStyle(root)
   if (![overflowX, overflowY].some((v) => v && v !== 'visible')) return false
-  // A page that scrolls inside its own boxes hides both of <body> too, and behaves as it should.
+  // A page that scrolls inside its own boxes hides both of <body> too. The check counts that as
+  // fine and stays quiet, also where an overflow on <html> still scrolls part of the page away.
   const body = getComputedStyle(document.body)
   return body.overflowX !== 'hidden' || body.overflowY !== 'hidden'
 }
