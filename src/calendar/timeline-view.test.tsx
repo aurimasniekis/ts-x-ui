@@ -349,12 +349,24 @@ describe('the position', () => {
       expect(region().scrollLeft).toBe(0)
     }
   })
-  it('stays at the end of a range that now ends before the left edge', () => {
+  // Now is Tuesday 09:00 of the week that is read at Thursday.
+  it.each([
+    ['its Monday at its start', 0, () => 0],
+    ['today at now', 1, () => left(9)],
+  ])('opens a day of a week: %s', (_, d, at) => {
+    const day = (n: number) => new Date(START + n * 24 * HOUR)
+    vi.setSystemTime(START + 33 * HOUR)
+    const { again } = view({ range: { from: day(0), to: day(7) }, hourWidth: 40 })
+    scrollTo((3 * 24 + 10) * 40)
+    again({ range: { from: day(d), to: day(d + 1) }, hourWidth: 120 })
+    expect(region().scrollLeft).toBe(at())
+  })
+  it('starts as at first when the range got shorter', () => {
+    vi.setSystemTime(START + 9 * HOUR)
     const { again } = view({ range: moved(0) })
     scrollTo(40 * 120)
     again({ range: { from: range.from, to: new Date(START + 30 * HOUR) } })
-    // A browser stops where the content ends.
-    expect(region().scrollLeft).toBe(30 * 120)
+    expect(region().scrollLeft).toBe(left(9))
   })
   it('starts another day at its beginning', () => {
     const { again } = view()

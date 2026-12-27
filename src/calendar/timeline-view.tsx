@@ -47,9 +47,9 @@ export interface TimelineViewProps extends Pick<CalendarOptions, 'timeZone' | 'h
   events: readonly TimelineEvent[]
   /**
    * From the first instant until before the second, such as `range` of useCalendar.
-   * When it changes, the time at the left edge stays there. A new range without
-   * that time but overlapping the old one shows its nearest end, and any other
-   * one starts as at first.
+   * When it changes, the time at the left edge stays there if the new range has
+   * it. If the range moved on past that time, its new start is shown. Otherwise
+   * it starts as at first.
    */
   range: { from: Date; to: Date }
   /** Pixels for an hour (default 120). Small values show days instead of hours. */
@@ -217,9 +217,9 @@ function Grid({ part, ref, maxHeight = '44rem', rows, events, range: given, rowH
     if (!old || asked || old.from !== from || old.to !== to) {
       // The browser rounds positions. Without the time kept before, a range that moves often would drift.
       const before = !old || asked ? NaN : kept.current?.left === at.current.left ? kept.current.time : old.from + (at.current.left / old.hourWidth) * HOUR_MS
-      // A range that overlaps the old one is the same stretch of time moved on: stay as near as it goes.
       if (inside(before)) keep = before
-      else if (old && from < old.to && to > old.from && !Number.isNaN(before)) keep = Math.min(Math.max(before, from), to)
+      // It dropped out because the range moved on, as "the last 24 hours" do: the new start is nearest.
+      else if (old && to > old.to && from < old.to && before < from) keep = from
       const start = keep ?? [show ?? NaN, Date.now()].find(inside) ?? from
       // At a new start a little of what was before stays in view.
       left = xOf(start, { from, to }, hourWidth) - (keep === undefined ? room / 8 : 0)
