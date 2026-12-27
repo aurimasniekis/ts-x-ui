@@ -28,7 +28,16 @@ reconnect. "Not signed in" is asked again after 1 s and 4 s more, because a
 session that was renewed in another tab closes this stream before the new cookie
 arrives. After the third "not signed in" the stream stays closed. While the
 server cannot be asked, the connection is retried, more and more slowly. A new
-connection continues after the last change it saw, so nothing is missed.
+connection continues after the last change it saw, so nothing is missed. A
+stream that ends before it has sent its `position` starts anew, and what changed
+in between is not reported.
+
+The page follows the session. After the third "not signed in" the session query
+of `AuthProvider` is asked again, so `AuthGuard` goes to the sign-in page, or,
+when the server refuses the session, the dialog asks to sign in again. When
+the default check finds another user signed in, what was loaded for the first one
+is dropped, fetched again, and the stream goes on. A `checkSession` of your own
+has to answer false for another user.
 
 A change invalidates the queries that `affected` names:
 

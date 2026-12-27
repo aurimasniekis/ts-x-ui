@@ -26,7 +26,7 @@ class FakeSource implements EventSourceLike {
 const change = (seq: number): ChangeEvent => ({ seq, type: 'user', id: 'u1', action: 'updated' })
 
 describe('createWatch', () => {
-  let session: boolean | Error
+  let session: boolean | Error | Promise<boolean>
   let asked: number
   let states: WatchState[]
   let seen: number[]
@@ -137,6 +137,18 @@ describe('createWatch', () => {
     watch.stop()
     await vi.advanceTimersByTimeAsync(60_000)
     expect(asked).toBe(1)
+  })
+
+  it.each([true, false])('ignores an answer that arrives after stop (%s)', async (answer) => {
+    let settle: (ok: boolean) => void = () => {}
+    session = new Promise<boolean>((resolve) => (settle = resolve))
+    close('end')
+    watch.stop()
+    settle(answer)
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(asked).toBe(1)
+    expect(FakeSource.all).toHaveLength(1)
+    expect(states.at(-1)).toBe('idle')
   })
 
   it('ignores a late "not signed in" about an earlier stream', async () => {

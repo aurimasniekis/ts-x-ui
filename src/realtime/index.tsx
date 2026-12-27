@@ -2,6 +2,7 @@ import * as React from 'react'
 import { useQueryClient, type QueryClient, type QueryKey } from '@tanstack/react-query'
 import { useClient } from '../api/context.js'
 import { ApiError } from '../api/client.js'
+import type { Me } from '../auth/adapter.js'
 import { cn } from '../core/cn.js'
 import { createWatch, type ChangeEvent, type EventSourceLike, type WatchState } from './watch.js'
 
@@ -18,6 +19,28 @@ export function applyChanges(qc: QueryClient, changes: readonly ChangeEvent[], a
   for (const queryKey of keys.values()) void qc.invalidateQueries({ queryKey })
 }
 
+/** The signed-in user the page shows: AuthProvider keeps the session under ['session']. */
+function shownUser(qc: QueryClient): string | undefined {
+  const me = qc.getQueryData<Me>(['session'])
+  return me?.authenticated && !me.limited ? me.user?.id : undefined
+}
+
+/**
+ * Asks for the session again. When the user the page shows is gone or is
+ * another one, what was loaded for them is forgotten. Without a session query
+ * this does nothing.
+ */
+async function followSession(qc: QueryClient) {
+  const before = shownUser(qc)
+  await qc.refetchQueries({ queryKey: ['session'], exact: true })
+  const now = shownUser(qc)
+  if (!before || now === before) return
+  const loaded = { predicate: (q: { queryKey: QueryKey }) => q.queryKey[0] !== 'session' && q.queryKey[0] !== 'setup' }
+  // Signed out: the page is leaving, so nothing is fetched again. Another user: what is on screen is.
+  if (now) void qc.resetQueries(loaded)
+  else qc.removeQueries(loaded)
+}
+
 type Listener = (c: ChangeEvent) => void
 interface Live {
   state: WatchState
@@ -32,7 +55,7 @@ export interface RealtimeProviderProps {
   enabled?: boolean
   /** The path of the change feed below the client's prefix (default /changes). */
   path?: string
-  /** Whether the session still holds, asked after the stream broke, and again before "no" is believed. The default asks /auth/me. */
+  /** Whether the session still holds, asked after the stream broke, and again before "no" is believed. The default asks /auth/me. One of your own answers false for another user than the page shows. */
   checkSession?: () => Promise<boolean>
   /** Changes that arrive within this time are applied together (default 120 ms). */
   batchMs?: number
@@ -54,6 +77,7 @@ export function RealtimeProvider({ children, affected = {}, enabled = true, path
     if (!enabled) return
     let batch: ChangeEvent[] = []
     let timer: ReturnType<typeof setTimeout> | undefined
+    let leaving = false
     const w = createWatch({
       url: (after) => client.url(path, after === undefined ? { live: 1 } : { after }),
       onChange: (c) => {
@@ -66,12 +90,20 @@ export function RealtimeProvider({ children, affected = {}, enabled = true, path
         }, batchMs)
       },
       onGap: () => void qc.invalidateQueries(),
-      onState: setState,
+      onState: (s) => {
+        setState(s)
+        // Idle without being told to stop: the session is over for this stream.
+        if (s === 'idle' && !leaving) void followSession(qc)
+      },
       checkSession: async () => {
         if (latest.current.checkSession) return latest.current.checkSession()
         try {
-          const me = await client.request<{ authenticated?: boolean; limited?: boolean }>('/auth/me')
-          return !!me.authenticated && !me.limited
+          const me = await client.request<{ authenticated?: boolean; limited?: boolean; user?: { id: string } | null }>('/auth/me')
+          const ok = !!me.authenticated && !me.limited
+          // Somebody else signed in: the page takes them over before the stream goes on.
+          const shown = shownUser(qc)
+          if (ok && shown && me.user && me.user.id !== shown) await followSession(qc)
+          return ok
         } catch (e) {
           if (e instanceof ApiError && e.status === 401) return false
           throw e
@@ -84,6 +116,7 @@ export function RealtimeProvider({ children, affected = {}, enabled = true, path
     return () => {
       window.removeEventListener('online', w.reconnectNow)
       clearTimeout(timer)
+      leaving = true
       w.stop()
     }
   }, [client, qc, enabled, path, batchMs])
