@@ -54,8 +54,9 @@ function List({ late, remove }: { late?: boolean; remove?: { current: () => void
       <ul>
         {rows.map((r) => (
           <li key={r}>
+            <span>{r}</span>
             <button type="button">Open {r}</button>
-            <Menu name={r} onSelect={() => setAsked(r)} />
+            <Menu name={`Actions for ${r}`} onSelect={() => setAsked(r)} />
           </li>
         ))}
       </ul>
@@ -85,38 +86,38 @@ async function ask(name: string) {
 describe('the focus after a dialog from a menu', () => {
   it('returns to the menu button', async () => {
     render(<List />)
-    const user = await ask('two')
+    const user = await ask('Actions for two')
     await user.keyboard('{Escape}')
     await gone()
-    await waitFor(() => expect(document.activeElement).toBe(button('two')))
+    await waitFor(() => expect(document.activeElement).toBe(button('Actions for two')))
   })
 
   it('goes to the same control of the next row when the row is gone', async () => {
     render(<List />)
-    const user = await ask('two')
+    const user = await ask('Actions for two')
     await user.click(button('Confirm'))
     await gone()
-    await waitFor(() => expect(document.activeElement).toBe(button('three')))
+    await waitFor(() => expect(document.activeElement).toBe(button('Actions for three')))
   })
 
   it('moves on when the row goes only after the dialog', async () => {
     const remove = { current: () => {} }
     render(<List late remove={remove} />)
-    const user = await ask('three')
+    const user = await ask('Actions for three')
     await user.click(button('Confirm'))
     await gone()
-    await waitFor(() => expect(document.activeElement).toBe(button('three')))
+    await waitFor(() => expect(document.activeElement).toBe(button('Actions for three')))
     React.act(() => remove.current())
-    await waitFor(() => expect(document.activeElement).toBe(button('two')))
+    await waitFor(() => expect(document.activeElement).toBe(button('Actions for two')))
   })
 
   it('stays where somebody moved it, when the row goes later', async () => {
     const remove = { current: () => {} }
     render(<List late remove={remove} />)
-    const user = await ask('two')
+    const user = await ask('Actions for two')
     await user.click(button('Confirm'))
     await gone()
-    await waitFor(() => expect(document.activeElement).toBe(button('two')))
+    await waitFor(() => expect(document.activeElement).toBe(button('Actions for two')))
     await user.click(button('Open one'))
     React.act(() => remove.current())
     expect(document.activeElement).toBe(button('Open one'))
@@ -222,6 +223,7 @@ function Plain({ onConfirm, control }: { onConfirm: (row: string, list: Control)
       <ul>
         {rows.map((r) => (
           <li key={r}>
+            <span>{r}</span>
             {['Open', 'Edit', 'Delete'].map((a) => (
               <button key={a} type="button" aria-label={`${a} ${r}`} disabled={a === 'Delete' && off === r} onClick={() => setAsked(r)}>
                 {a}
@@ -273,10 +275,35 @@ describe('where the focus would not certainly help', () => {
     expect(document.activeElement).toBe(document.body)
   })
 
-  it('leaves it when all the rows are others, at the same address', async () => {
-    render(<Plain onConfirm={(_, list) => list.replace(['four', 'five'])} />)
+  it.each([
+    ['all the rows are others', ['four', 'five']],
+    ['none are left', []],
+  ])('leaves it when %s, at the same address', async (_, rows) => {
+    render(<Plain onConfirm={(_, list) => list.replace(rows)} />)
     await confirm(await press('Delete two'))
-    expect(document.activeElement?.tagName).not.toBe('BUTTON')
+    expect(document.activeElement).toBe(document.body)
+    expect(screen.getByRole('main').hasAttribute('tabindex')).toBe(false)
+  })
+
+  it.each(['/elsewhere', '/#/elsewhere', '/#!/elsewhere'])('leaves it when the path changes to %s, though the button is still there', async (to) => {
+    render(<Plain onConfirm={() => window.history.pushState(null, '', to)} />)
+    await confirm(await press('Delete two'))
+    expect(document.activeElement).toBe(document.body)
+  })
+
+  it.each(['/?page=2', '/#part'])('returns when only the address changes to %s', async (to) => {
+    render(<Plain onConfirm={() => window.history.pushState(null, '', to)} />)
+    await confirm(await press('Delete two'))
+    expect(document.activeElement).toBe(button('Delete two'))
+  })
+
+  it('returns without scrolling the page', async () => {
+    render(<Plain onConfirm={() => {}} />)
+    const opener = button('Delete two')
+    const user = await press('Delete two')
+    const focus = vi.spyOn(opener, 'focus')
+    await confirm(user)
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true })
   })
 
   it.each([
@@ -427,4 +454,129 @@ describe('a dialog from a popover or the command palette', () => {
     await settled()
     expect(document.activeElement).toBe(button('Before'))
   })
+})
+
+describe('a question inside a dialog that stays open', () => {
+  function Page({ disable }: { disable?: boolean }) {
+    const [form, setForm] = React.useState(false)
+    const [asked, setAsked] = React.useState(false)
+    const [removed, setRemoved] = React.useState(false)
+    return (
+      <>
+        <Menu name="Edit" onSelect={() => setForm(true)} />
+        <Dialog open={form} onOpenChange={setForm}>
+          <DialogContent title="Profile">
+            {(disable || !removed) && (
+              <Button disabled={removed} onClick={() => setAsked(true)}>
+                Remove picture
+              </Button>
+            )}
+            <ConfirmDialog open={asked} onOpenChange={setAsked} title="Remove?" onConfirm={() => setRemoved(true)} />
+          </DialogContent>
+        </Dialog>
+      </>
+    )
+  }
+
+  it.each([false, true])('keeps the focus in it (button disabled: %s)', async (disable) => {
+    render(<Page disable={disable} />)
+    const user = userEvent.setup()
+    button('Edit').focus()
+    await user.keyboard('{Enter}{Enter}')
+    await screen.findByRole('dialog', { name: 'Profile' })
+    button('Remove picture').focus()
+    await user.keyboard('{Enter}')
+    await screen.findByRole('alertdialog')
+    await user.click(button('Confirm'))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    await settled()
+    expect(document.activeElement).toBe(screen.getByRole('dialog', { name: 'Profile' }))
+  })
+})
+
+describe('a control of the next row', () => {
+  /** Rows whose one button goes, and takes its row along. */
+  function Rows({ rows }: { rows: { name: string; label: string; shown?: boolean }[] }) {
+    const [left, setLeft] = React.useState(rows)
+    const [asked, setAsked] = React.useState<string>()
+    return (
+      <>
+        <ul>
+          {left.map((r) => (
+            <li key={r.name}>
+              {r.shown !== false && (r.name === 'Alice' ? <a href="#row">{r.name}</a> : <button type="button">{r.name}</button>)}
+              <button type="button" onClick={() => setAsked(r.name)}>
+                {r.label}
+              </button>
+            </li>
+          ))}
+        </ul>
+        <ConfirmDialog open={!!asked} onOpenChange={(o) => !o && setAsked(undefined)} title="Sure?" onConfirm={() => setLeft((l) => l.filter((r) => r.name !== asked))} />
+      </>
+    )
+  }
+
+  async function remove(rows: React.ComponentProps<typeof Rows>['rows']) {
+    render(<Rows rows={rows} />)
+    const user = userEvent.setup()
+    screen.getAllByRole('button', { name: rows[0]!.label })[0]!.focus()
+    await user.keyboard('{Enter}')
+    await screen.findByRole('alertdialog')
+    await confirm(user)
+  }
+
+  it.each([
+    ['Delete Alice', 'Delete Bob'],
+    ['Aliceを削除', 'Bobを削除'],
+    ['Alice löschen', 'Bob löschen'],
+    ['Delete', 'Delete'],
+  ])('takes over from "%s" with "%s"', async (first, second) => {
+    await remove([
+      { name: 'Alice', label: first },
+      { name: 'Bob', label: second },
+    ])
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: second }))
+  })
+
+  it.each([
+    ['Delete selected', 'Archive everything', true],
+    ['Delete Alice', 'Archive Bob', true],
+    ['Alice', 'Bob', true],
+    // Nothing on the page says that the names are names.
+    ['Delete Alice', 'Delete Bob', false],
+  ])('is not taken from "%s" to "%s" (names shown: %s)', async (first, second, shown) => {
+    await remove([
+      { name: 'Alice', label: first, shown },
+      { name: 'Bob', label: second, shown },
+    ])
+    expect(document.activeElement).toBe(document.body)
+  })
+})
+
+it('returns to a menu button that has an id of its own', async () => {
+  function Page() {
+    const [open, setOpen] = React.useState(false)
+    return (
+      <>
+        <DropdownMenu>
+          <DropdownMenu.Trigger asChild>
+            <Button id="actions">Actions</Button>
+          </DropdownMenu.Trigger>
+          <DropdownMenu.Content>
+            <DropdownMenu.Item onSelect={() => setOpen(true)}>Delete</DropdownMenu.Item>
+          </DropdownMenu.Content>
+        </DropdownMenu>
+        <ConfirmDialog open={open} onOpenChange={setOpen} title="Sure?" onConfirm={() => {}} />
+      </>
+    )
+  }
+  render(<Page />)
+  const user = userEvent.setup()
+  button('Actions').focus()
+  await user.keyboard('{Enter}{Enter}')
+  await screen.findByRole('alertdialog')
+  await user.keyboard('{Escape}')
+  await gone()
+  await settled()
+  expect(document.activeElement).toBe(button('Actions'))
 })

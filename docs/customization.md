@@ -71,22 +71,48 @@ When a `Dialog` or `Drawer` with a `Trigger` closes, the focus returns to the
 trigger. One that is opened by state returns it to what had it when it opened.
 For an item of a `DropdownMenu` that is the button of the menu, for a
 `ContextMenu` what had the focus when it opened, for a `Popover` that has closed
-its button, and for the command palette where the palette was opened from.
+its button, and for the command palette where the palette was opened from. The
+page is not scrolled to it.
+
+It returns there also when only the query or the hash of the address has changed
+meanwhile. After a change of the path, also a path that a router keeps in the
+hash (`#/…`), the focus is left where the browser puts it.
 
 When that element is gone with its row (`<tr>` or `<li>`), such as the row that
 was just deleted, the focus moves to the control at the same position of the
-next row, or of the one before. If no row has one, it goes to the `<main>` or
-dialog around the list.
+next row, or of the one before. It only does so when all of this holds:
 
-Where that would not certainly help, the focus is left where the browser puts
-it:
+- the address is the same, also its query and hash,
+- the other row has as many controls, and the one there is the same kind of
+  element,
+- its label says the same: it is the same text, or the same once the text that
+  its row shows elsewhere is taken out. "Delete Alice" is followed by "Delete
+  Bob" in rows that show the names, and "Delete selected" is not followed by
+  "Archive everything". A control named by `aria-labelledby`, or with no label,
+  is never chosen.
 
-- the address has changed (also only its query or hash), or none of the rows
-  are left on the page,
-- the element was not in a row, or is still there but disabled,
-- the focus was on `<main>`, where Safari leaves it when a button is clicked,
-- the row goes more than 5 seconds after the dialog closed, or after somebody
-  has pressed a key, clicked or scrolled with the wheel or a finger.
+While the dialog or popover around the lost or disabled element is still open,
+and there is no such control, the focus goes to the dialog or popover itself,
+never to something under it.
+
+In every other case the focus is left where the browser puts it, for example
+when:
+
+- none of the rows are left, or the element was not in a row,
+- the element is still there but disabled,
+- the focus was on `<main>`, where Safari leaves it when a button is clicked.
+
+A list is often loaded again only after the dialog has closed. So for 5 seconds
+the focus can still move on when its element goes, also to the next row. A key,
+a click, the wheel, a finger or another focus ends that. A screen reader's own
+keys and a script that scrolls are not seen: the focus can then move, and take
+the reader's position with it.
+
+Limits:
+
+- Two questions one after the other, such as the password and then the code,
+  lose the place after the second.
+- A button that is disabled while its request runs does not get the focus back.
 
 To send it elsewhere, take over:
 

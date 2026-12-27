@@ -8,7 +8,9 @@
 
 export interface Place {
   element: HTMLElement
-  /** The address it was on: something else is looked for on that page only. */
+  /** The dialog or popover it was in. */
+  surface: HTMLElement | null
+  /** The address it was on. */
   href: string
   /** The row it was in, for when both are gone. */
   row?: Row
@@ -18,8 +20,6 @@ export interface Place {
 
 interface Row {
   element: Element
-  /** The list, table body or other element the rows are in. */
-  list: Element
   /** The other rows, nearest first: the ones after it, then the ones before. */
   others: Element[]
   /** Which control of the row it was, out of how many. */
@@ -51,27 +51,29 @@ function focused(): HTMLElement | null {
 
 function rowOf(element: HTMLElement): Row | undefined {
   const row = element.closest(ROW)
-  const list = row?.parentElement
-  if (!row || !list) return undefined
-  const rows = [...list.children].filter((c) => c.tagName === row.tagName)
+  if (!row?.parentElement) return undefined
+  const rows = [...row.parentElement.children].filter((c) => c.tagName === row.tagName)
   const i = rows.indexOf(row)
   const controls = [...row.querySelectorAll(FOCUSABLE)]
-  // The row can be the control itself.
   const at = element === row ? -1 : controls.indexOf(element)
-  return { element: row, list, others: [...rows.slice(i + 1), ...rows.slice(0, i).reverse()], at, count: controls.length }
+  return { element: row, others: [...rows.slice(i + 1), ...rows.slice(0, i).reverse()], at, count: controls.length }
 }
 
 function placeOf(element: HTMLElement, before?: Place, href = location.href): Place {
-  return { element, href, row: rowOf(element), before }
+  return { element, href, before, row: rowOf(element), surface: element.closest<HTMLElement>(DIALOG) }
 }
+
+/** The button of a menu or popover, which says what it controls. */
+const controller = (surface: Element) => (surface.id ? document.querySelector<HTMLElement>(`[aria-controls="${surface.id}"]`) : null)
 
 /** The place to come back to, asked at the moment a dialog opens. */
 export function currentPlace(): Place | undefined {
   let element = focused()
   // An item of a menu goes away with its menu: what opened the menu stays.
   for (let menu = element?.closest('[role=menu]'); menu; menu = element?.closest('[role=menu]')) {
-    const id = menu.getAttribute('aria-labelledby')
-    const opener = id ? document.getElementById(id) : contextOrigin
+    // A button with an id of its own is not the one the menu is labelled by, and a menu
+    // that is closing is no longer controlled by its button: so both are asked.
+    const opener: HTMLElement | null = document.getElementById(menu.getAttribute('aria-labelledby') ?? '') ?? controller(menu) ?? contextOrigin
     element = opener === element ? null : opener
   }
   // Safari does not focus a button that is clicked: the focus stays on the page's
@@ -86,43 +88,61 @@ function around(element: HTMLElement): Place | undefined {
   if (!surface) return undefined
   const known = dialogPlaces.get(surface)
   if (known) return known
-  // A popover: its button says which one it controls.
-  const trigger = surface.id ? document.querySelector<HTMLElement>(`[aria-controls="${surface.id}"]`) : null
+  const trigger = controller(surface) // A popover.
   return trigger && !surface.contains(trigger) ? placeOf(trigger, around(trigger)) : undefined
 }
 
-function focus(el: HTMLElement, options?: FocusOptions): boolean {
+function focus(el: HTMLElement): boolean {
   if (!el.isConnected) return false
-  el.focus(options)
+  // What is on screen stays: the element can be far from where somebody has scrolled to.
+  el.focus({ preventScroll: true })
   return document.activeElement === el
 }
 
-/** The text of a control, unless it has a label of its own, which may well name its row. */
-const words = (el: Element) => (el.hasAttribute('aria-label') ? '' : el.textContent)
+/** The path of an address, also where a router keeps it in the hash. */
+function path(href: string): string {
+  const { pathname, hash } = new URL(href)
+  return pathname + (/^#!?\/[^?]*/.exec(hash)?.[0] ?? '')
+}
+
+const label = (el: Element) => (el.hasAttribute('aria-labelledby') ? '' : (el.getAttribute('aria-label') ?? el.textContent ?? '')).trim()
+
+/** A label without what its row is about, in any language: "Delete Bob" in Bob's row is "Delete". */
+function verb(control: Element, row: Element): string {
+  let rest = label(control)
+  const texts = document.createTreeWalker(row, NodeFilter.SHOW_TEXT)
+  for (let text = texts.nextNode(); text; text = texts.nextNode()) {
+    const part = text.textContent?.trim()
+    if (part && !control.contains(text)) rest = rest.split(part).join(' ')
+  }
+  return rest.replace(/\s+/g, ' ').trim()
+}
+
+/** Whether two controls say that they do the same. When in doubt, they do not. */
+function alike(a: Element, rowA: Element, b: Element, rowB: Element): boolean {
+  if (!label(a) || !label(b)) return false
+  if (label(a) === label(b)) return true
+  const rest = verb(a, rowA)
+  return rest !== '' && rest === verb(b, rowB)
+}
 
 /**
- * What takes the focus when the row is gone: the control at the same position in
- * the next row, or the one before. Never one that does something else.
+ * Focuses what takes over when the row is gone: the control at the same position
+ * in the next row, or the one before. Never one that does something else.
  */
 function nearby({ element, href, row }: Place): HTMLElement | null {
-  // Without its row, or on another page, there is no telling what would help.
+  // Without its row, or at another address, there is no telling what would help.
   if (!row || row.element.isConnected || href !== location.href) return null
-  const popup = element.getAttribute('aria-haspopup')
   for (const other of row.others) {
     if (!other.isConnected) continue
     const controls = other.querySelectorAll(FOCUSABLE)
-    if (row.at >= 0 && controls.length !== row.count) continue
-    const found = row.at < 0 ? other : controls[row.at]
-    if (!(found instanceof HTMLElement) || found.tagName !== element.tagName || found.getAttribute('aria-haspopup') !== popup) continue
-    // A menu's button opens the menu of its row, whatever it says.
-    if (row.at >= 0 && !popup && words(found) !== words(element)) continue
-    if (focus(found, { preventScroll: true })) return found
+    // The row can be the control itself.
+    const found = row.at < 0 ? other : controls.length === row.count ? controls[row.at] : null
+    if (!(found instanceof HTMLElement) || found.tagName !== element.tagName || found.getAttribute('aria-haspopup') !== element.getAttribute('aria-haspopup')) continue
+    if (row.at >= 0 && !alike(element, row.element, found, other)) continue
+    if (focus(found)) return found
   }
-  // The list is still there, so this is the same view: its surroundings keep the place.
-  const boundary = row.list.isConnected ? row.list.closest<HTMLElement>(`main, ${DIALOG}`) : null
-  if (!boundary) return null
-  if (!boundary.hasAttribute('tabindex')) boundary.tabIndex = -1
-  return focus(boundary, { preventScroll: true }) ? boundary : null
+  return null
 }
 
 let unwatch: (() => void) | undefined
@@ -153,17 +173,16 @@ function watch(place: Place): void {
 
 /** Focuses the place, or what is nearest to it. False when there was nothing to focus. */
 export function returnFocus(place: Place): boolean {
-  const { element, before, href } = place
-  if (element.isConnected) {
-    // Disabled or hidden: a neighbour would do something else.
-    if (!focus(element)) return false
-    watch(placeOf(element, before, href))
+  const { element, surface, before, href } = place
+  // Somebody who is on another page by now has no use for what they left.
+  if (path(href) !== path(location.href)) return false
+  const to = element.isConnected ? (focus(element) ? element : null) : nearby(place)
+  if (to) {
+    watch(placeOf(to, before, href))
     return true
   }
-  const next = nearby(place)
-  if (next) {
-    watch(placeOf(next, before, href))
-    return true
-  }
-  return before ? returnFocus(before) : false
+  // While the dialog around it is open, the focus never goes to something under it.
+  if (surface?.isConnected && surface.dataset.state !== 'closed') return focus(surface)
+  // Disabled or hidden, but there: a neighbour would do something else.
+  return !element.isConnected && before ? returnFocus(before) : false
 }
