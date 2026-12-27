@@ -172,13 +172,16 @@ const shifts = [
 ]
 ```
 
-The axis is elapsed time: a day on which the clocks change is 23 or 25 hours
-wide, and a repeated hour is there twice, each with the name of its offset.
+The axis is elapsed time: a day on which the clocks change is an hour shorter or
+longer in most zones. A repeated hour takes its room twice, and from `hourWidth`
+64 it has two labels, each with the name of its offset.
 
-Only what is in view is in the page, up to `maxHeight`, and the keyboard reaches
-every event. Keep `rows` and `events` stable between renders. When `range`
-changes, the time at the left edge stays there if the new range has it.
-`showTime` scrolls to a time.
+The view is at most `maxHeight` high (44rem by default) and scrolls inside. Only
+the rows, hours and events in it, and a little around them, are in the page;
+with `maxHeight="none"` that is every row. The keyboard reaches every event.
+Keep `rows` and `events` stable between renders. When `range` changes, the time
+at the left edge stays there if the new range has it. `showTime` scrolls to a
+time.
 
 It was checked with automated tools and by keyboard in Chromium, Firefox and
 WebKit, not yet with a real screen reader; reports are welcome.

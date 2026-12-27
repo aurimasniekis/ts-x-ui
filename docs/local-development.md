@@ -2,10 +2,10 @@
 
 ## This repository
 
-It needs Node 22.22.2 or newer on 22.x, or 24.15 or newer: the unit tests run in
-jsdom, which asks for that. The build alone works from 22.18, the first 22.x that
-imports `.ts` files without a flag. Applications that install the package are
-not bound by this.
+It needs Node 22.22.2 or newer on 22.x, 24.15 or newer on 24.x, or 26: the unit
+tests run in jsdom, which asks for that. The build alone works from 22.18, the
+first 22.x that imports `.ts` files without a flag. Applications that install
+the package are not bound by this.
 
 ```sh
 pnpm install

@@ -29,9 +29,14 @@ written once.
 
 `routerDefaults` restore scroll positions, also of boxes within a page. One whose
 content changes with the address, such as a timeline that shows the day of the
-address, gets the old position back after a change; give it an id per content,
-for `TimelineView` as
-`slotProps={{ root: { 'data-scroll-restoration-id': `rooms-${day}` } }}`.
+address, gets the old position back after a change. Give it an id per content:
+
+```tsx
+<TimelineView
+  slotProps={{ root: { 'data-scroll-restoration-id': `rooms-${day}` } }}
+  …
+/>
+```
 
 ## Time zone
 
