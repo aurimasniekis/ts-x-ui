@@ -34,7 +34,7 @@ export function EventTypePicker({ value, onChange, error }: { value: readonly st
     setPattern('')
   }
   return (
-    <fieldset>
+    <fieldset className="min-w-0">
       <legend className="mb-1.5 text-meta text-secondary">Events</legend>
       <div className="rounded-md border border-default px-3 py-2">
         <QueryBoundary query={types} title="The event types could not be loaded">

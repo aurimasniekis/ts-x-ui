@@ -17,6 +17,8 @@ const outside = (page: Page) =>
     }
     for (const grid of grids) {
       check(grid, grid.parentElement!, 'grid out of its parent')
+      // A parent can grow with it, as a fieldset does.
+      check(grid, grid.closest('[role=dialog]') ?? document.body, 'grid out of the page or its dialog')
       const walk = (el: Element) => {
         if (getComputedStyle(el).position === 'absolute') return
         check(el, grid, 'out of its grid')
