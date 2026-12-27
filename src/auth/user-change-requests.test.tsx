@@ -81,14 +81,14 @@ function setup(ui: React.ReactNode, o: { expiredDialog?: AuthProviderProps['expi
 
 const FailedContext = React.createContext<(code: string) => void>(() => {})
 
-function Page() {
+function Page({ silent = true }: { silent?: boolean }) {
   const name = useSession()?.user?.name
   const client = useClient()
   const failed = React.useContext(FailedContext)
   const confirm = useConfirm()
   const save = useAppMutation({
     mutationFn: () => client.request('/notes', { method: 'POST' }),
-    silentErrors: true,
+    silentErrors: silent,
     onError: (e) => failed(e instanceof ApiError ? e.code : e.message),
   })
   const { signOut } = useAuth()
@@ -215,7 +215,21 @@ describe('a password question answered just as the user changes', () => {
     expect(t.s.made).toEqual([])
     await waitFor(() => expect(t.failed).toEqual(['user_changed']))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(await screen.findAllByText(CHANGED)).toHaveLength(1)
   })
+})
+
+it('says it once when the change itself reports errors too', async () => {
+  const t = setup(
+    <AuthGuard>
+      <Page silent={false} />
+    </AuthGuard>,
+  )
+  await screen.findByText('user ada')
+  t.s.session = session('bob')
+  await t.events.click(screen.getByRole('button', { name: 'Save' }))
+  await screen.findByText('user bob')
+  await waitFor(() => expect(screen.getAllByText(CHANGED)).toHaveLength(1))
 })
 
 describe('a page that the browser restores', () => {
