@@ -5,6 +5,16 @@ below 1.0, a minor version can break things; such changes are marked.
 
 ## Unreleased
 
+### Breaking
+
+- **Pass the value or values you have to `timeZones()`**, and compare zones, not
+  their names. It and `TimezoneSelect` list renamed zones under their current
+  names in every browser, so where Chromium had `Asia/Calcutta` the value is
+  now `Asia/Kolkata`. Looking up a stored old name in the result finds nothing,
+  and a `Combobox` or `MultiSelect` of your own does not show it as chosen:
+  use `timeZones(value)`. A stored value stays as it is until another zone is
+  chosen.
+
 ### Added
 
 - `TimelineView` in `/calendar`: rows of anything, such as rooms, people or
@@ -14,17 +24,23 @@ below 1.0, a minor version can break things; such changes are marked.
   `rowHeight` share it. A row without events can say so with `empty`. When
   `range` changes, the time at the left edge stays there if the new range has it.
 
-### Fixed
-
-- With TanStack Router, an `aria-current` you set on a `NavLink` stays on a link
-  to the current page, as it does without a router.
-- In high contrast (forced colours), `WeekView` shows the line for now and the
-  selected event again, and events of `WeekView` and `MonthView` have edges.
-
 ### Changed
 
 - The calendar views take less time with many all-day events, and `layoutBars`
   with many events in a row. Both place them as before.
+
+### Fixed
+
+- A time zone is found by its current and its old name, such as Kathmandu and
+  Katmandu or Kyiv and Kiev, whichever the browser lists.
+- `TimeZoneNote`, `Timestamp` and `DateTimeInput` no longer take the browser's
+  own zone for another one when it goes by two names, and name a zone by its
+  current name. `Etc/UTC` counts as `UTC` in WebKit too.
+- `TimezoneSelect` finds a city typed with accents, such as São Paulo.
+- With TanStack Router, an `aria-current` you set on a `NavLink` stays on a link
+  to the current page, as it does without a router.
+- In high contrast (forced colours), `WeekView` shows the line for now and the
+  selected event again, and events of `WeekView` and `MonthView` have edges.
 
 ## 0.3.0 (2026-12-27)
 

@@ -18,6 +18,9 @@ export default defineConfig({
     { name: 'scrollbars-chromium', testMatch: 'scrollbar.spec.ts', use: { launchOptions: { ignoreDefaultArgs: ['--hide-scrollbars'] } } },
     { name: 'scrollbars-firefox', testMatch: 'scrollbar.spec.ts', use: { browserName: 'firefox', headless: !process.env.E2E_DISPLAY, launchOptions: { firefoxUserPrefs: { 'ui.useOverlayScrollbars': 0 } } } },
     { name: 'scrollbars-webkit', testMatch: 'scrollbar.spec.ts', use: { browserName: 'webkit' } },
+    // Engines list some time zones under different names.
+    { name: 'zones-firefox', testMatch: 'time-zone-names.spec.ts', use: { browserName: 'firefox' } },
+    { name: 'zones-webkit', testMatch: 'time-zone-names.spec.ts', use: { browserName: 'webkit' } },
   ],
   webServer: { command: 'vite build && vite preview --port 4180 --strictPort --host 127.0.0.1', cwd: 'playground', env: { PATH: `${path.resolve('node_modules/.bin')}:${process.env.PATH}` }, url: 'http://127.0.0.1:4180', reuseExistingServer: !process.env.CI, timeout: 60_000 },
 })
