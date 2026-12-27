@@ -31,9 +31,14 @@ below 1.0, a minor version can break things; such changes are marked.
 
 - **An unknown code never breaks the sign-in page.** A `sso_error` of
   `__proto__` or `constructor` now gives the general text, as any other
-  unknown code does. Pulse states, webhook deliveries, health states, MCP tool
-  classes, and the widgets, errors and fields of `SchemaForm` look up only
-  their own names too, so such a name shows as it is.
+  unknown code does. Pulse states, webhook deliveries, health states and MCP
+  tool classes show such a name as it is. `SchemaForm` looks up its widgets,
+  fields, hints, errors, `x-labels` and values by their own names only, also
+  for a property called `constructor`, and `widgets={{ date: undefined }}`
+  keeps the text field. `goxAuth` asks for no new sign-in on such a code.
+- **Live changes go on after a change that cannot be applied.** One that throws,
+  such as in a rule of `affected`, no longer stops the ones after it, and a
+  kind such as `constructor` has no rule of its own.
 - **A dialog or drawer opened from a menu** gives the focus back to the menu's
   button when it closes, instead of leaving it on the page. The same holds for
   any one that is opened by state, without a `Trigger`, also from a popover or
