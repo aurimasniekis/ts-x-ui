@@ -355,7 +355,7 @@ function Upload() {
 }
 
 describe('an upload', () => {
-  it('asks to sign in again, and then only says that it was not uploaded', async () => {
+  it('asks to sign in again, and then only says that it may not have been uploaded', async () => {
     const t = setup(<Upload />)
     const input = await screen.findByLabelText('Choose a file…', { selector: 'input' })
     t.s.end()
@@ -363,7 +363,7 @@ describe('an upload', () => {
     await t.dialog()
     expect(screen.queryByText(REFUSED)).not.toBeInTheDocument()
     await t.signIn()
-    expect(await screen.findByText('Not uploaded. Try again.')).toBeInTheDocument()
+    expect(await screen.findByText('May not have been uploaded. Check, then try again.')).toBeInTheDocument()
     expect(screen.queryByText(REFUSED)).not.toBeInTheDocument()
     // The file says so itself.
     expect(t.toasts()).toEqual([])
