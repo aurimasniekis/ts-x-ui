@@ -53,8 +53,8 @@ export function Field(given: FieldProps) {
   )
   const below = (
     <>
-      {hint && !error && part('hint', 'p', { id: `${id}-hint`, className: 'text-meta font-normal text-muted' }, hint)}
-      {error && part('error', 'p', { id: `${id}-err`, className: 'text-meta font-normal text-danger-fg' }, error)}
+      {hint && !error && part('hint', 'p', { id: `${id}-hint`, className: 'text-meta font-normal break-words text-muted' }, hint)}
+      {error && part('error', 'p', { id: `${id}-err`, className: 'text-meta font-normal break-words text-danger-fg' }, error)}
     </>
   )
   const body = typeof children === 'function' ? children(control) : React.cloneElement(children, control)
@@ -64,7 +64,7 @@ export function Field(given: FieldProps) {
       'div',
       // Follows its own width, not the window's: a field in a narrow card stays stacked.
       { className: '@container min-w-0' },
-      <div key="row" className="grid gap-x-8 gap-y-(--space-field) @lg:grid-cols-[minmax(0,16rem)_minmax(0,1fr)]">
+      <div key="row" className="grid grid-cols-1 gap-x-8 gap-y-(--space-field) @lg:grid-cols-[minmax(0,16rem)_minmax(0,1fr)]">
         <div className="flex flex-col gap-1 @lg:pt-1.5">
           {name}
           {aside}

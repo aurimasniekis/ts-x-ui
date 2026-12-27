@@ -95,7 +95,7 @@ const plainClass = 'flex cursor-pointer items-start gap-2.5 has-[:disabled]:curs
 
 function ChoiceText({ option: o }: { option: ChoiceOption }) {
   return (
-    <span className="min-w-0 flex-1">
+    <span className="min-w-0 flex-1 wrap-anywhere">
       <span className="flex items-center gap-2 text-[13px] leading-4 font-medium text-primary [&_svg]:size-4 [&_svg]:text-muted">
         {o.icon}
         {o.label}
@@ -117,7 +117,7 @@ export interface RadioGroupProps<V extends string> extends GroupProps<V> {
 export function RadioGroup<V extends string>({ options, value, onValueChange, label, cards, columns, className, ...props }: RadioGroupProps<V>) {
   const id = React.useId()
   return (
-    <R.Root {...props} aria-label={label} value={value ?? null} onValueChange={(v) => onValueChange(v as V)} className={cn('grid gap-2.5', className)} style={columns ? { gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` } : undefined}>
+    <R.Root {...props} aria-label={label} value={value ?? null} onValueChange={(v) => onValueChange(v as V)} className={cn('grid grid-cols-1 gap-2.5', className)} style={columns ? { gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` } : undefined}>
       {options.map((o) => (
         <label key={o.value} htmlFor={`${id}-${o.value}`} className={cards ? cardClass : plainClass}>
           <R.Item id={`${id}-${o.value}`} value={o.value} disabled={o.disabled} className={cn('relative flex size-4 shrink-0 items-center justify-center rounded-full border border-strong bg-field data-[state=checked]:border-accent-solid data-[state=checked]:bg-accent-solid', touch)}>
@@ -139,7 +139,7 @@ export interface CheckboxGroupProps<V extends string> extends GroupProps<V> {
 export function CheckboxGroup<V extends string>({ options, value, onValueChange, label, disabled, cards, columns, className }: CheckboxGroupProps<V>) {
   const id = React.useId()
   return (
-    <div role="group" aria-label={label} className={cn('grid gap-2.5', className)} style={columns ? { gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` } : undefined}>
+    <div role="group" aria-label={label} className={cn('grid grid-cols-1 gap-2.5', className)} style={columns ? { gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` } : undefined}>
       {options.map((o) => (
         <label key={o.value} htmlFor={`${id}-${o.value}`} className={cards ? cardClass : plainClass}>
           <Checkbox

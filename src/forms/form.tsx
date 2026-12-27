@@ -79,7 +79,7 @@ export function FormSection({ title, description, children, columns, className }
           {description && <p className="mt-0.5 text-[13px] leading-5 text-muted">{description}</p>}
         </div>
       )}
-      <div className={cn('grid gap-(--space-form)', columns === 2 && 'md:grid-cols-2', columns === 3 && 'md:grid-cols-3')}>{children}</div>
+      <div className={cn('grid grid-cols-1 gap-(--space-form)', columns === 2 && 'md:grid-cols-2', columns === 3 && 'md:grid-cols-3')}>{children}</div>
     </section>
   )
 }

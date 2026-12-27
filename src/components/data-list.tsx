@@ -27,7 +27,7 @@ export function KVList(given: KVListProps) {
     ...items.map((i, n) =>
       i ? (
         <React.Fragment key={i.key ?? n}>
-          {part('label', 'dt', { className: 'text-muted' }, i.label)}
+          {part('label', 'dt', { className: 'break-words text-muted' }, i.label)}
           {part('value', 'dd', { className: cn('min-w-0 break-words text-primary', i.mono && 'font-mono text-[12.5px]') }, i.value ?? '–')}
         </React.Fragment>
       ) : null,

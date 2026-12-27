@@ -174,7 +174,7 @@ export function DetailLayout({ header, children, aside, wide = true, className }
   return (
     <Page wide={wide} className={className}>
       {header}
-      <div className={cn('grid gap-(--space-section)', aside && 'xl:grid-cols-[minmax(0,1fr)_20rem]')}>
+      <div className={cn('grid grid-cols-1 gap-(--space-section)', aside && 'xl:grid-cols-[minmax(0,1fr)_20rem]')}>
         <div className="min-w-0">{children}</div>
         {aside && <aside className="flex min-w-0 flex-col gap-(--space-form)">{aside}</aside>}
       </div>
@@ -188,7 +188,7 @@ export function DashboardLayout({ header, metrics, children, className }: { head
     <Page wide className={className}>
       {header}
       {metrics && <div className="mb-(--space-form) grid gap-(--space-form) [grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr))]">{metrics}</div>}
-      <div className="grid gap-(--space-form) lg:grid-cols-2">{children}</div>
+      <div className="grid grid-cols-1 gap-(--space-form) lg:grid-cols-2">{children}</div>
     </Page>
   )
 }

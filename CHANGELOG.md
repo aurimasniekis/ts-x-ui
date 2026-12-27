@@ -5,6 +5,17 @@ below 1.0, a minor version can break things; such changes are marked.
 
 ## Unreleased
 
+- Fixed: on iOS, date and time fields of full width were wider than their
+  container. Inputs of type `date`, `time`, `datetime-local`, `month` and
+  `week` now have `appearance: none`, and their value starts at the left instead
+  of the middle. The fields of `DateRangeInput` are at least 7.25rem wide.
+- Fixed: on phones, long text without a break made cards and fields in a grid
+  wider than the screen: in the detail and dashboard layouts, settings and form
+  columns, radio and checkbox groups, and the account, Pulse, Terraform, tokens,
+  users and webhooks pages. Such text in hints, errors, choices, labels of
+  `KVList` and the shortcut list now breaks. A `RadioGroup` or `CheckboxGroup`
+  beside other text in a narrow row can now break its words: give it a `min-w-*`
+  class there.
 - Table columns can start hidden (`hidden`) or only filter (`filterOnly`).
 - Fixed: on phones `DataTable.Filter` wraps instead of squeezing every filter
   into one row. The Columns and Clear buttons, the columns menu and the search

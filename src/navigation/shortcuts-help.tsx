@@ -17,7 +17,7 @@ export function ShortcutsHelp() {
   return (
     <Dialog open={open} onOpenChange={(o) => (o ? openShortcutsHelp() : closeShortcutsHelp())}>
       <DialogContent title="Keyboard shortcuts" description="Plain keys work when you are not typing in a field." size="lg">
-        <div className="grid gap-x-8 gap-y-6 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-x-8 gap-y-6 sm:grid-cols-2">
           {scopes.map((scope) => (
             <section key={scope} aria-label={scope}>
               <h3 className="mb-2 text-micro text-muted">{scope}</h3>
@@ -25,8 +25,8 @@ export function ShortcutsHelp() {
                 {list
                   .filter((s) => s.scope === scope)
                   .map((s) => (
-                    <li key={s.combo} className="flex h-9 items-center justify-between gap-4 border-b border-subtle text-[13px] text-secondary last:border-b-0">
-                      <span>{s.description}</span>
+                    <li key={s.combo} className="flex min-h-9 items-center justify-between gap-4 border-b border-subtle text-[13px] text-secondary last:border-b-0">
+                      <span className="min-w-0 wrap-anywhere">{s.description}</span>
                       <KbdCombo combo={s.combo} />
                     </li>
                   ))}

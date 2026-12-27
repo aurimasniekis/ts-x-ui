@@ -235,9 +235,9 @@ export function MyPermissions(props: Partial<SettingsSectionProps>) {
       ) : grants.length === 0 ? (
         <p className="text-[13px] text-muted">Nothing yet. Ask an administrator for a role.</p>
       ) : (
-        <ul className="grid gap-x-6 gap-y-1.5 text-[13px] text-secondary sm:grid-cols-2">
+        <ul className="grid grid-cols-1 gap-x-6 gap-y-1.5 text-[13px] text-secondary sm:grid-cols-2">
           {grants.map((g) => (
-            <li key={`${g.object}:${g.action}`}>{permissionLabel(`${g.object}:${g.action}`)}</li>
+            <li key={`${g.object}:${g.action}`} className="break-words">{permissionLabel(`${g.object}:${g.action}`)}</li>
           ))}
         </ul>
       )}

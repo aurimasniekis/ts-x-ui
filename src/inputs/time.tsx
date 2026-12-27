@@ -282,13 +282,14 @@ export function DateRangeInput({ value, onValueChange, presets = [], timeZone, f
   const zone = useTimeZone(timeZone)
   const set = (patch: DateRange) => onValueChange({ ...value, ...patch })
   const wrong = !!value.from && !!value.to && value.from > value.to
+  // An empty date without the browser's look can have no width of its own, so it gets one: that of a filled one.
   return (
     <div role="group" {...aria} aria-invalid={undefined} className={cn('flex flex-wrap items-center gap-2', className)}>
-      <DateInput id={id} aria-label={fromLabel} disabled={disabled} className="w-auto" max={value.to} aria-invalid={wrong || aria['aria-invalid']} value={value.from} onValueChange={(from) => set({ from })} />
+      <DateInput id={id} aria-label={fromLabel} disabled={disabled} className="w-auto min-w-29" max={value.to} aria-invalid={wrong || aria['aria-invalid']} value={value.from} onValueChange={(from) => set({ from })} />
       <span aria-hidden="true" className="text-muted">
         –
       </span>
-      <DateInput aria-label={toLabel} disabled={disabled} className="w-auto" min={value.from} aria-invalid={wrong || aria['aria-invalid']} value={value.to} onValueChange={(to) => set({ to })} />
+      <DateInput aria-label={toLabel} disabled={disabled} className="w-auto min-w-29" min={value.from} aria-invalid={wrong || aria['aria-invalid']} value={value.to} onValueChange={(to) => set({ to })} />
       {presets.map((p) => (
         <Button key={p.label} size="sm" variant="ghost" disabled={disabled} onClick={() => onValueChange(p.range(zone))}>
           {p.label}

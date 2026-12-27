@@ -158,5 +158,5 @@ export function SettingsSecretField({ placeholder, multiline, clearable, ...fiel
 
 /** SettingsFields puts fields side by side from small screens on. */
 export function SettingsFields({ columns = 2, className, ...props }: React.ComponentProps<'div'> & { columns?: 1 | 2 | 3 }) {
-  return <div className={cn('grid gap-(--space-form)', columns === 2 && 'sm:grid-cols-2', columns === 3 && 'sm:grid-cols-3', className)} {...props} />
+  return <div className={cn('grid grid-cols-1 gap-(--space-form)', columns === 2 && 'sm:grid-cols-2', columns === 3 && 'sm:grid-cols-3', className)} {...props} />
 }

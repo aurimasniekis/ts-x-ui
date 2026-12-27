@@ -128,7 +128,7 @@ export function TokenForm({ onIssued, onClose, lifetimes = [7, 30, 90, 365] }: {
       }}
     >
       <form.Subscribe selector={(s) => firstError(s.errors)}>{(error) => error && <Notice tone="danger">{error}</Notice>}</form.Subscribe>
-      <div className="grid gap-(--space-form) sm:grid-cols-[2fr_1fr]">
+      <div className="grid grid-cols-1 gap-(--space-form) sm:grid-cols-[2fr_1fr]">
         <form.Field name="name" validators={{ onSubmit: ({ value }) => (value.trim() ? undefined : 'Enter a name') }}>
           {(f) => (
             <Field label="Name" required hint="What uses it, such as terraform or ci." error={firstError(f.state.meta.errors)}>

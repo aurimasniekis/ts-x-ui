@@ -1,0 +1,134 @@
+import * as React from 'react'
+import { Card, CheckboxGroup, Field, Input, KVList, RadioGroup } from '@aurimasniekis/ts-x-ui'
+import { ApiProvider } from '@aurimasniekis/ts-x-ui/api'
+import { AuthProvider, MyPermissions, ProfileCard } from '@aurimasniekis/ts-x-ui/auth'
+import { FormSection, SchemaForm } from '@aurimasniekis/ts-x-ui/forms'
+import { DateInput, DateRangeInput, DateTimeInput, TimeInput } from '@aurimasniekis/ts-x-ui/inputs'
+import { DashboardLayout, DetailLayout, Page } from '@aurimasniekis/ts-x-ui/layouts'
+import { openShortcutsHelp, registerShortcut, ShortcutsHelp } from '@aurimasniekis/ts-x-ui/navigation'
+import { AccessProvider } from '@aurimasniekis/ts-x-ui/permissions'
+import { SettingsFields, ThemeSetting } from '@aurimasniekis/ts-x-ui/settings'
+import { TerraLinkSchema } from '@aurimasniekis/ts-x-ui/terralink'
+import { createTheme } from '@aurimasniekis/ts-x-ui/theme'
+import { TokenDialog, TokenList } from '@aurimasniekis/ts-x-ui/tokens'
+import { UserDialog } from '@aurimasniekis/ts-x-ui/users'
+import { WebhookDialog } from '@aurimasniekis/ts-x-ui/webhooks'
+import { createFileRoute } from '@tanstack/react-router'
+import { mock, mockClient } from '../mock'
+
+// A page for the browser tests: every layout with columns, filled with text that
+// has nowhere to break. Nothing may get wider than what holds it.
+const long = 'unbroken'.repeat(12)
+
+const access = {
+  roles: [{ id: 'admin', label: long, description: long }],
+  permissions: [{ id: 'items:read', label: long }],
+}
+mock('GET /access', () => access)
+mock('GET /auth/me', () => ({ authenticated: true, limited: false, user: { id: '1', username: long, name: long }, roles: ['admin'], permissions: [{ object: 'items', action: 'read' }], two_factor_enabled: false, has_password: true, csrf_token: 'demo' }))
+mock('GET /auth/tokens', () => [{ id: '1', name: long, hint: 'a1b2', permissions: null, created_at: '2026-01-01T00:00:00Z', expires_at: null, last_used_at: null }])
+mock('GET /event-types', () => ({ items: [{ name: `${long}.created`, description: long }] }))
+
+type Show = 'layouts' | 'fields' | 'settings' | 'user' | 'token' | 'webhook' | 'shortcuts'
+
+export const Route = createFileRoute('/screens/narrow')({
+  validateSearch: (s: Record<string, unknown>): { show?: Show } => ({ show: s.show as Show | undefined }),
+  component: function Narrow() {
+    const { show = 'layouts' } = Route.useSearch()
+    return (
+      <ApiProvider client={mockClient}>
+        <AccessProvider value={{ grants: [{ object: '*', action: '*' }], features: {} }}>
+          <AuthProvider>
+            {show === 'layouts' && <Layouts />}
+            {show === 'fields' && <Fields />}
+            {show === 'settings' && <Settings />}
+            {show === 'user' && <UserDialog onClose={() => {}} />}
+            {show === 'token' && <TokenDialog onClose={() => {}} />}
+            {show === 'webhook' && <WebhookDialog onClose={() => {}} onCreated={() => {}} />}
+            {show === 'shortcuts' && <Shortcuts />}
+          </AuthProvider>
+        </AccessProvider>
+      </ApiProvider>
+    )
+  },
+})
+
+const Text = ({ title }: { title: string }) => (
+  <Card title={title}>
+    <p className="truncate">{long}</p>
+  </Card>
+)
+
+function Layouts() {
+  return (
+    <>
+      <DetailLayout header={<Page.Header title="Detail" />} aside={<Text title="Aside" />}>
+        <Text title="Content" />
+      </DetailLayout>
+      <DashboardLayout header={<Page.Header title="Dashboard" />} metrics={<Text title="Metric" />}>
+        <Text title="One" />
+        <Text title="Two" />
+      </DashboardLayout>
+    </>
+  )
+}
+
+function Fields() {
+  const [when, setWhen] = React.useState<string>()
+  const none = () => {}
+  return (
+    <Page>
+      <Card title="Dates and times">
+        <div className="flex flex-col gap-(--space-form)">
+          <Field label="Date">{(f) => <DateInput {...f} value={undefined} onValueChange={none} />}</Field>
+          <Field label="Time">{(f) => <TimeInput {...f} value={undefined} onValueChange={none} />}</Field>
+          <Field label="Date and time">{(f) => <DateTimeInput {...f} value={when} onValueChange={setWhen} />}</Field>
+          <Field label="In another zone">{(f) => <DateTimeInput {...f} timeZone="Pacific/Auckland" value={when} onValueChange={setWhen} />}</Field>
+          <Field label="Small">{(f) => <DateTimeInput {...f} inputSize="sm" value={when} onValueChange={setWhen} />}</Field>
+          <Field label="Large">{(f) => <DateTimeInput {...f} inputSize="lg" value={when} onValueChange={setWhen} />}</Field>
+          <Field label="Week">{(f) => <Input {...f} type="week" />}</Field>
+          <Field label="Month">{(f) => <Input {...f} type="month" />}</Field>
+          <DateRangeInput value={{}} onValueChange={none} />
+        </div>
+      </Card>
+    </Page>
+  )
+}
+
+function Settings() {
+  const options = [{ value: 'a', label: long, description: long }, { value: 'b', label: 'Short' }]
+  return (
+    <Page>
+      <Card title="Groups">
+        <div className="flex flex-col gap-(--space-form)">
+          <RadioGroup label="One" cards value="a" onValueChange={() => {}} options={options} />
+          <CheckboxGroup label="Several" value={[]} onValueChange={() => {}} options={options} />
+          <Field label="Beside" orientation="horizontal" hint={long}>{(f) => <Input {...f} />}</Field>
+          <SettingsFields>
+            <Field label="First" hint={long}>{(f) => <Input {...f} />}</Field>
+            <Field label="Second">{(f) => <Input {...f} />}</Field>
+          </SettingsFields>
+          <FormSection title="Section" columns={2}>
+            <Field label="First" error={long}>{(f) => <Input {...f} />}</Field>
+          </FormSection>
+          <SchemaForm schema={{ type: 'object', 'x-columns': 2, properties: { first: { type: 'string', title: 'First', description: long }, second: { type: 'string', title: 'Second' } } }} value={{}} onChange={() => {}} />
+          <KVList items={[{ label: long, value: long }]} />
+        </div>
+      </Card>
+      <ProfileCard />
+      <MyPermissions />
+      <TokenList />
+      <ThemeSetting themes={[{ label: long, description: long, theme: createTheme({ name: 'long' }) }]} onChange={() => {}} />
+      <TerraLinkSchema type={{ name: 'tl_demo', summary: long, attributes: [{ name: long, type: 'string', required: true, description: long }] }} />
+    </Page>
+  )
+}
+
+function Shortcuts() {
+  React.useEffect(() => {
+    const off = registerShortcut('mod+j', () => {}, { description: long, scope: 'General' })
+    openShortcutsHelp()
+    return off
+  }, [])
+  return <ShortcutsHelp />
+}
