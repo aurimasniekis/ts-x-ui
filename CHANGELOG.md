@@ -11,6 +11,19 @@ below 1.0, a minor version can break things; such changes are marked.
 - Fixed: an encoded slash (`%2F`) in an address is no longer taken for an
   encoded percent sign (`%252F`) when links are marked, with TanStack Router
   and without a router.
+- Fixed: live updates stopped for good in other tabs when the session was
+  renewed, for example by a password change. `RealtimeProvider` and
+  `createWatch` now ask about the session again, after 1 s and 4 s more, before
+  they stop. A `checkSession` of your own is called up to three times.
+- Changed: when live updates stop because nobody is signed in any more, the
+  "Your session has ended" dialog of `AuthProvider` now opens at once, also
+  after a sign-out in another tab. The page and what was typed stay behind it.
+  Signing in there, or in another tab and returning, goes on where you were. With two-factor sign-in a half-filled
+  form is still lost: after the password the code is asked on the sign-in page.
+- Fixed: when another user signed in, the other tabs kept showing the first
+  user's name and data. They now take the new user over and drop that data.
+- Fixed: after somebody else signed in through the dialog, parts of the page
+  that did not render again kept the first user's data.
 
 ## 0.2.0 (2026-12-27)
 
