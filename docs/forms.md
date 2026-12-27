@@ -119,7 +119,8 @@ and `slotProps` change the look; `useCombobox` is the behaviour alone.
 `TimezoneSelect` and `TimezoneField` list the zones the browser knows, under
 their current names. Browsers do not agree on these: Chromium has
 `Asia/Katmandu`, Firefox and WebKit have `Asia/Kathmandu`. Either name finds
-the zone, once. These are the renamed zones that a browser lists:
+the zone, once. `TimezoneSelect` also ignores accents, so "São Paulo" finds
+`America/Sao_Paulo`. `Etc/UTC` is the same zone as `UTC`. These are the renamed zones that a browser lists:
 
 | Old name | Current name |
 | --- | --- |
@@ -148,8 +149,9 @@ the zone, once. These are the renamed zones that a browser lists:
 - **Compare zones, not their names, on the server**: a stored value can have the
   old name. A server whose database is older than a rename knows only the old
   name: update its database.
-- `timeZones(value)` gives the same list for a `Combobox` or `MultiSelect` of
-  your own. Without the value, an old name does not show as chosen.
+- `timeZones(value)` gives the same list for a `Combobox` of your own, and
+  `timeZones(values)` for a `MultiSelect`. Without them, an old name does not
+  show as chosen.
 
 ## Dates and times
 

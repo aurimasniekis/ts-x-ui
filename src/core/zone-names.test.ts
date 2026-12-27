@@ -93,6 +93,59 @@ it('lists the same zones when the browser uses the current names', async () => {
   spy.mockRestore()
 })
 
+it('keeps every value it is given', () => {
+  const values = ['Asia/Calcutta', 'Europe/Kiev', 'Europe/Paris', 'Etc/UTC', 'Mars/Base']
+  const kept = timeZones(values).filter((o) => values.includes(o.value))
+  expect(kept.map((o) => [o.label, o.value])).toEqual([['UTC', 'Etc/UTC'], ['Asia/Kolkata', 'Asia/Calcutta'], ['Europe/Kyiv', 'Europe/Kiev'], ['Europe/Paris', 'Europe/Paris']])
+  expect(timeZones([])).toBe(timeZones())
+})
+
+it('makes no date format to ask about a zone that was not renamed', async () => {
+  const Real = Intl.DateTimeFormat
+  let made = 0
+  Intl.DateTimeFormat = function (...args: ConstructorParameters<typeof Real>) {
+    made++
+    return new Real(...args)
+  } as unknown as typeof Real
+  try {
+    vi.resetModules()
+    const all = (await import('../inputs/time.js')).timeZones()
+    // One for each offset, and at most one more for each renamed zone.
+    expect(made).toBeGreaterThanOrEqual(all.length)
+    expect(made).toBeLessThanOrEqual(all.length + OLD.length)
+  } finally {
+    Intl.DateTimeFormat = Real
+  }
+})
+
+it('gives the old name in a browser that does not know the new one', async () => {
+  const Real = Intl.DateTimeFormat
+  const list = vi.spyOn(Intl, 'supportedValuesOf').mockReturnValue(['Asia/Calcutta', 'Europe/Kiev'])
+  Intl.DateTimeFormat = function (locale?: string, o?: Intl.DateTimeFormatOptions) {
+    if (NEW.includes(o?.timeZone ?? '')) throw new RangeError('Invalid time zone')
+    return new Real(locale, o)
+  } as unknown as typeof Real
+  try {
+    vi.resetModules()
+    const old = await import('../inputs/time.js')
+    expect(old.timeZones().map((o) => [o.label, o.value])).toEqual([
+      ['UTC', 'UTC'],
+      ['Asia/Kolkata', 'Asia/Calcutta'],
+      ['Europe/Kyiv', 'Europe/Kiev'],
+    ])
+    // A value stored under the new name still shows as chosen.
+    expect(old.timeZones('Europe/Kyiv').map((o) => o.value)).toContain('Europe/Kyiv')
+  } finally {
+    Intl.DateTimeFormat = Real
+    list.mockRestore()
+  }
+})
+
+it('takes Etc/UTC for UTC', () => {
+  expect(currentZone('Etc/UTC')).toBe('UTC')
+  expect(zoneText(Date.UTC(2026, 0, 1), 'Etc/UTC')).toBe('UTC')
+})
+
 it('takes both names of the browser’s zone for its own', () => {
   expect(foreignZone('Asia/Calcutta')).toBeUndefined()
   expect(foreignZone('Asia/Kolkata')).toBeUndefined()

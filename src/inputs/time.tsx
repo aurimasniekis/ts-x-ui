@@ -10,7 +10,7 @@ import { Button, IconButton } from '../components/button.js'
 import { RadioGroup } from '../components/choice.js'
 import { Input, NumberInput, type InputProps } from '../components/input.js'
 import { useTimeZone } from '../components/time-zone.js'
-import { Combobox, type ComboboxOption, type ComboboxProps } from './combobox.js'
+import { Combobox, matchesQuery, type ComboboxOption, type ComboboxProps } from './combobox.js'
 import type { ControlProps } from './lists.js'
 
 const UNITS: Record<string, number> = { s: 1, m: 60, h: 3600, d: 86_400, w: 604_800 }
@@ -475,8 +475,9 @@ function listZones(): ComboboxOption[] {
     const offset = zoneOffset(known)
     const old = oldZones(name)
     return {
-      // An old browser may not know the new name yet.
-      value: validZone(name) ? name : known,
+      // An old browser may not know the new name yet. Only a renamed zone is
+      // asked about: asking makes a date format, which is slow in WebKit.
+      value: name === known || validZone(name) ? name : known,
       label: name,
       description: offset,
       group: rest.length ? region : undefined,
@@ -487,15 +488,21 @@ function listZones(): ComboboxOption[] {
 
 /**
  * timeZones lists the zones the browser knows, by region, with their offset
- * today and under their current names. Give it the value you have: when that is
- * an old name, its zone keeps it as value, so it shows as chosen.
+ * today and under their current names. Give it the value or values you have: a
+ * zone stored under an old name keeps that as its value, so it shows as chosen.
  */
-export function timeZones(value?: string | null): ComboboxOption[] {
+export function timeZones(value?: string | readonly string[] | null): ComboboxOption[] {
   zones ??= listZones()
-  if (!value) return zones
-  const name = currentZone(value)
-  return zones.map((o) => (o.label === name && o.value !== value ? { ...o, value } : o))
+  if (!value?.length) return zones
+  const kept = new Map((typeof value === 'string' ? [value] : value).map((v) => [currentZone(v), v]))
+  return zones.map((o) => {
+    const v = kept.get(o.label)
+    return v === undefined || v === o.value ? o : { ...o, value: v }
+  })
 }
+
+// Zone names have no accents, but the cities are often typed with them.
+const matchesZone = (o: ComboboxOption, query: string) => matchesQuery(o, query.normalize('NFD').replace(/\p{M}/gu, ''))
 
 /**
  * TimezoneSelect finds an IANA time zone by its current or old name, or its
@@ -504,7 +511,7 @@ export function timeZones(value?: string | null): ComboboxOption[] {
  */
 export function TimezoneSelect(props: Omit<ComboboxProps, 'options' | 'load'>) {
   const value = props.value === undefined ? props.defaultValue : props.value
-  return <Combobox placeholder="Search time zones…" {...props} options={React.useMemo(() => timeZones(value), [value])} />
+  return <Combobox placeholder="Search time zones…" filter={matchesZone} {...props} options={React.useMemo(() => timeZones(value), [value])} />
 }
 
 export interface RetentionPolicyInputProps extends ControlProps {

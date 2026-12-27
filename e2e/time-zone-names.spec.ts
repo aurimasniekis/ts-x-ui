@@ -37,6 +37,15 @@ for (const stored of ['Asia/Katmandu', 'Asia/Kathmandu']) {
   })
 }
 
+test.describe('in UTC', () => {
+  test.use({ timezoneId: 'UTC' })
+  test('writes no note for Etc/UTC', async ({ page }) => {
+    await page.goto('/screens/zones?around=Etc/UTC')
+    await expect(page.getByRole('combobox', { name: 'Time zone' })).toBeVisible()
+    await expect(page.getByText('Times in')).toHaveCount(0)
+  })
+})
+
 test.describe('in a zone with two names', () => {
   test.use({ timezoneId: 'Asia/Kolkata' })
   test('writes no note for either name', async ({ page }) => {

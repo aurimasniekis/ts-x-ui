@@ -43,5 +43,6 @@ export function foreignZone(tz: string | undefined): string | undefined {
 /** EET (Europe/Vilnius), or UTC. The first part tells the two equal times at the end of summer time apart. */
 export function zoneText(ms: number, tz: string): string {
   const label = zoneLabel(ms, tz)
-  return label === tz ? label : `${label} (${currentZone(tz)})`
+  const name = currentZone(tz)
+  return label === name ? label : `${label} (${name})`
 }

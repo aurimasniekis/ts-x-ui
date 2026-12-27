@@ -5,15 +5,20 @@ below 1.0, a minor version can break things; such changes are marked.
 
 ## Unreleased
 
+### Breaking
+
+- **Pass the value or values you have to `timeZones()`**, and compare zones, not
+  their names. It and `TimezoneSelect` list renamed zones under their current
+  names in every browser, so where Chromium had `Asia/Calcutta` the value is
+  now `Asia/Kolkata`. Looking up a stored old name in the result finds nothing,
+  and a `Combobox` or `MultiSelect` of your own does not show it as chosen:
+  use `timeZones(value)`. A stored value stays as it is until another zone is
+  chosen.
+
 ### Changed
 
 - The calendar views take less time with many all-day events, and `layoutBars`
   with many events in a row. Both place them as before.
-- `TimezoneSelect` and `timeZones()` list renamed zones under their current
-  names in every browser, such as `Asia/Kolkata` where Chromium has
-  `Asia/Calcutta`, and give that name when one is chosen. A value under the old
-  name shows as chosen and stays as it is until another zone is chosen. With a
-  list of your own, pass your value: `timeZones(value)`.
 
 ### Fixed
 
@@ -21,7 +26,8 @@ below 1.0, a minor version can break things; such changes are marked.
   Katmandu or Kyiv and Kiev, whichever the browser lists.
 - `TimeZoneNote`, `Timestamp` and `DateTimeInput` no longer take the browser's
   own zone for another one when it goes by two names, and name a zone by its
-  current name.
+  current name. `Etc/UTC` counts as `UTC` in WebKit too.
+- `TimezoneSelect` finds a city typed with accents, such as São Paulo.
 
 ## 0.3.0 (2026-12-27)
 

@@ -2,7 +2,9 @@
 // that browsers still list under either name: Chromium under the old ones,
 // Firefox and WebKit under the new ones. Other old names are listed by no
 // browser and are left out. Coral_Harbour is the exception to the source: the
-// database links both of its names to Panama, browsers treat them as one zone.
+// database does not give Atikokan as its new name (by default it links both to
+// Panama, and other builds of it differ), but browsers treat them as one zone.
+// Etc/UTC was not renamed: it is here because WebKit does not take it for UTC.
 const RENAMED = new Map<string, string>([
   ['Africa/Asmera', 'Africa/Asmara'],
   ['America/Buenos_Aires', 'America/Argentina/Buenos_Aires'],
@@ -19,6 +21,7 @@ const RENAMED = new Map<string, string>([
   ['Asia/Rangoon', 'Asia/Yangon'],
   ['Asia/Saigon', 'Asia/Ho_Chi_Minh'],
   ['Atlantic/Faeroe', 'Atlantic/Faroe'],
+  ['Etc/UTC', 'UTC'],
   ['Europe/Kiev', 'Europe/Kyiv'],
   ['Pacific/Enderbury', 'Pacific/Kanton'],
   ['Pacific/Ponape', 'Pacific/Pohnpei'],
