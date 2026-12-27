@@ -237,3 +237,33 @@ describe('a page that the browser restores', () => {
     expect(t.s.asked).toBe(before)
   })
 })
+
+it('takes the question of useConfirm off the sign-in page after signing out of an ended session', async () => {
+  const t = await start()
+  await t.events.click(screen.getByRole('button', { name: 'Ask' }))
+  await screen.findByRole('alertdialog')
+  t.s.session = visitor
+  await act(() => t.qc.refetchQueries({ queryKey: ['session'] }))
+  const over = await screen.findByRole('dialog', { name: 'Your session has ended' })
+  await t.events.click(within(over).getByRole('button', { name: 'Sign out instead' }))
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+})
+
+it('shows no dialog for expiredDialog={false}, as for null', async () => {
+  const t = await start({ expiredDialog: false })
+  t.s.session = visitor
+  await act(() => t.qc.refetchQueries({ queryKey: ['session'] }))
+  await waitFor(() => expect(t.navigate).toHaveBeenCalledWith(expect.stringContaining('/sign-in'), { replace: true }))
+})
+
+it('asks again at the next refused request when the question who is signed in failed', async () => {
+  const t = await start({ expiredDialog: null })
+  t.s.session = { ...visitor, csrf_token: 't-ada' }
+  t.s.down = true
+  await save(t)
+  await waitFor(() => expect(t.qc.getQueryState(['session'])?.status).toBe('error'))
+  expect(t.navigate).not.toHaveBeenCalled()
+  t.s.down = false
+  await save(t)
+  await waitFor(() => expect(t.navigate).toHaveBeenCalledWith(expect.stringContaining('/sign-in'), { replace: true }))
+})

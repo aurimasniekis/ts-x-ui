@@ -55,7 +55,8 @@ export function AuthProvider({ children, adapter: own, features, loginPath = '/s
     setGuards((n) => n + 1)
     return () => setGuards((n) => n - 1)
   }, [])
-  const holds = expiredDialog !== null && guards > 0
+  // false is what `condition && <Dialog />` gives, and means no dialog as null does.
+  const holds = expiredDialog !== null && expiredDialog !== false && guards > 0
   // A refetch may find nobody: the session ran out, or somebody signed out elsewhere. A guard's
   // page stays as it was, behind the dialog, until somebody signs in or this user signs out.
   const [kept, setKept] = React.useState<Me>()
@@ -153,12 +154,13 @@ export function AuthProvider({ children, adapter: own, features, loginPath = '/s
   // the page goes on from the answer.
   React.useEffect(() => {
     if (!expired || holds || !signedIn) return
-    // When the question fails, expired stays: it is not asked again and again.
+    // Also when the question fails, so that the next refused request asks again. Not when it was
+    // answered with "not signed in" as an error: that would ask without end.
     void qc.invalidateQueries({ queryKey: ['session'] }, { cancelRefetch: false, throwOnError: true }).then(
       () => setExpired(false),
-      () => {},
+      (e) => adapter.isExpired(e) || setExpired(false),
     )
-  }, [expired, holds, signedIn, qc])
+  }, [expired, holds, signedIn, qc, adapter])
 
   // Nobody is signed in and no page is held: what was asked has nobody to answer it.
   const gone = found !== undefined && !found.authenticated && !held
@@ -248,6 +250,7 @@ export function AuthProvider({ children, adapter: own, features, loginPath = '/s
       }
     }
     reauth.cancel()
+    withdrawQuestions()
     client.setSessionUser?.(undefined)
     setLeft(true)
     setExpired(false)

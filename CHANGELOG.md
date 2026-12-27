@@ -11,6 +11,12 @@ below 1.0, a minor version can break things; such changes are marked.
   refused, one that waited while offline and one that waited for the password.
   An adapter that calls `setCSRFToken` itself should pass the user's ID as the
   second argument.
+- Fixed: a question of `useConfirm` stayed over the sign-in page after "Sign
+  out instead". It is now answered with no.
+- Fixed: `expiredDialog={false}` held the page without any dialog. It now
+  counts as `null`.
+- Fixed: with `expiredDialog={null}`, when asking who is signed in failed after
+  a refused request, later refused requests did not ask again.
 - Fixed: a page that the browser brings back from its back/forward cache now
   asks who is signed in.
 - Fixed: when another user was signed in after a refetch of the session, parts
@@ -32,7 +38,8 @@ below 1.0, a minor version can break things; such changes are marked.
   refused request.
 - **The "session has ended" dialog is now shown only over a page of
   `AuthGuard`.** Elsewhere, as on a public page, the user becomes signed out.
-  An application with a guard of its own no longer gets the dialog.
+  An application with a guard of its own no longer gets the dialog. With a
+  guard of your own, put `AuthGuard` inside it to keep the dialog.
 - Fixed: the breadcrumbs of a page and the back link of `Page.Header` no
   longer mark the parent page as the current page. Only the crumb of the page
   itself has `aria-current`.

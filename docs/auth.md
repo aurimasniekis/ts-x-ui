@@ -24,7 +24,8 @@
 - makes a change only for the user who asked for it. It tells the client whom the page shows. When another user is signed in by then, a refused change is not repeated, and a change that waited, while offline or for the password, is not made. It fails with the `ApiError` code `user_changed` and the page starts afresh;
 - asks who is signed in when the browser brings a page back from its back/forward cache.
 
-`reauthDialog` and `expiredDialog` replace the dialogs; `null` leaves them out. With `expiredDialog={null}` no page is held: an ended session leads to the sign-in page, and what was typed is lost. This is the simple way to keep the sign-in page.
+`reauthDialog` and `expiredDialog` replace the dialogs; `null` leaves them out. With `expiredDialog={null}` no page is held: an ended session leads to the sign-in page, and what was typed is lost. This is the simple way to keep the sign-in page. `false` counts as `null`. For a banner of your own that reads `useAuth().expired`, give `expiredDialog={<></>}`, which holds the page without a dialog.
+
 A `Reauth` of your own, from `createReauth`, has `cancel()`: it gives up the open question, and no change started before is repeated.
 
 `useAuth()` has `status` (`loading`, `error`, `signed-out`, `second-factor`, `signed-in`), `me`, `server`, `signOut()` and the adapter.
@@ -37,6 +38,9 @@ A `Reauth` of your own, from `createReauth`, has `cancel()`: it gives up the ope
 ```
 
 Another user starts a guard's page afresh.
+
+With a guard of your own, put `AuthGuard` inside it to keep the dialog.
+
 A guard is for people, not for security: the server decides again on every request. `safeNext(next)` turns any address that leaves the origin into `/`. Use it wherever `next` comes from the address.
 
 ## The sign-in page
