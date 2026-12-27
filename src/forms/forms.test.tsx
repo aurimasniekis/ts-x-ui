@@ -195,3 +195,20 @@ describe('SchemaForm', () => {
     expect(screen.getByTestId('own-Mode')).toContainElement(screen.getByLabelText(/^Mode/))
   })
 })
+
+/** A schema with one property of this name, built from JSON so that a name such as __proto__ stays an own key. */
+function schemaOf(name: string, prop: object): Schema {
+  return JSON.parse(`{"type":"object","properties":{${JSON.stringify(name)}:${JSON.stringify(prop)}}}`) as Schema
+}
+
+describe('SchemaForm with names the schema does not use', () => {
+  it.each(['__proto__', 'constructor'])('does not take %s from the schema as the widget of a format', (format) => {
+    render(<SchemaForm schema={schemaOf('name', { type: 'string', title: 'Name', format })} value={{ name: 'Ada' }} onChange={() => {}} />)
+    expect(screen.getByRole('textbox', { name: /Name/ })).toHaveValue('Ada')
+  })
+
+  it('shows no error and no field for a property called __proto__ that has none', () => {
+    render(<SchemaForm schema={schemaOf('__proto__', { type: 'string', title: 'Proto' })} value={Object.create(null)} onChange={() => {}} />)
+    expect(screen.getByRole('textbox', { name: /Proto/ })).toBeInTheDocument()
+  })
+})

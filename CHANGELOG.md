@@ -29,6 +29,11 @@ below 1.0, a minor version can break things; such changes are marked.
 
 ### Fixed
 
+- **An unknown code never breaks the sign-in page.** A `sso_error` of
+  `__proto__` or `constructor` now gives the general text, as any other
+  unknown code does. Pulse states, webhook deliveries, health states, MCP tool
+  classes, and the widgets, errors and fields of `SchemaForm` look up only
+  their own names too, so such a name shows as it is.
 - **A dialog or drawer opened from a menu** gives the focus back to the menu's
   button when it closes, instead of leaving it on the page. The same holds for
   any one that is opened by state, without a `Trigger`, also from a popover or

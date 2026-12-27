@@ -227,4 +227,5 @@ const ssoErrors: Record<string, string> = {
 }
 
 /** ssoErrorText explains the sso_error a failed single sign-on comes back with. */
-export const ssoErrorText = (code: string | undefined | null): string | undefined => (code ? (ssoErrors[code] ?? 'Single sign-on failed. Try again.') : undefined)
+// Own keys only: a plain object also has __proto__ and constructor, which an address can name.
+export const ssoErrorText = (code: string | undefined | null): string | undefined => (code ? (Object.hasOwn(ssoErrors, code) ? ssoErrors[code] : 'Single sign-on failed. Try again.') : undefined)

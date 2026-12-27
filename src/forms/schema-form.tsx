@@ -173,7 +173,10 @@ export function SchemaForm({ schema, value, onChange, errors = {}, disabled = fa
   )
 }
 
-const byPath = <T,>(map: Record<string, T>, path: string): T | undefined => map[path] ?? map[path.replace(/(^|\.)\d+(?=\.|$)/g, '$1*')]
+const byPath = <T,>(map: Record<string, T>, path: string): T | undefined => {
+  const own = (key: string) => (Object.hasOwn(map, key) ? map[key] : undefined)
+  return own(path) ?? own(path.replace(/(^|\.)\d+(?=\.|$)/g, '$1*'))
+}
 
 function ObjectFields({ schema, value, onChange, path, className }: { schema: Schema; value: unknown; onChange: (v: unknown) => void; path: string; className?: string }) {
   const env = React.useContext(Context)!
@@ -230,10 +233,10 @@ const star = (
 function Property({ name, schema: s, required, value, onChange, path }: { name: string; schema: Schema; required: boolean; value: unknown; onChange: (v: unknown) => void; path: string }) {
   const env = React.useContext(Context)!
   const label = schemaLabel(name, s)
-  const error = env.errors[path]
+  const error = Object.hasOwn(env.errors, path) ? env.errors[path] : undefined
   const disabled = env.disabled || !!s.readOnly
   const own = byPath(env.fields, path)
-  const wanted = [s['x-widget'], s.format, kindOf(s)].find((n) => n && env.widgets[n])
+  const wanted = [s['x-widget'], s.format, kindOf(s)].find((n) => n && Object.hasOwn(env.widgets, n))
   const Widget = wanted ? env.widgets[wanted]! : undefined
   const kind = kindOf(s)
   const shared = { name, schema: s, required, value, onChange, path, label, disabled }
