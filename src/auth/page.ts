@@ -6,6 +6,8 @@ export interface PageSession {
   held: boolean
   /** An AuthGuard shows its page, until the returned function is called. Only such a page is held. */
   show: () => () => void
+  /** The session dialog is there to ask, until the returned function is called. */
+  cover: () => () => void
 }
 
-export const PageSessionContext = React.createContext<PageSession>({ held: false, show: () => () => {} })
+export const PageSessionContext = React.createContext<PageSession>({ held: false, show: () => () => {}, cover: () => () => {} })

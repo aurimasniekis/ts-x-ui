@@ -5,6 +5,7 @@ import { Ban, CircleCheck, Pencil, Plus, ScrollText, ShieldOff, Trash2, Users as
 import { ApiError, errorMessage, type BaseClient, type Versioned } from '../api/client.js'
 import { useClient } from '../api/context.js'
 import { useAppMutation } from '../api/mutation.js'
+import { showUnlessLapsed } from '../api/session-lapse.js'
 import { useRoles } from '../auth/access.js'
 import { useSession } from '../auth/context.js'
 import { Badge } from '../components/badge.js'
@@ -300,7 +301,7 @@ export function UsersPage({ columns, rowActions, auditPath, empty, renderDialog 
     try {
       setOpen({ user: await load(u.id) })
     } catch (e) {
-      announce(errorMessage(e), 'error')
+      showUnlessLapsed(e, () => announce(errorMessage(e), 'error'))
     }
   }
   return (

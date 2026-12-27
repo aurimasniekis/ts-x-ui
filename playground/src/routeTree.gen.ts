@@ -19,6 +19,7 @@ import { Route as ScreensCalendarRouteImport } from './routes/screens.calendar'
 import { Route as ScreensFrameRouteImport } from './routes/screens.frame'
 import { Route as ScreensLoginRouteImport } from './routes/screens.login'
 import { Route as ScreensNarrowRouteImport } from './routes/screens.narrow'
+import { Route as ScreensSessionRouteImport } from './routes/screens.session'
 import { Route as ScreensStorageRouteImport } from './routes/screens.storage'
 import { Route as ScreensZonesRouteImport } from './routes/screens.zones'
 import { Route as SettingsAppearanceRouteImport } from './routes/settings.appearance'
@@ -75,6 +76,11 @@ const ScreensNarrowRoute = ScreensNarrowRouteImport.update({
   path: '/screens/narrow',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ScreensSessionRoute = ScreensSessionRouteImport.update({
+  id: '/screens/session',
+  path: '/screens/session',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ScreensStorageRoute = ScreensStorageRouteImport.update({
   id: '/screens/storage',
   path: '/screens/storage',
@@ -111,6 +117,7 @@ export interface FileRoutesByFullPath {
   '/screens/frame': typeof ScreensFrameRoute
   '/screens/login': typeof ScreensLoginRoute
   '/screens/narrow': typeof ScreensNarrowRoute
+  '/screens/session': typeof ScreensSessionRoute
   '/screens/storage': typeof ScreensStorageRoute
   '/screens/zones': typeof ScreensZonesRoute
   '/settings/appearance': typeof SettingsAppearanceRoute
@@ -128,6 +135,7 @@ export interface FileRoutesByTo {
   '/screens/frame': typeof ScreensFrameRoute
   '/screens/login': typeof ScreensLoginRoute
   '/screens/narrow': typeof ScreensNarrowRoute
+  '/screens/session': typeof ScreensSessionRoute
   '/screens/storage': typeof ScreensStorageRoute
   '/screens/zones': typeof ScreensZonesRoute
   '/settings/appearance': typeof SettingsAppearanceRoute
@@ -146,6 +154,7 @@ export interface FileRoutesById {
   '/screens/frame': typeof ScreensFrameRoute
   '/screens/login': typeof ScreensLoginRoute
   '/screens/narrow': typeof ScreensNarrowRoute
+  '/screens/session': typeof ScreensSessionRoute
   '/screens/storage': typeof ScreensStorageRoute
   '/screens/zones': typeof ScreensZonesRoute
   '/settings/appearance': typeof SettingsAppearanceRoute
@@ -165,6 +174,7 @@ export interface FileRouteTypes {
     | '/screens/frame'
     | '/screens/login'
     | '/screens/narrow'
+    | '/screens/session'
     | '/screens/storage'
     | '/screens/zones'
     | '/settings/appearance'
@@ -182,6 +192,7 @@ export interface FileRouteTypes {
     | '/screens/frame'
     | '/screens/login'
     | '/screens/narrow'
+    | '/screens/session'
     | '/screens/storage'
     | '/screens/zones'
     | '/settings/appearance'
@@ -199,6 +210,7 @@ export interface FileRouteTypes {
     | '/screens/frame'
     | '/screens/login'
     | '/screens/narrow'
+    | '/screens/session'
     | '/screens/storage'
     | '/screens/zones'
     | '/settings/appearance'
@@ -217,6 +229,7 @@ export interface RootRouteChildren {
   ScreensFrameRoute: typeof ScreensFrameRoute
   ScreensLoginRoute: typeof ScreensLoginRoute
   ScreensNarrowRoute: typeof ScreensNarrowRoute
+  ScreensSessionRoute: typeof ScreensSessionRoute
   ScreensStorageRoute: typeof ScreensStorageRoute
   ScreensZonesRoute: typeof ScreensZonesRoute
   ComponentsIndexRoute: typeof ComponentsIndexRoute
@@ -294,6 +307,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ScreensNarrowRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/screens/session': {
+      id: '/screens/session'
+      path: '/screens/session'
+      fullPath: '/screens/session'
+      preLoaderRoute: typeof ScreensSessionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/screens/storage': {
       id: '/screens/storage'
       path: '/screens/storage'
@@ -358,6 +378,7 @@ const rootRouteChildren: RootRouteChildren = {
   ScreensFrameRoute: ScreensFrameRoute,
   ScreensLoginRoute: ScreensLoginRoute,
   ScreensNarrowRoute: ScreensNarrowRoute,
+  ScreensSessionRoute: ScreensSessionRoute,
   ScreensStorageRoute: ScreensStorageRoute,
   ScreensZonesRoute: ScreensZonesRoute,
   ComponentsIndexRoute: ComponentsIndexRoute,

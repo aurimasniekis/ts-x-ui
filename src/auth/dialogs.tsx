@@ -7,6 +7,7 @@ import { Field } from '../components/field.js'
 import { Input } from '../components/input.js'
 import { useStore } from '../core/store.js'
 import { secondFactorProof } from './adapter.js'
+import { PageSessionContext } from './page.js'
 import { displayName, useAuth } from './context.js'
 import { LoginForm, useLoginForm } from './login-form.js'
 import type { ReauthKind } from './reauth.js'
@@ -90,6 +91,8 @@ export function ReauthForm({ kind, settle }: { kind: ReauthKind; settle: (ok: bo
 export function SessionExpiredDialog({ title = 'Your session has ended', description }: { title?: React.ReactNode; description?: React.ReactNode }) {
   const { expired, me, signOut } = useAuth()
   const name = displayName(me)
+  const { cover } = React.useContext(PageSessionContext)
+  React.useEffect(() => cover(), [cover])
   return (
     <Dialog open={expired}>
       <DialogContent title={title} description={description ?? `Sign in again${name ? ` as ${name}` : ''} to go on where you were.`} size="sm" dismissible={false}>

@@ -28,6 +28,15 @@ below 1.0, a minor version can break things; such changes are marked.
   own zone for another one when it goes by two names, and name a zone by its
   current name. `Etc/UTC` counts as `UTC` in WebKit too.
 - `TimezoneSelect` finds a city typed with accents, such as São Paulo.
+- No "sign in" error is left after signing in again in "Your session has
+  ended". While that dialog is open, a request it was opened for is no longer
+  also an error in the form, the settings section, the upload list or a toast,
+  and `useAppMutation` does not hold it as its `error`. What was typed stays,
+  and nothing is sent again by itself. A form sent with `serverSubmit` or
+  `submitTo` without a mutation now opens the dialog too. Without
+  `SessionExpiredDialog`, or when it closes without a sign-in, the error is
+  shown as before. A dialog of your own, and a message that you keep yourself
+  from a `catch` or `onError`, behave as before.
 
 ## 0.3.0 (2026-12-27)
 

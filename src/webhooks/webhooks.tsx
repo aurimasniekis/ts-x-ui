@@ -4,6 +4,7 @@ import { Inbox, KeyRound, Pencil, Plus, RotateCcw, Send, Trash2, Webhook as Webh
 import { errorMessage, type Versioned } from '../api/client.js'
 import { useClient } from '../api/context.js'
 import { useAppMutation } from '../api/mutation.js'
+import { showUnlessLapsed } from '../api/session-lapse.js'
 import { flatPages } from '../api/query.js'
 import { Badge } from '../components/badge.js'
 import { Button } from '../components/button.js'
@@ -177,7 +178,7 @@ export function WebhookList({ columns: change, rowActions, renderDialog = (o) =>
     try {
       setOpen({ kind: 'form', webhook: await load(w.id) })
     } catch (e) {
-      announce(errorMessage(e), 'error')
+      showUnlessLapsed(e, () => announce(errorMessage(e), 'error'))
     }
   }
   // Closes a confirmation, but not the secret its action may have opened meanwhile.
