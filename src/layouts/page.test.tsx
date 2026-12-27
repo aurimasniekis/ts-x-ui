@@ -37,7 +37,7 @@ describe('DetailLayout', () => {
     )
     const column = screen.getByText('Facts').parentElement!
     expect(screen.getByText('History').parentElement).toBe(column)
-    expect(column).toHaveClass('flex', 'flex-col', 'gap-(--space-form)')
+    expect(column).toHaveClass('space-y-(--space-form)')
   })
 
   it('keeps the same gap in its aside', () => {
@@ -47,6 +47,6 @@ describe('DetailLayout', () => {
       </DetailLayout>,
     )
     expect(screen.getByText('Customer').parentElement).toHaveClass('flex', 'flex-col', 'gap-(--space-form)')
-    expect(screen.getByText('Facts').parentElement).toHaveClass('flex', 'flex-col', 'gap-(--space-form)')
+    expect(screen.getByText('Facts').parentElement).toHaveClass('space-y-(--space-form)')
   })
 })

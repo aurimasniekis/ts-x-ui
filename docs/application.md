@@ -209,7 +209,7 @@ marked on those addresses too. An address may be written encoded
 
 `DashboardLayout` takes a `toolbar` for buttons and filters, between the header and the metrics. Put it there and not beside `Page.Header` in `header`: the space under a header is inside it, so a toolbar placed after it touches the metrics.
 
-`DetailLayout` spaces its sections itself, so they need no wrapper. A section's own margin adds to that gap; give it none. Its aside has the same gap.
+`DetailLayout` spaces its sections itself, so they need no wrapper. A section's own bottom margin replaces that gap, and `Page.Section` keeps its larger one. Its aside has the same gap.
 
 `ResizablePanel` keeps its width under `saveAs` and is operated with the pointer
 or the arrow keys.

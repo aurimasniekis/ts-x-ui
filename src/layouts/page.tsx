@@ -175,7 +175,7 @@ export function DetailLayout({ header, children, aside, wide = true, className }
     <Page wide={wide} className={className}>
       {header}
       <div className={cn('grid grid-cols-1 gap-(--space-section)', aside && 'xl:grid-cols-[minmax(0,1fr)_20rem]')}>
-        <div className="flex min-w-0 flex-col gap-(--space-form)">{children}</div>
+        <div className="min-w-0 space-y-(--space-form)">{children}</div>
         {aside && <aside className="flex min-w-0 flex-col gap-(--space-form)">{aside}</aside>}
       </div>
     </Page>
