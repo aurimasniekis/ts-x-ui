@@ -15,7 +15,7 @@ export function TooltipBox({ className, ...props }: React.ComponentProps<typeof 
         collisionPadding={8}
         {...props}
         className={cn(
-          'z-[80] flex max-w-xs items-center gap-2 rounded-md bg-tooltip px-2 py-1 text-meta text-tooltip-text shadow-float data-[state=closed]:animate-fade-out data-[state=delayed-open]:animate-fade-in pointer-coarse:hidden',
+          'z-[80] flex max-w-[min(20rem,calc(100vw-1rem))] items-center gap-2 rounded-md bg-tooltip px-2 py-1 text-meta text-tooltip-text shadow-float data-[state=closed]:animate-fade-out data-[state=delayed-open]:animate-fade-in pointer-coarse:hidden',
           themed,
           className,
         )}

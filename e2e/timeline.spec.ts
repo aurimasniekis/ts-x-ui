@@ -123,6 +123,11 @@ test('the keyboard gets the text of an event, also after a scroll, and a pointer
   const name = () => page.evaluate(() => document.activeElement!.getAttribute('aria-label')!)
   await expect(tip).toContainText(await name())
   await expect(tip).toBeVisible()
+  // Not left in the view while its event is scrolled out of it.
+  await grid.evaluate((el) => el.scrollBy(3000, 0))
+  await expect(tip).toBeHidden()
+  await grid.evaluate((el) => el.scrollBy(-3000, 0))
+  await expect(tip).toBeVisible()
   // The view scrolls to a row far below, and the text goes with it.
   await page.keyboard.press('Control+End')
   await expect(tip).toContainText(await name())
@@ -139,6 +144,35 @@ test('the keyboard gets the text of an event, also after a scroll, and a pointer
   await grid.locator('[data-part=event]').first().click()
   await expect(tip).toHaveCount(0)
 })
+
+for (const [pointer, touch] of [['the mouse', false], ['touch', true]] as const) {
+  test.describe(`a row that opens as time passes, with ${pointer}`, () => {
+    test.use({ hasTouch: touch, isMobile: touch })
+    for (const [what, title] of [['a row below', 'Lunch'], ['the opened row', 'Supplier call']] as const) {
+      test(`keeps a click on an event of ${what}`, async ({ page }) => {
+        await page.goto('/components/timeline')
+        await page.getByRole('switch', { name: 'fixed' }).click()
+        const grid = rooms(page)
+        const press = (target: Locator) => (touch ? target.tap() : target.click())
+        const event = (name: string) => grid.getByRole('link', { name: new RegExp(`^${name},`) })
+        const toast = (name: string) => page.locator('[data-sonner-toast]').filter({ hasText: name })
+        const less = grid.getByRole('button', { name: /^Less of/ })
+        await press(event('Interview'))
+        await expect(toast('Interview')).toBeVisible()
+        await expect(less).toHaveCount(0)
+        // Now only another one of the row is on, which takes the one lane that is shown.
+        await page.clock.setFixedTime('2026-01-06T12:10:00Z')
+        await page.clock.runFor(30_000)
+        await expect(less).toBeVisible()
+        await press(event(title))
+        await expect(toast(title)).toBeVisible()
+        await expect(less).toBeVisible()
+        await press(less)
+        await expect(less).toHaveCount(0)
+      })
+    }
+  })
+}
 
 test('an event opens in a new tab with a middle click, and here with a plain one', async ({ page, context }) => {
   await page.goto('/components/timeline')

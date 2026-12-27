@@ -494,6 +494,24 @@ describe('the text of an event', () => {
     await act(async () => get('a at 3').blur())
     expect(tooltip()).toBeNull()
   })
+  it('takes the place of the browser’s own, also on a touch screen', async () => {
+    arrives(true)
+    view()
+    const name = get('a at 1').getAttribute('title')
+    await act(async () => get('a at 1').focus())
+    expect(get('a at 1')).not.toHaveAttribute('title')
+    expect(get('a at 1')).toHaveAttribute('aria-label', name)
+    // Unlike a Tooltip, which touch never opens.
+    expect(document.querySelector('[data-radix-popper-content-wrapper] > *')).toHaveClass('pointer-coarse:flex')
+  })
+  it('does not come back with an event that was removed', async () => {
+    arrives(true)
+    const { again } = view()
+    await act(async () => get('a at 1').focus())
+    await act(async () => again({ events: some.slice(1) }))
+    await act(async () => again({ events: some }))
+    expect(tooltip()).toBeNull()
+  })
   it('is left to the browser after a click', async () => {
     arrives(false)
     view()
@@ -541,13 +559,21 @@ describe('rows of one height', () => {
     expect(has('first')).toBe(false)
     expect(get('on')).toHaveAttribute('tabindex', '0')
   })
-  it('grows with time for the event that has the focus, until the focus leaves', async () => {
+  it('grows with time for the event that has the focus, and stays so when the focus leaves', async () => {
     view({ events: two, rowHeight: 34 })
     await act(async () => get('first').focus())
     await later()
     expect(height()).not.toBe('34px')
     expect(get('first')).toHaveFocus()
     await act(async () => get('first').blur())
+    expect(height()).not.toBe('34px')
+    expect(has('first')).toBe(true)
+  })
+  it('closes by "Less" while the event still has the focus', async () => {
+    view({ events: two, rowHeight: 34 })
+    await act(async () => get('first').focus())
+    await later()
+    fireEvent.click(screen.getByRole('button', { name: 'Less of Room a' }))
     expect(height()).toBe('34px')
   })
   it('closes by "Less" also when pressing it takes the focus from the event', async () => {

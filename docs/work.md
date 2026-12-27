@@ -140,7 +140,8 @@ names its `row`; with `to` it is a link.
 Events share a lane when one ends no later than the next starts; only those that
 overlap, or start together, get lanes of their own. A row grows by its lanes, or
 with `rowHeight` they share it: the rest is counted as "+2" in the head, and
-those on now are shown first.
+those on now are shown first. A row also opens when a refetch or the time
+hides the event with the focus, and stays open until "Less".
 
 **Short events.** An event is as wide as its time, and at least 24 px (44 px on a
 touch screen) where the next one of its lane leaves the room. Else it ends where
@@ -149,7 +150,7 @@ that one begins, down to a 3 px edge, which pushes the start of what follows by
 free room only; several in the last few pixels are 1 px each. So thin an event
 cannot all be told apart, but every one is still reached by keyboard. Its text is
 in a tooltip: under the pointer, and on an event that the keyboard brings the
-focus to, until Escape.
+focus to, until Escape (in a `Dialog` that Escape also closes the dialog).
 
 Watch your scale. [WCAG 2.5.8](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html)
 asks for pointer targets of 24 × 24 px. Events that touch do not meet its
@@ -171,7 +172,7 @@ loses the status.
   rows={rooms}
   events={bookings}
   range={calendar.range}
-  eventLabel={(event, own) => (event.free ? `${own}, free to move` : own)}
+  eventLabel={(event, own) => (event.free ? `${own}, time not taken` : own)}
 />
 ```
 

@@ -60,7 +60,8 @@ export interface TimelineViewProps extends Pick<CalendarOptions, 'timeZone' | 'h
    * Every row is this high, in pixels, for rows whose events normally do not
    * overlap. Overlapping events share the height while each stays easy to hit.
    * The rest is counted in the head of the row, and a click there shows it.
-   * Those on now are shown before the others.
+   * Those on now are shown before the others. A row also opens when a refetch or
+   * the time hides the event with the focus.
    * Without it rows grow with the events that overlap.
    */
   rowHeight?: number
@@ -122,7 +123,6 @@ interface Shared {
   onBlur: (e: React.FocusEvent<HTMLElement>) => void
   onHeadFocus: (e: React.FocusEvent<HTMLElement>, row: string) => void
   onHeadBlur: (e: React.FocusEvent<HTMLElement>) => void
-  onPressMore: (open: boolean) => void
   /** A click on the button of a row that is open or not. */
   onMore: (row: string, open: boolean) => void
   /** Closes the text of the event with the focus. */
@@ -193,8 +193,10 @@ function Grid({ part, ref, maxHeight = '44rem', rows, events, range: given, rowH
     return placed && { row, placed }
   }, [active, rows, layouts])
 
-  const openRow = held && current ? rows[current.row]!.id : undefined
-  const openLane = current?.placed.lane ?? 0
+  // A refetch or the clock can put the event with the focus among those that are not shown. Its row opens, and stays
+  // open: closing it when the focus leaves would move what a person is about to click.
+  const hiddenRow = held && current && current.placed.lane >= fit ? rows[current.row]!.id : undefined
+  if (hiddenRow !== undefined && !opened.has(hiddenRow)) setOpened(new Set(opened).add(hiddenRow))
   const sizes = React.useMemo(() => {
     const need = (r: TimelineRow, lines: number) => 12 + lines * 18 + (r.subtitle ? 16 : 0)
     return rows.map((row, i): RowSize => {
@@ -202,12 +204,11 @@ function Grid({ part, ref, maxHeight = '44rem', rows, events, range: given, rowH
       const grown = Math.max(Math.max(1, lanes) * size.lane + PAD, need(row, narrow ? 2 : 1))
       if (fixed === undefined) return { height: grown, lane: size.lane, lanes: Infinity, more: 0, open: false }
       const more = lanes > fit ? spans.filter((s) => s.lane >= fit).length : 0
-      // A refetch or the clock can put the event with the focus among those that are not shown.
-      const open = more > 0 && (opened.has(row.id) || (row.id === openRow && openLane >= fit))
+      const open = more > 0 && opened.has(row.id)
       if (open) return { height: Math.max(grown, fixed), lane: size.lane, lanes: Infinity, more, open }
       return { height: fixed, lane: (fixed - PAD) / Math.max(1, Math.min(lanes, fit)), lanes: fit, more, open }
     })
-  }, [rows, layouts, fixed, fit, size, narrow, opened, openRow, openLane])
+  }, [rows, layouts, fixed, fit, size, narrow, opened])
   const tops = React.useMemo(() => rowTops(sizes.map((s) => ({ lanes: 1, minHeight: s.height })), 0), [sizes])
   const total = tops.at(-1)!
 
@@ -427,14 +428,8 @@ function Grid({ part, ref, maxHeight = '44rem', rows, events, range: given, rowH
     }
     onSelectEvent?.(event)
   })
-  /** Whether the row was open when its button was pressed. Taking the focus from an event can close it before the click. */
-  const pressed = React.useRef<boolean>(undefined)
-  const onPressMore = useEvent((open: boolean) => {
-    pressed.current = open
-  })
   const onMore = useEvent((row: string, shown: boolean) => {
-    const open = !(pressed.current ?? shown)
-    pressed.current = undefined
+    const open = !shown
     // An event with the focus would open the row again.
     if (!open && active?.row === row) setActive(undefined)
     setOpened((all) => {
@@ -468,8 +463,8 @@ function Grid({ part, ref, maxHeight = '44rem', rows, events, range: given, rowH
     }
   }, [range, timeZone, prefs, timesOf, eventLabel])
   const shared = React.useMemo<Shared>(
-    () => ({ part, labelOf, timesOf, renderEvent, renderRowHead, onClick, onKeyDown, onFocus, onBlur, onHeadFocus, onHeadBlur, onPressMore, onMore, onDismiss, stop }),
-    [part, labelOf, timesOf, renderEvent, renderRowHead, onClick, onKeyDown, onFocus, onBlur, onHeadFocus, onHeadBlur, onPressMore, onMore, onDismiss],
+    () => ({ part, labelOf, timesOf, renderEvent, renderRowHead, onClick, onKeyDown, onFocus, onBlur, onHeadFocus, onHeadBlur, onMore, onDismiss, stop }),
+    [part, labelOf, timesOf, renderEvent, renderRowHead, onClick, onKeyDown, onFocus, onBlur, onHeadFocus, onHeadBlur, onMore, onDismiss],
   )
 
   const ticks = React.useMemo(() => timelineTicks(range, hourWidth, prefs), [range, hourWidth, prefs])
@@ -658,7 +653,7 @@ interface RowProps {
 }
 
 const Row = React.memo(function Row({ row, index, count: all, layout, size, top, left, width, head, pinned, tip, selected, shared }: RowProps) {
-  const { part, renderRowHead, onHeadFocus, onHeadBlur, onPressMore, onMore } = shared
+  const { part, renderRowHead, onHeadFocus, onHeadBlur, onMore } = shared
   const { height, more, open } = size
   const events = inView(layout, left, width).filter((s) => s.lane < size.lanes)
   // At its place in the order, so that React does not move the element with the focus.
@@ -695,7 +690,6 @@ const Row = React.memo(function Row({ row, index, count: all, layout, size, top,
             type: 'button',
             'aria-expanded': open,
             'aria-label': open ? `Less of ${row.title}` : `+${more} more in ${row.title}`,
-            onMouseDown: () => onPressMore(open),
             onClick: () => onMore(row.id, open),
             className: 'tabular relative inline-flex h-6 min-w-6 shrink-0 items-center justify-center rounded-sm bg-surface-hover px-1 text-[11.5px] text-secondary -outline-offset-1 hover:text-primary pointer-coarse:h-11 pointer-coarse:min-w-11',
           },
@@ -741,8 +735,8 @@ const Event = React.memo(function Event({ row, placed, top, height, head, stop, 
       'aria-label': label,
       // Also says for a link that it is the open event, and not the page.
       'aria-current': selected ? 'true' : undefined,
-      // Short events have no room for their title.
-      title: label,
+      // Short events have no room for their title. Not beside our own tooltip, or a pointer gets both.
+      title: tip ? undefined : label,
       onClick: (e: React.MouseEvent<HTMLElement>) => onClick(e, event),
       onKeyDown: (e: React.KeyboardEvent<HTMLElement>) => onKeyDown(e, at),
       onFocus: (e: React.FocusEvent<HTMLElement>) => onFocus(e, at),

@@ -42,6 +42,7 @@ below 1.0, a minor version can break things; such changes are marked.
 
 ### Fixed
 
+- A long tooltip no longer goes off the right edge of a 320 px screen.
 - **A dialog or drawer opened from a menu** gives the focus back to the menu's
   button when it closes, instead of leaving it on the page. The same holds for
   any one that is opened by state, without a `Trigger`, also from a popover or
