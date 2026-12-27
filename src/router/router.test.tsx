@@ -1,7 +1,7 @@
-import { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } from '@tanstack/react-router'
-import { act, render, screen, within } from '@testing-library/react'
+import { createBrowserHistory, createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } from '@tanstack/react-router'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AppShell } from '../layouts/index.js'
 import { PageHeader } from '../layouts/page.js'
 import { isActive, NavLink, UnsavedChangesGuard, type Navigation } from '../navigation/index.js'
@@ -46,6 +46,63 @@ it('asks before unsaved changes are left', async () => {
 
 // Scroll restoration calls it; jsdom only says that it cannot.
 window.scrollTo = () => {}
+
+describe('"Stay" after the browser\'s Back', () => {
+  afterEach(() => window.history.replaceState(null, '', '/'))
+
+  /** A form with unsaved changes, opened from another page, in the browser's own history. */
+  async function form() {
+    window.history.replaceState(null, '', '/')
+    const root = createRootRoute({ component: () => <Outlet /> })
+    const page = (path: string, component: () => React.ReactNode) => createRoute({ getParentRoute: () => root, path, component })
+    const history = createBrowserHistory()
+    const router = createRouter({
+      ...routerDefaults,
+      routeTree: root.addChildren([
+        page('/', () => <NavLink to="/form">Edit</NavLink>),
+        page('/form', () => (
+          <>
+            <UnsavedChangesGuard when />
+            <input aria-label="Name" />
+          </>
+        )),
+      ]),
+      history,
+    })
+    const view = render(<RouterProvider router={router as never} />)
+    await userEvent.click(await screen.findByRole('link', { name: 'Edit' }))
+    const field = await screen.findByRole('textbox', { name: 'Name' })
+    field.focus()
+    return {
+      field,
+      done: () => {
+        view.unmount()
+        history.destroy()
+      },
+    }
+  }
+
+  const back = () => act(() => window.history.back())
+  const closed = () => waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+  const stay = [
+    ['the button', () => userEvent.click(screen.getByRole('button', { name: 'Stay' }))],
+    ['Escape', () => userEvent.keyboard('{Escape}')],
+  ] as const
+
+  it.each(stay)('returns the focus to the field, without scrolling (%s)', async (_, answer) => {
+    const { field, done } = await form()
+    await back()
+    await screen.findByRole('alertdialog')
+    expect(location.pathname).toBe('/')
+    const focus = vi.spyOn(field, 'focus')
+    await answer()
+    await closed()
+    await waitFor(() => expect(location.pathname).toBe('/form'))
+    await waitFor(() => expect(document.activeElement).toBe(field))
+    expect(focus).toHaveBeenLastCalledWith({ preventScroll: true })
+    done()
+  })
+})
 
 /** A router with real pages, and `links` outside them so they stay while the address changes. */
 async function site(links: React.ReactNode) {

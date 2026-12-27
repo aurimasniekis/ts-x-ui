@@ -76,7 +76,9 @@ page is not scrolled to it.
 
 It returns there also when only the query or the hash of the address has changed
 meanwhile. After a change of the path, also a path that a router keeps in the
-hash (`#/…`), the focus is left where the browser puts it.
+hash (`#/…`), the focus is left where the browser puts it. "Stay" after the
+browser's Back or Forward is not such a change: with `RouterNavigation`, the
+focus returns once the address is back.
 
 When that element is gone with its row (`<tr>` or `<li>`), such as the row that
 was just deleted, the focus moves to the control at the same position of the
@@ -118,8 +120,6 @@ Limits:
 - Two questions one after the other, such as the password and then the code,
   lose the place after the second.
 - A button that is disabled while its request runs does not get the focus back.
-- After browser Back, "Stay" in `UnsavedChangesGuard` does not get the focus
-  back: the address has already changed when the dialog opens.
 
 To send it elsewhere, take over:
 
