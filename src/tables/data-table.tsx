@@ -251,10 +251,10 @@ function Grid<T extends RowData>({ p, t, part, below, actionsOf }: GridProps<T>)
   const expandable = !!renderExpanded || t.rows.some((r) => r.getCanExpand())
   const before = (t.selection.enabled ? 1 : 0) + (expandable ? 1 : 0)
   // Room that was left empty when the widths were saved. Anything else that is stored there is ignored.
-  const kept = t.layout.value.gap
-  const gap = sized && typeof kept === 'number' && kept > 0 && Number.isFinite(kept) ? kept : 0
+  const kept = t.layout.value.spareWidth
+  const spare = sized && typeof kept === 'number' && kept > 0 && Number.isFinite(kept) ? kept : 0
   const [wider, setWider] = React.useState(false)
-  const span = visible.length + before + (p.rowActions ? 1 : 0) + (gap ? 1 : 0)
+  const span = visible.length + before + (p.rowActions ? 1 : 0) + (spare ? 1 : 0)
 
   // Pinned columns stick at the sum of the widths before them, which only the browser knows.
   const { start, end } = t.layout.pinned
@@ -376,8 +376,8 @@ function Grid<T extends RowData>({ p, t, part, below, actionsOf }: GridProps<T>)
   // spreads the rest over the columns and the empty cell alike.
   React.useLayoutEffect(() => {
     const el = scroll.current
-    if (!gap || !el) return
-    const measure = () => setWider(roomBeside(visible.map(askedWidth)) > gap + visible.length)
+    if (!spare || !el) return
+    const measure = () => setWider(roomBeside(visible.map(askedWidth)) > spare + visible.length)
     measure()
     if (typeof ResizeObserver === 'undefined') return
     const ro = new ResizeObserver(measure)
@@ -395,11 +395,11 @@ function Grid<T extends RowData>({ p, t, part, below, actionsOf }: GridProps<T>)
     // Room that the browser would spread over the columns would change this one
     // again, so it is saved as empty room. Widths are measured in whole px, which
     // alone can leave a px or so per column when nothing was narrowed.
-    t.layout.resize(widths, room > (narrower || gap ? 0 : visible.length) ? room : 0)
+    t.layout.resize(widths, room > (narrower || spare ? 0 : visible.length) ? room : 0)
   }
   // Before the last columns if those are pinned to the end, so that they stay there.
-  const gapAt = visible.findLastIndex((c) => !end.includes(c.id)) + 1
-  const withGap = (cells: React.ReactNode[], filler: React.ReactNode) => (gap ? cells.toSpliced(gapAt, 0, filler) : cells)
+  const spareAt = visible.findLastIndex((c) => !end.includes(c.id)) + 1
+  const withSpare = (cells: React.ReactNode[], filler: React.ReactNode) => (spare ? cells.toSpliced(spareAt, 0, filler) : cells)
   const cellClass = (c: Column<T>) => cn(alignment[c.align ?? 'left'], c.from && hiddenBelow[c.from], c.className)
   const narrow = 'w-px whitespace-nowrap'
   // No transition: with reduced motion every property gets one of 1 ms, and a width that is measured
@@ -497,7 +497,7 @@ function Grid<T extends RowData>({ p, t, part, below, actionsOf }: GridProps<T>)
                   <span className="sr-only">Details</span>
                 </th>
               )}
-              {withGap(visible.map(header), <td key="#gap" aria-hidden="true" data-gap="" style={{ width: wider ? gap : undefined }} className={cn(headBase, 'px-0')} />)}
+              {withSpare(visible.map(header), <td key="#spare" aria-hidden="true" data-spare="" style={{ width: wider ? spare : undefined }} className={cn(headBase, 'px-0')} />)}
               {p.rowActions && (
                 <th ref={setHead('#actions')} scope="col" style={{ width: ACTIONS_WIDTH, ...sticky('#actions').style }} className={cn(headBase, narrow, end.length > 0 && 'sticky z-[6]')}>
                   <span className="sr-only">Actions</span>
@@ -514,13 +514,13 @@ function Grid<T extends RowData>({ p, t, part, below, actionsOf }: GridProps<T>)
               ? Array.from({ length: p.loadingRows ?? 6 }, (_, i) => (
                   <tr key={i}>
                     {before > 0 && <td colSpan={before} className={cellPadding} />}
-                    {withGap(
+                    {withSpare(
                       visible.map((c) => (
                         <td key={c.id} className={cn(cellPadding, 'h-(--table-row-height)', cellClass(c))}>
                           <Skeleton className="h-3 w-3/5" />
                         </td>
                       )),
-                      <td key="#gap" aria-hidden="true" className={cn(cellPadding, 'px-0')} />,
+                      <td key="#spare" aria-hidden="true" className={cn(cellPadding, 'px-0')} />,
                     )}
                     {p.rowActions && <td className={cellPadding} />}
                   </tr>
@@ -562,12 +562,12 @@ function Grid<T extends RowData>({ p, t, part, below, actionsOf }: GridProps<T>)
                         )}
                       </td>
                     ) : null,
-                    ...withGap(
+                    ...withSpare(
                       visible.map((c) => {
                         const pin = sticky(c.id)
                         return part('cell', c.rowHeader ? 'th' : 'td', { key: c.id, scope: c.rowHeader ? 'row' : undefined, 'data-column': c.id, style: pin.style, className: cn(cellBase, c.rowHeader && 'text-left font-normal', cellClass(c), pin.className, sized && 'truncate') }, c.cell(r.original))
                       }),
-                      <td key="#gap" aria-hidden="true" className={cn(cellBase, 'px-0')} />,
+                      <td key="#spare" aria-hidden="true" className={cn(cellBase, 'px-0')} />,
                     ),
                     p.rowActions ? (
                       <td className={cn(cellBase, 'text-right', sticky('#actions').className)} style={sticky('#actions').style}>
@@ -604,11 +604,11 @@ function Grid<T extends RowData>({ p, t, part, below, actionsOf }: GridProps<T>)
                 { className: 'sticky bottom-0 z-10' },
                 <tr>
                   {before > 0 && <td colSpan={before} className="border-t border-default bg-table-header" />}
-                  {withGap(
+                  {withSpare(
                     visible.map((c) =>
                       part('footerCell', 'td', { key: c.id, className: cn('h-(--table-row-height) border-t border-default bg-table-header px-(--table-cell-x) font-medium text-primary tabular', cellClass(c)) }, aggregate(c, t.matching())),
                     ),
-                    <td key="#gap" aria-hidden="true" className="border-t border-default bg-table-header" />,
+                    <td key="#spare" aria-hidden="true" className="border-t border-default bg-table-header" />,
                   )}
                   {p.rowActions && <td className="border-t border-default bg-table-header" />}
                 </tr>,

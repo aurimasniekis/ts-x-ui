@@ -292,8 +292,8 @@ export function useDataTable<T extends RowData>(o: DataTableOptions<T>) {
       },
       pin: (id: string, side: 'start' | 'end' | false) => setLayout({ pinned: { ...layout.pinned, [id]: side } }),
       pinned: pinning,
-      resize: (widths: Record<string, number>, gap?: number) => setLayout({ widths: { ...layout.widths, ...widths }, ...(gap !== undefined && { gap: gap || undefined }) }),
-      reset: () => setLayout({ ...EMPTY, gap: undefined, ...o.defaultLayout }),
+      resize: (widths: Record<string, number>, spareWidth?: number) => setLayout({ widths: { ...layout.widths, ...widths }, ...(spareWidth !== undefined && { spareWidth: spareWidth || undefined }) }),
+      reset: () => setLayout({ ...EMPTY, spareWidth: undefined, ...o.defaultLayout }),
     },
   }
 }

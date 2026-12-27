@@ -68,7 +68,7 @@ export interface ColumnLayout {
    * the end that are pinned there), and that is not spread over the columns. In
    * a wider area the columns and this room grow together.
    */
-  gap?: number
+  spareWidth?: number
   pinned: Record<string, 'start' | 'end' | false>
 }
 

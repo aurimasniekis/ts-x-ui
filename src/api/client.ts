@@ -160,9 +160,16 @@ export interface BaseClient {
    * with a renewed token, whoever is signed in by then.
    */
   setCSRFToken: (token: string | undefined, userId?: string) => void
-  /** Whom the page shows. AuthProvider says so; a change made for one user fails with `user_changed` for another. */
+  /**
+   * Whom the page shows: a change made for one user fails with `user_changed`
+   * for another. AuthProvider uses it; an application needs it only for a client
+   * of its own.
+   */
   setSessionUser?: (userId: string | undefined) => void
-  /** Called when a change was refused because somebody else is signed in. */
+  /**
+   * Called when a change was refused because somebody else is signed in.
+   * AuthProvider uses it; an application needs it only for a client of its own.
+   */
   onUserChanged?: (listener: () => void) => () => void
   /** Sends a file or form, with progress from 0 to 1. */
   upload: <T>(path: string, body: Blob | FormData, o?: { method?: string; onProgress?: (share: number) => void; signal?: AbortSignal; headers?: Record<string, string> }) => Promise<T>
