@@ -65,6 +65,21 @@ Handlers in `slotProps`, on compound parts and on `asChild` children are called
 `composeHandlers`, `composeRefs` and `mergeProps` in `/hooks` do the same for
 your components.
 
+## Where the focus goes
+
+When a `Dialog` or `Drawer` closes, the focus returns to what had it when it
+opened, with or without a `Trigger`. For an item of a `DropdownMenu` that is
+the button of the menu, and for a `ContextMenu` what had the focus when it
+opened. When that element is gone, such as the row that was just deleted, the
+focus moves to the same control of the next row, or of the one before. To send
+it elsewhere, take over:
+
+```tsx
+<Dialog.Content title="Upload" onCloseAutoFocus={(e) => { e.preventDefault(); search.current?.focus() }} />
+```
+
+The title and description stay as they were while the dialog fades out.
+
 ## Another element
 
 `asChild` gives the look and behaviour to the child:

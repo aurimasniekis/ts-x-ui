@@ -6,7 +6,7 @@ import { useOverlayEscape } from '../core/overlay-stack.js'
 import { usePortalContainer } from '../theme/context.js'
 import { splitParts, useComponentProps, useParts, type Customizable } from '../theme/parts.js'
 import { Button, IconButton } from './button.js'
-import { OverlayContext, useOverlayRoot, type OverlayRootProps } from './overlay-root.js'
+import { OverlayContext, useOverlayRoot, useReturnFocus, WhileOpen, type OverlayRootProps } from './overlay-root.js'
 
 function DialogRoot({ children, ...props }: OverlayRootProps) {
   const state = useOverlayRoot(props)
@@ -48,6 +48,7 @@ export function DialogContent(given: DialogContentProps) {
   const { open, setOpen } = React.useContext(OverlayContext)
   const container = usePortalContainer()
   useOverlayEscape(open, () => dismissible && setOpen(false))
+  const returnFocus = useReturnFocus(rest)
   return (
     <D.Portal container={container}>
       {part('overlay', D.Overlay, { className: 'fixed inset-0 z-50 bg-scrim data-[state=closed]:animate-fade-out data-[state=open]:animate-fade-in' })}
@@ -57,6 +58,7 @@ export function DialogContent(given: DialogContentProps) {
         {
           ...(description ? {} : { 'aria-describedby': undefined }),
           ...rest,
+          ...returnFocus,
           onEscapeKeyDown: (e: KeyboardEvent) => {
             onEscapeKeyDown?.(e)
             e.preventDefault() // core/overlay-stack closes the topmost overlay
@@ -73,20 +75,22 @@ export function DialogContent(given: DialogContentProps) {
             sizes[size],
           ),
         },
-        bare ? (
-          <D.Title className="sr-only">{title}</D.Title>
-        ) : (
-          part(
-            'header',
-            'div',
-            { className: 'flex items-start justify-between gap-3 px-5 pt-5 pb-3' },
-            <div key="text" className="min-w-0">
-              {part('title', D.Title, { className: 'text-[15px] leading-6 font-semibold tracking-[-0.01em] text-primary' }, title)}
-              {description ? part('description', D.Description, { className: 'mt-1 text-[13px] leading-5 text-muted' }, description) : null}
-            </div>,
-            dismissible ? <D.Close key="close" asChild>{part('close', IconButton, { label: closeLabel, icon: <X />, size: 'icon-sm', className: '-mt-1 -mr-1.5', tooltip: false })}</D.Close> : null,
-          )
-        ),
+        <WhileOpen open={open}>
+          {bare ? (
+            <D.Title className="sr-only">{title}</D.Title>
+          ) : (
+            part(
+              'header',
+              'div',
+              { className: 'flex items-start justify-between gap-3 px-5 pt-5 pb-3' },
+              <div key="text" className="min-w-0">
+                {part('title', D.Title, { className: 'text-[15px] leading-6 font-semibold tracking-[-0.01em] text-primary' }, title)}
+                {description ? part('description', D.Description, { className: 'mt-1 text-[13px] leading-5 text-muted' }, description) : null}
+              </div>,
+              dismissible ? <D.Close key="close" asChild>{part('close', IconButton, { label: closeLabel, icon: <X />, size: 'icon-sm', className: '-mt-1 -mr-1.5', tooltip: false })}</D.Close> : null,
+            )
+          )}
+        </WhileOpen>,
         part('body', 'div', { className: cn('min-h-0 flex-1 overflow-y-auto px-5', bare ? 'py-5' : 'pb-5') }, children),
         footer ? part('footer', DialogFooter, { className: 'mt-0 border-t border-subtle px-5 py-3.5' }, footer) : null,
       )}

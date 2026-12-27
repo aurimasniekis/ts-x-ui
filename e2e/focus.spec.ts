@@ -1,0 +1,75 @@
+import type { Page } from '@playwright/test'
+import { expect, test } from './helpers'
+
+// The focus comes back after a dialog that was opened from a menu.
+
+const actions = (page: Page, name: string) => page.getByRole('button', { name: `Actions for ${name}` })
+
+/** Opens the dialog of a row's action with the keyboard alone. */
+async function ask(page: Page, name: string, action: string) {
+  await page.goto('/screens/users')
+  await actions(page, name).press('Enter')
+  await page.getByRole('menuitem', { name: action }).press('Enter')
+  await expect(page.getByRole('alertdialog')).toBeVisible()
+}
+
+/** Keeps every name the dialog has from now until it is gone. */
+const watchName = (page: Page) =>
+  page.evaluate(() => {
+    const names: string[] = []
+    Object.assign(window, { dialogNames: names })
+    const read = () => {
+      const dialog = document.querySelector('[role=alertdialog]')
+      const id = dialog?.getAttribute('aria-labelledby')
+      if (id) names.push(document.getElementById(id)?.textContent ?? '')
+    }
+    read()
+    new MutationObserver(read).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true })
+  })
+const names = (page: Page) => page.evaluate(() => [...new Set((window as unknown as { dialogNames: string[] }).dialogNames)])
+
+for (const how of ['Escape', 'Cancel'] as const)
+  test(`${how} returns the focus to the button of the menu`, async ({ page }) => {
+    await ask(page, 'Bob', 'Delete')
+    // The fade takes time only without reduced motion.
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await watchName(page)
+    if (how === 'Escape') await page.keyboard.press('Escape')
+    else await page.getByRole('button', { name: 'Cancel' }).press('Enter')
+    await expect(page.getByRole('alertdialog')).toHaveCount(0)
+    await expect(actions(page, 'Bob')).toBeFocused()
+    expect(await names(page)).toEqual(['Delete Bob?'])
+  })
+
+test('an action that keeps the row returns to its button', async ({ page }) => {
+  await ask(page, 'Bob', 'Disable')
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await watchName(page)
+  await page.getByRole('button', { name: 'Disable' }).press('Enter')
+  await expect(page.getByRole('alertdialog')).toHaveCount(0)
+  await expect(actions(page, 'Bob')).toBeFocused()
+  expect(await names(page)).toEqual(['Disable Bob?'])
+})
+
+test('when the row is gone the focus moves to the next one', async ({ page }) => {
+  await ask(page, 'Bob', 'Delete')
+  await page.getByRole('button', { name: 'Delete user' }).press('Enter')
+  await expect(page.getByRole('alertdialog')).toHaveCount(0)
+  await expect(actions(page, 'Bob')).toHaveCount(0)
+  await expect(actions(page, 'Carol')).toBeFocused()
+})
+
+test('when the last row is gone the focus moves to the one before', async ({ page }) => {
+  await ask(page, 'Carol', 'Delete')
+  await page.getByRole('button', { name: 'Delete user' }).press('Enter')
+  await expect(actions(page, 'Carol')).toHaveCount(0)
+  await expect(actions(page, 'Bob')).toBeFocused()
+})
+
+test('it works on a phone, where rows are cards', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await ask(page, 'Bob', 'Delete')
+  await page.getByRole('button', { name: 'Delete user' }).press('Enter')
+  await expect(actions(page, 'Bob')).toHaveCount(0)
+  await expect(actions(page, 'Carol')).toBeFocused()
+})

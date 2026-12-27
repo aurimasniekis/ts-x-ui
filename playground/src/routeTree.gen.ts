@@ -20,6 +20,7 @@ import { Route as ScreensFrameRouteImport } from './routes/screens.frame'
 import { Route as ScreensLoginRouteImport } from './routes/screens.login'
 import { Route as ScreensNarrowRouteImport } from './routes/screens.narrow'
 import { Route as ScreensStorageRouteImport } from './routes/screens.storage'
+import { Route as ScreensUsersRouteImport } from './routes/screens.users'
 import { Route as SettingsAppearanceRouteImport } from './routes/settings.appearance'
 import { Route as SettingsStorageRouteImport } from './routes/settings.storage'
 import { Route as SettingsTerraformRouteImport } from './routes/settings.terraform'
@@ -79,6 +80,11 @@ const ScreensStorageRoute = ScreensStorageRouteImport.update({
   path: '/screens/storage',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ScreensUsersRoute = ScreensUsersRouteImport.update({
+  id: '/screens/users',
+  path: '/screens/users',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SettingsAppearanceRoute = SettingsAppearanceRouteImport.update({
   id: '/appearance',
   path: '/appearance',
@@ -106,6 +112,7 @@ export interface FileRoutesByFullPath {
   '/screens/login': typeof ScreensLoginRoute
   '/screens/narrow': typeof ScreensNarrowRoute
   '/screens/storage': typeof ScreensStorageRoute
+  '/screens/users': typeof ScreensUsersRoute
   '/settings/appearance': typeof SettingsAppearanceRoute
   '/settings/storage': typeof SettingsStorageRoute
   '/settings/terraform': typeof SettingsTerraformRoute
@@ -122,6 +129,7 @@ export interface FileRoutesByTo {
   '/screens/login': typeof ScreensLoginRoute
   '/screens/narrow': typeof ScreensNarrowRoute
   '/screens/storage': typeof ScreensStorageRoute
+  '/screens/users': typeof ScreensUsersRoute
   '/settings/appearance': typeof SettingsAppearanceRoute
   '/settings/storage': typeof SettingsStorageRoute
   '/settings/terraform': typeof SettingsTerraformRoute
@@ -139,6 +147,7 @@ export interface FileRoutesById {
   '/screens/login': typeof ScreensLoginRoute
   '/screens/narrow': typeof ScreensNarrowRoute
   '/screens/storage': typeof ScreensStorageRoute
+  '/screens/users': typeof ScreensUsersRoute
   '/settings/appearance': typeof SettingsAppearanceRoute
   '/settings/storage': typeof SettingsStorageRoute
   '/settings/terraform': typeof SettingsTerraformRoute
@@ -157,6 +166,7 @@ export interface FileRouteTypes {
     | '/screens/login'
     | '/screens/narrow'
     | '/screens/storage'
+    | '/screens/users'
     | '/settings/appearance'
     | '/settings/storage'
     | '/settings/terraform'
@@ -173,6 +183,7 @@ export interface FileRouteTypes {
     | '/screens/login'
     | '/screens/narrow'
     | '/screens/storage'
+    | '/screens/users'
     | '/settings/appearance'
     | '/settings/storage'
     | '/settings/terraform'
@@ -189,6 +200,7 @@ export interface FileRouteTypes {
     | '/screens/login'
     | '/screens/narrow'
     | '/screens/storage'
+    | '/screens/users'
     | '/settings/appearance'
     | '/settings/storage'
     | '/settings/terraform'
@@ -206,6 +218,7 @@ export interface RootRouteChildren {
   ScreensLoginRoute: typeof ScreensLoginRoute
   ScreensNarrowRoute: typeof ScreensNarrowRoute
   ScreensStorageRoute: typeof ScreensStorageRoute
+  ScreensUsersRoute: typeof ScreensUsersRoute
   ComponentsIndexRoute: typeof ComponentsIndexRoute
 }
 
@@ -288,6 +301,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ScreensStorageRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/screens/users': {
+      id: '/screens/users'
+      path: '/screens/users'
+      fullPath: '/screens/users'
+      preLoaderRoute: typeof ScreensUsersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/settings/appearance': {
       id: '/settings/appearance'
       path: '/appearance'
@@ -339,6 +359,7 @@ const rootRouteChildren: RootRouteChildren = {
   ScreensLoginRoute: ScreensLoginRoute,
   ScreensNarrowRoute: ScreensNarrowRoute,
   ScreensStorageRoute: ScreensStorageRoute,
+  ScreensUsersRoute: ScreensUsersRoute,
   ComponentsIndexRoute: ComponentsIndexRoute,
 }
 export const routeTree = rootRouteImport

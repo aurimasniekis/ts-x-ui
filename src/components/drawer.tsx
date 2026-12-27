@@ -7,7 +7,7 @@ import { cn } from '../core/cn.js'
 import { usePortalContainer } from '../theme/context.js'
 import { splitParts, useComponentProps, useParts, type Customizable } from '../theme/parts.js'
 import { IconButton } from './button.js'
-import { OverlayContext, useOverlayRoot, type OverlayRootProps } from './overlay-root.js'
+import { OverlayContext, useOverlayRoot, useReturnFocus, WhileOpen, type OverlayRootProps } from './overlay-root.js'
 
 /**
  * Drawer (also exported as Sheet) is one responsive drawer: a 400 px panel from the right on desktop,
@@ -58,6 +58,7 @@ export function DrawerContent(given: DrawerContentProps) {
   const contentRef = React.useRef<HTMLDivElement>(null)
   const drag = React.useRef<{ y0: number; y: number; t: number; v: number } | null>(null)
   useOverlayEscape(open, () => setOpen(false))
+  const returnFocus = useReturnFocus(props)
 
   const onPointerDown = (e: React.PointerEvent) => {
     if (!mobile || e.button !== 0) return
@@ -104,6 +105,7 @@ export function DrawerContent(given: DrawerContentProps) {
         {
           ...(description ? {} : { 'aria-describedby': undefined }),
           ...props,
+          ...returnFocus,
           ref: contentRef,
           onEscapeKeyDown: (e: KeyboardEvent) => e.preventDefault(),
           style: mobile ? undefined : { width: `min(${typeof width === 'number' ? `${width}px` : width}, 100vw)` },
@@ -116,26 +118,28 @@ export function DrawerContent(given: DrawerContentProps) {
         },
         <div key="top" className={cn('shrink-0', mobile && 'touch-none select-none')} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}>
           {mobile && part('handle', 'div', { className: 'flex justify-center pt-2 pb-1', 'aria-hidden': true }, <span className="h-1 w-9 rounded-full bg-strong" />)}
-          {bare ? (
-            <D.Title className="sr-only">{title}</D.Title>
-          ) : (
-            part(
-              'header',
-              'div',
-              { className: cn('flex items-start gap-3 px-5 pb-3', mobile ? 'pt-2' : 'pt-5') },
-              leading ? <div className="mt-0.5 shrink-0">{leading}</div> : null,
-              <div className="min-w-0 flex-1">
-                {part('title', D.Title, { className: 'text-[15px] leading-6 font-semibold tracking-[-0.01em] text-primary' }, title)}
-                {description ? part('description', D.Description, { className: 'mt-0.5 text-[13px] leading-5 text-muted' }, description) : null}
-              </div>,
-              <div className="-mt-1 -mr-1.5 flex shrink-0 items-center gap-1">
-                {actions}
-                <D.Close asChild>
-                  <IconButton label="Close" icon={<X />} size="icon-sm" tooltip={false} />
-                </D.Close>
-              </div>,
-            )
-          )}
+          <WhileOpen open={open}>
+            {bare ? (
+              <D.Title className="sr-only">{title}</D.Title>
+            ) : (
+              part(
+                'header',
+                'div',
+                { className: cn('flex items-start gap-3 px-5 pb-3', mobile ? 'pt-2' : 'pt-5') },
+                leading ? <div className="mt-0.5 shrink-0">{leading}</div> : null,
+                <div className="min-w-0 flex-1">
+                  {part('title', D.Title, { className: 'text-[15px] leading-6 font-semibold tracking-[-0.01em] text-primary' }, title)}
+                  {description ? part('description', D.Description, { className: 'mt-0.5 text-[13px] leading-5 text-muted' }, description) : null}
+                </div>,
+                <div className="-mt-1 -mr-1.5 flex shrink-0 items-center gap-1">
+                  {actions}
+                  <D.Close asChild>
+                    <IconButton label="Close" icon={<X />} size="icon-sm" tooltip={false} />
+                  </D.Close>
+                </div>,
+              )
+            )}
+          </WhileOpen>
         </div>,
         part('body', 'div', { className: 'min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-5' }, children),
         footer
