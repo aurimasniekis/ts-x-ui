@@ -54,7 +54,7 @@ export function PageHeader(given: PageHeaderProps) {
     { className: 'pt-4 pb-4 md:pt-(--space-page-top) md:pb-6' },
     mobile ? <CompactTitle key="compact" title={title} target={titleRef} /> : null,
     back ? (
-      <NavLink key="back" to={back.to} className="mb-1 -ml-1.5 inline-flex h-9 items-center gap-0.5 rounded-md pr-2 text-[15px] text-accent-fg md:hidden">
+      <NavLink key="back" to={back.to} exact className="mb-1 -ml-1.5 inline-flex h-9 items-center gap-0.5 rounded-md pr-2 text-[15px] text-accent-fg md:hidden">
         <ChevronLeft className="size-5" strokeWidth={2} aria-hidden="true" />
         {back.label}
       </NavLink>
