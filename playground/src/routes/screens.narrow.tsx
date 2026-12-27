@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { Card, CheckboxGroup, Field, Input, KVList, RadioGroup, TimeZoneNote } from '@aurimasniekis/ts-x-ui'
+import { Button, Card, CheckboxGroup, Field, Input, KVList, RadioGroup, TimeZoneNote } from '@aurimasniekis/ts-x-ui'
 import { ApiProvider } from '@aurimasniekis/ts-x-ui/api'
 import { AuthProvider, MyPermissions, ProfileCard } from '@aurimasniekis/ts-x-ui/auth'
 import { Heatmap } from '@aurimasniekis/ts-x-ui/charts'
@@ -30,7 +30,7 @@ mock('GET /auth/me', () => ({ authenticated: true, limited: false, user: { id: '
 mock('GET /auth/tokens', () => [{ id: '1', name: long, hint: 'a1b2', permissions: null, created_at: '2026-01-01T00:00:00Z', expires_at: null, last_used_at: null }])
 mock('GET /event-types', () => ({ items: [{ name: `${long}.created`, description: long }] }))
 
-type Show = 'layouts' | 'fields' | 'settings' | 'user' | 'token' | 'webhook' | 'shortcuts' | 'heatmap' | 'note'
+type Show = 'layouts' | 'spacing' | 'fields' | 'settings' | 'user' | 'token' | 'webhook' | 'shortcuts' | 'heatmap' | 'note'
 
 export const Route = createFileRoute('/screens/narrow')({
   validateSearch: (s: Record<string, unknown>): { show?: Show } => ({ show: s.show as Show | undefined }),
@@ -41,6 +41,7 @@ export const Route = createFileRoute('/screens/narrow')({
         <AccessProvider value={{ grants: [{ object: '*', action: '*' }], features: {} }}>
           <AuthProvider>
             {show === 'layouts' && <Layouts />}
+            {show === 'spacing' && <Spacing />}
             {show === 'fields' && <Fields />}
             {show === 'settings' && <Settings />}
             {show === 'user' && <UserDialog onClose={() => {}} />}
@@ -73,6 +74,32 @@ function Layouts() {
         <Text title="Two" />
       </DashboardLayout>
     </>
+  )
+}
+
+/** The space between the children of a detail page: a wrapper, a loose button, sections and cards. */
+function Spacing() {
+  return (
+    <DetailLayout header={<Page.Header title="Spacing" />}>
+      <div className="mx-auto max-w-lg">
+        <Card title="Centred">
+          <p>Inside one wrapper.</p>
+        </Card>
+      </div>
+      <Button>Loose</Button>
+      <Page.Section title="First section">
+        <p>Text.</p>
+      </Page.Section>
+      <Page.Section title="Second section">
+        <p>Text.</p>
+      </Page.Section>
+      <Card title="Card one" data-testid="card-one">
+        <p>Text.</p>
+      </Card>
+      <Card title="Card two" data-testid="card-two">
+        <p>Text.</p>
+      </Card>
+    </DetailLayout>
   )
 }
 
