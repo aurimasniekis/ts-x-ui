@@ -129,12 +129,17 @@ place of an event; `timeZone=""` is always the browser's.
 
 - **A value nobody edits stays as it is**, with its seconds, also when it is the
   second of two equal times at the end of summer time.
+- **Seconds** are shown when `step` asks for them, such as `step={1}`; a step
+  below one second shows the fractions too. Without one the field has minutes.
 - **A typed time that exists twice** is the first of the two. The text below the
   field tells them apart, such as `EEST` and `EET`.
 - **A typed time that summer time skips** moves forward, 03:30 to 04:30.
   `onValueChange` gets the moved time at once; the field shows it when it is left,
-  or when Enter or a shortcut with Ctrl or Command is pressed. Until then the typed
-  text stays, because half of a time can be in the skipped hour: the 2 of 20:45.
+  or when Enter or a shortcut with Ctrl or Command is pressed, or when it is
+  disabled. Until then the typed text stays, because half of a time can be in the
+  skipped hour: the 2 of 20:45. So when something is saved while the field still
+  has the focus, such as after a pause, the stored time can already be the moved
+  one.
 - **A value from outside** that is another instant replaces what is being typed.
 - **A zone that arrives late**, such as with an answer of the server, does not
   touch a time that somebody typed before it: the time and its value stay, and the
