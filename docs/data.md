@@ -32,7 +32,12 @@ signed in, and when it is still the same user
 - any other change fails with the code `session_renewed`, because a server can
   refuse a change that it has already made in part. The message asks to check and
   try again. Fetch the data again in `onError` if the page should show what
-  happened.
+  happened. A `useMutation` with a `retry` of its own still sends it again,
+  without a key; `useAppMutation` has none.
+
+A request is sent again once for this, and once more for each further renewal in
+the same tab. One that another tab's renewals outrun twice counts as an ended
+session, also a change with a key.
 
 A change needs the user's ID for this, as above. Without it, or with
 `csrfPath: false`, the refusal counts as an ended session.

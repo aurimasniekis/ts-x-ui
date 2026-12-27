@@ -291,20 +291,29 @@ export function createClient<T = {}>(options: ClientOptions = {}): Client<T> {
   }
 
   /**
-   * What to do about a request that was sent with `token` and refused because
-   * nobody was signed in. When the session was renewed after it was sent, here or
-   * in another tab, it was the old cookie that was refused and the user is still there.
+   * What to do about a request that was sent with `token`, after `before` renewals,
+   * and refused because nobody was signed in. When the session was renewed after it
+   * was sent, here or in another tab, it was the old cookie that was refused and the
+   * user is still there.
    */
-  async function outrun(o: Sending, user: string | undefined, token: string): Promise<'ended' | 'uncertain' | 'repeat'> {
+  async function outrun(o: Sending, user: string | undefined, token: string, before: number): Promise<'ended' | 'uncertain' | 'repeat'> {
     const change = isChange(o)
-    const here = await ask()
-    // The same session as before: the refusal is about the request itself.
-    if (!here?.signedIn || (token && here.token === token)) return 'ended'
+    let here: Here | undefined
+    let asked: number
+    do {
+      asked = renewals
+      here = await unlessCancelled(ask(), o.signal)
+      await rotation
+      // A sign-in here since then, so who is signed in has to be asked again.
+    } while (renewals !== asked)
+    // The same session as before: the refusal is about the request itself. Not every
+    // server changes the token with the session, but this tab knows what it renewed.
+    if (!here?.signedIn || (token && here.token === token && renewals === before)) return 'ended'
     if (change) {
       sameUser(user, pageUser, named ? here.user : undefined)
       // Nobody can say that it is for the one who asked.
       if (user === undefined || here.user !== user) return 'ended'
-    } else if (pageUser !== undefined && here.user !== pageUser) return 'ended'
+    } else if ([user, pageUser].some((u) => u !== undefined && u !== here.user)) return 'ended'
     if (user !== undefined && user === pageUser) {
       csrf = here.token
       tokenUser = named ? here.user : undefined
@@ -314,9 +323,19 @@ export function createClient<T = {}>(options: ClientOptions = {}): Client<T> {
     return !change || hasKey(o) ? 'repeat' : 'uncertain'
   }
 
-  type Sending = Pick<RequestOptions, 'method' | 'idempotencyKey' | 'headers'>
+  type Sending = Pick<RequestOptions, 'method' | 'idempotencyKey' | 'headers' | 'signal'>
   const isChange = (o: Sending) => (o.method ?? 'GET') !== 'GET'
-  const hasKey = (o: Sending) => !!o.idempotencyKey || Object.keys(o.headers ?? {}).some((name) => name.toLowerCase() === 'idempotency-key')
+  // An empty one does not tell a server which change it was.
+  const hasKey = (o: Sending) => Object.entries({ 'Idempotency-Key': o.idempotencyKey, ...o.headers }).some(([name, value]) => name.toLowerCase() === 'idempotency-key' && !!value?.trim())
+
+  /** `answer`, unless the request that waits for it is cancelled first. Others may wait for it too. */
+  const unlessCancelled = <R>(answer: Promise<R>, signal?: AbortSignal) =>
+    new Promise<R>((resolve, reject) => {
+      const cancel = () => reject(signal!.reason as Error)
+      if (signal?.aborted) return cancel()
+      signal?.addEventListener('abort', cancel, { once: true })
+      void answer.then(resolve, reject).finally(() => signal?.removeEventListener('abort', cancel))
+    })
 
   /**
    * Sends a request with `attempt`, again when its CSRF token was stale or the
@@ -326,10 +345,13 @@ export function createClient<T = {}>(options: ClientOptions = {}): Client<T> {
     const user = pageUser
     const asksWho = path === csrfPath && !isChange(o)
     let tokenRenewed = false
-    let repeated = false
+    // Set when the request was refused and is sent again: that refusal, and the token then.
+    let again: { res: Response; err: ApiError; token: string } | undefined
     for (;;) {
       if (!rotates) await rotation
       if (isChange(o)) sameUser(user, pageUser, tokenUser)
+      // A read is repeated only for the user who asked.
+      else if (again && user !== undefined && pageUser !== user) return again
       const token = csrf
       const before = renewals
       const answer = attempt()
@@ -347,7 +369,15 @@ export function createClient<T = {}>(options: ClientOptions = {}): Client<T> {
         if (renewals !== before) continue
         return res.ok ? { res } : { res, err: await problem(res) }
       }
-      if (res.ok) return { res }
+      if (res.ok) {
+        if (!again || isChange(o) || user === undefined) return { res }
+        // Another tab may have signed somebody else in since it was asked who is here. A new
+        // token that no renewal of this tab explains is a sign of that: ask once more.
+        if (pageUser === user && (csrf === again.token || renewals !== before)) return { res }
+        if ((await outrun(o, user, '', before)) !== 'repeat') return again
+        again = { ...again, token: csrf }
+        continue
+      }
       const err = await problem(res)
       if (csrfPath === false) return { res, err }
       if (err.code === 'csrf_failed' && !tokenRenewed) {
@@ -358,10 +388,10 @@ export function createClient<T = {}>(options: ClientOptions = {}): Client<T> {
       if (err.code !== 'unauthenticated') return { res, err }
       await rotation
       // Once, and again only for a renewal that came after that.
-      if (repeated && renewals === before) return { res, err }
-      const next = await outrun(o, user, token)
+      if (again && renewals === before) return { res, err }
+      const next = await outrun(o, user, token, before)
       if (next !== 'repeat') return { res, err: next === 'uncertain' ? sessionRenewed() : err }
-      repeated = true
+      again = { res, err, token: csrf }
     }
   }
   const fail = (e: ApiError): never => {
