@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Ellipsis, KeyRound, Pencil, PlugZap, Plus, Power, RefreshCw, Trash2 } from 'lucide-react'
 import { errorMessage, type Versioned } from '../api/client.js'
 import { useAppMutation } from '../api/mutation.js'
+import { showUnlessLapsed } from '../api/session-lapse.js'
 import { QueryBoundary } from '../api/query.js'
 import { Badge } from '../components/badge.js'
 import { Button, IconButton } from '../components/button.js'
@@ -63,7 +64,7 @@ export function CredentialList({ source, providers, canManage = true, rowActions
     try {
       setOpen({ credential: await source.get(c.id) })
     } catch (e) {
-      announce(errorMessage(e), 'error')
+      showUnlessLapsed(e, () => announce(errorMessage(e), 'error'))
     }
   }
   const actionsFor = (c: Credential, p: CredentialProvider | undefined): RowAction[] => {

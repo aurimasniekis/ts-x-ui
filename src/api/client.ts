@@ -71,6 +71,13 @@ export function errorMessage(e: unknown): string {
  */
 export const userChanged = () => new ApiError(409, 'user_changed', 'Somebody else is signed in now, so the change was not made.')
 
+/**
+ * Refusals as `unauthenticated` after which the client has seen that the session
+ * holds: they are about the request, and signing in would not help. Not part of
+ * the package's API.
+ */
+export const refusedInSession = new WeakSet<object>()
+
 /** The session holds, so this is not `unauthenticated`, which would ask to sign in again. */
 const sessionRenewed = () => new ApiError(409, 'session_renewed', 'Your session was renewed while this was on its way, so it may not have been done. Check, then try again.')
 
@@ -303,7 +310,7 @@ export function createClient<T = {}>(options: ClientOptions = {}): Client<T> {
    * was sent, here or in another tab, it was the old cookie that was refused and the
    * user is still there.
    */
-  async function outrun(o: Sending, user: string | undefined, token: string, before: number): Promise<'ended' | 'uncertain' | 'repeat'> {
+  async function outrun(o: Sending, user: string | undefined, token: string, before: number): Promise<'ended' | 'refused' | 'uncertain' | 'repeat'> {
     const change = isChange(o)
     let here: Here | undefined
     let asked: number
@@ -315,7 +322,8 @@ export function createClient<T = {}>(options: ClientOptions = {}): Client<T> {
     } while (renewals !== asked)
     // The same session as before: the refusal is about the request itself. Not every
     // server changes the token with the session, but this tab knows what it renewed.
-    if (!here?.signedIn || (token && here.token === token && renewals === before)) return 'ended'
+    if (!here?.signedIn) return 'ended'
+    if (token && here.token === token && renewals === before) return 'refused'
     if (change) {
       sameUser(user, pageUser, named ? here.user : undefined)
       // Nobody can say that it is for the one who asked.
@@ -393,8 +401,12 @@ export function createClient<T = {}>(options: ClientOptions = {}): Client<T> {
       if (err.code !== 'unauthenticated') return { res, err }
       await rotation
       // Once, and again only for a renewal that came after that.
-      if (again && renewals === before) return { res, err }
+      if (again && renewals === before) {
+        refusedInSession.add(err)
+        return { res, err }
+      }
       const next = await outrun(o, user, token, before)
+      if (next === 'refused') refusedInSession.add(err)
       if (next !== 'repeat') return { res, err: next === 'uncertain' ? sessionRenewed() : err }
       again = { res, err, token: csrf }
     }
