@@ -340,6 +340,22 @@ describe('the position', () => {
     again({ range: { from: day(6), to: day(13) }, hourWidth: 40 })
     expect(region().scrollLeft).toBe((3 * 24 + 10) * 40)
   })
+  it('stays at the start of a moving range that is read at its very beginning', () => {
+    vi.setSystemTime(START + 24 * HOUR)
+    const { again } = view({ range: moved(0) })
+    scrollTo(0)
+    for (const by of [HOUR / 60, HOUR]) {
+      again({ range: moved(by) })
+      expect(region().scrollLeft).toBe(0)
+    }
+  })
+  it('stays at the end of a range that now ends before the left edge', () => {
+    const { again } = view({ range: moved(0) })
+    scrollTo(40 * 120)
+    again({ range: { from: range.from, to: new Date(START + 30 * HOUR) } })
+    // A browser stops where the content ends.
+    expect(region().scrollLeft).toBe(30 * 120)
+  })
   it('starts another day at its beginning', () => {
     const { again } = view()
     scrollTo(1200)

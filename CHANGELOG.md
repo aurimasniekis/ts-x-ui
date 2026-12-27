@@ -22,7 +22,8 @@ below 1.0, a minor version can break things; such changes are marked.
   are in the page, for thousands of events, and the keyboard reaches all of them.
   An event with `to` is a link. Overlapping events make a row grow, or with
   `rowHeight` share it. A row without events can say so with `empty`. When
-  `range` changes, the time at the left edge stays there if the new range has it.
+  `range` changes, the reader stays at the same time, or at the nearest end of a
+  range that overlaps the old one.
 
 ### Changed
 

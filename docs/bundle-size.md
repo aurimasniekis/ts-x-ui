@@ -12,7 +12,7 @@ and include React (about 60 kB), Query and the other libraries used.
 | CRUD application | 292.9 | 247.5 | 381 | – |
 | Dashboard application | 232.6 | 0 | 249 | – |
 | Calendar only | 50.6 | 0 | 59 | – |
-| Everything | 626.4 | 180.1 | 635 | – |
+| Everything | 626.5 | 180.1 | 635 | – |
 
 "Button only" keeps React's DOM renderer out; it is the cost of the component
 itself. "CRUD application" loads the code editor of `SchemaForm` later, when a
