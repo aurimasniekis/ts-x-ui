@@ -245,7 +245,7 @@ describe('DataTable', () => {
 
 describe('columns that only filter, and columns that start hidden', () => {
   const region: Column<Item> = { id: 'region', header: 'Region', filterOnly: true, value: (r) => (r.size > 10 ? 'north' : 'south'), cell: () => null }
-  const hiddenKind: Column<Item> = { ...columns[2]!, hidden: true }
+  const hiddenKind: Column<Item> = { ...columns[2]!, defaultHidden: true }
   const all = [columns[0]!, columns[1]!, region]
   const regions = <DataTable.Filter column="region" label="Region" options={[{ value: 'north', label: 'North' }, { value: 'south', label: 'South' }]} />
   const heads = () => screen.getAllByRole('columnheader', { hidden: true }).map((h) => h.textContent)
