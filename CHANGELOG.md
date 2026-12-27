@@ -26,9 +26,21 @@ below 1.0, a minor version can break things; such changes are marked.
 - These follow the zone: `RelativeTime`, the date columns of `cells`, the times
   in the account, users, tokens, credentials, webhooks and audit pages, the
   activity feed, `LogViewer`, `VersionBadge`, the next runs of `CronInput`, the
-  calendar, and the dialog of `useConfirm`. Charts do not yet. **A server that
+  calendar, `TimeChart`, and the dialog of `useConfirm`. **A server that
   already names a zone changes what these show.** Without a zone the times are
   written as before.
+- `TimeChart` puts its ticks on the clocks and calendar of the zone, also over
+  the changes of summer time, and takes a `timeZone` of its own.
+  `formatTimeTick` takes the zone as an optional third argument.
+- `TimeChart` over more than two days, with ticks less than a day apart, no
+  longer repeats the date: its default labels show the date at the start of a
+  day and the time elsewhere. **This also changes charts without a zone.**
+  Their ticks are placed on the clocks of the browser's zone too, so on an axis
+  with a change of the clocks some can sit elsewhere than before: at midnight,
+  where one was at 01:00 or 23:00.
+  `formatTimeTick` writes what it wrote before.
+- Fixed: a long zone name wraps in a chart's tooltip and no longer pushes it off
+  a narrow screen.
 - **Breaking: `DateTimeInput` stores another instant for the same typed time**
   when a zone is set, by the server or by `TimeZoneProvider`, that is not the
   browser's. It shows, limits (`min`, `max`) and reads times in that zone, and

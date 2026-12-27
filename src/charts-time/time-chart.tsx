@@ -1,12 +1,16 @@
 import * as React from 'react'
 import uPlot from 'uplot'
 import { cn } from '../core/cn.js'
-import { formatDateTime } from '../core/format.js'
+import { timeFormatIn } from '../core/format.js'
+import { zoneFormat } from '../core/time-zone.js'
+import { DAY, instantOf, keyAt, MINUTE, zoned } from '../core/zoned.js'
+import { useTimeZone } from '../components/time-zone.js'
 import { Button } from '../components/button.js'
 import { useControlled } from '../hooks/index.js'
 import { cssColor, seriesColor, type ChartColor } from '../charts/colors.js'
 import { ChartFrame, ChartLegend, ChartTooltip, plotFocusClass, stepIndex, type ChartFrameProps, type ChartLegendItem, type ChartPart, type ChartReading } from '../charts/frame.js'
 import { splitParts, useComponentProps, useParts } from '../theme/parts.js'
+import { zoneTicks } from './ticks.js'
 
 type Value = number | null | undefined
 
@@ -79,6 +83,8 @@ export interface TimeChartProps extends ChartFrameProps {
   yMinSpan?: number
   /** Time shown, also where there is no data (default: that of the data). */
   range?: TimeRange
+  /** IANA zone for the times and the places of the ticks. Default: the one of `TimeZoneProvider` or the server, else the browser's. */
+  timeZone?: string
   formatValue?: (v: Value) => string
   formatTime?: (ms: number) => string
   formatTick?: (ms: number, spanMs: number) => string
@@ -104,17 +110,28 @@ export interface TimeChartProps extends ChartFrameProps {
   onPlot?: (u: uPlot) => void
 }
 
-const hm = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' })
-const hms = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
-const dm = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' })
-const my = new Intl.DateTimeFormat('en-GB', { month: 'short', year: 'numeric' })
-const DAY = 86_400_000
-/** formatTimeTick writes a tick as short as the span of the axis allows. */
-export function formatTimeTick(ms: number, span: number): string {
-  const d = new Date(ms)
-  if (span < 5 * 60_000) return hms.format(d)
-  if (span <= 2 * DAY) return d.getHours() === 0 && d.getMinutes() === 0 ? dm.format(d) : hm.format(d)
-  return (span < 300 * DAY ? dm : my).format(d)
+const HM = { hour: '2-digit', minute: '2-digit' } as const
+const HMS = { hour: '2-digit', minute: '2-digit', second: '2-digit' } as const
+const DM = { day: 'numeric', month: 'short' } as const
+const MY = { month: 'short', year: 'numeric' } as const
+
+/** A tick at midnight, or where the clocks of the zone skip it, at the start of the day. */
+function startsDay(ms: number, zone: string | undefined): boolean {
+  if (zone === undefined) {
+    const d = new Date(ms)
+    return d.getHours() === 0 && d.getMinutes() === 0
+  }
+  const { h, min } = zoned(ms, zone)
+  return (h === 0 && min === 0) || Math.floor(ms / MINUTE) * MINUTE === instantOf(keyAt(ms, zone), 0, zone)
+}
+
+/** formatTimeTick writes a tick as short as the span of the axis allows, in a zone or in the browser's. */
+export function formatTimeTick(ms: number, span: number, timeZone?: string): string {
+  const zone = timeFormatIn(timeZone).timeZone
+  const write = (o: Intl.DateTimeFormatOptions) => zoneFormat(zone, o).format(ms)
+  if (span < 5 * MINUTE) return write(HMS)
+  if (span <= 2 * DAY) return write(startsDay(ms, zone) ? DM : HM)
+  return write(span < 300 * DAY ? DM : MY)
 }
 
 const known = (v: Value): v is number => typeof v === 'number' && Number.isFinite(v)
@@ -250,7 +267,10 @@ const zooms = new WeakMap<uPlot, (z: TimeRange | null) => void>()
 export function TimeChart(given: TimeChartProps) {
   const [custom, p] = splitParts(useComponentProps('TimeChart', given))
   const part = useParts<ChartPart, object>('TimeChart', custom)
-  const { times, series, bands, thresholds = [], annotations = [], height = 180, unit, yMin, yMax, yMinSpan, range, syncKey, showNow, zoomable = true, options, formatTime = formatDateTime, formatTick = formatTimeTick } = p
+  const { times, series, bands, thresholds = [], annotations = [], height = 180, unit, yMin, yMax, yMinSpan, range, syncKey, showNow, zoomable = true, options } = p
+  const zone = useTimeZone(p.timeZone)
+  // The exact form names a zone that is not the browser's, and tells a repeated hour apart.
+  const formatTime = p.formatTime ?? timeFormatIn(zone).formatExact
   const fmt = p.formatValue ?? defaultFormat(unit)
   const [zoom, setOwnZoom] = useControlled<TimeRange | null>({ value: p.zoom, defaultValue: null, onChange: p.onZoomChange })
   const [toggled, setToggled] = React.useState<Readonly<Record<string, boolean>>>({})
@@ -280,13 +300,13 @@ export function TimeChart(given: TimeChartProps) {
   const full = range ?? (times?.length ? { from: times[0]! - room, to: times.at(-1)! + room } : { from: 0, to: 1 })
   const span = zoom ?? full
   // What the callbacks of uPlot read; they outlive a render.
-  const latest = React.useRef({ onCursor: p.onCursor, onPlot: p.onPlot, formatTick, fmt, setZoom, setOwnZoom, span, data, hidden: list.map((s) => s.hidden), overlay: { thresholds, annotations, showNow } as Overlay })
+  const latest = React.useRef({ onCursor: p.onCursor, onPlot: p.onPlot, formatTick: p.formatTick, fmt, setZoom, setOwnZoom, span, data, hidden: list.map((s) => s.hidden), overlay: { thresholds, annotations, showNow } as Overlay })
   React.useLayoutEffect(() => {
-    latest.current = { onCursor: p.onCursor, onPlot: p.onPlot, formatTick, fmt, setZoom, setOwnZoom, span, data, hidden: list.map((s) => s.hidden), overlay: { thresholds, annotations, showNow } }
+    latest.current = { onCursor: p.onCursor, onPlot: p.onPlot, formatTick: p.formatTick, fmt, setZoom, setOwnZoom, span, data, hidden: list.map((s) => s.hidden), overlay: { thresholds, annotations, showNow } }
   })
 
   // A change of these makes a new plot; numbers, zoom and visibility are changed in place.
-  const shape = JSON.stringify([list.map((s) => [s.label, s.color, s.kind, s.dashed, s.width, s.fill]), bands, height, yMin, yMax, yMinSpan, syncKey, zoomable, paint])
+  const shape = JSON.stringify([list.map((s) => [s.label, s.color, s.kind, s.dashed, s.width, s.fill]), bands, height, yMin, yMax, yMinSpan, syncKey, zoomable, zone, paint])
   React.useEffect(() => {
     const node = el.current
     if (!node || !mounted) return
@@ -294,10 +314,16 @@ export function TimeChart(given: TimeChartProps) {
     const soft = (c: ChartColor) => color.read(`color-mix(in srgb, ${cssColor(c)} 14%, transparent)`)
     const axis = { stroke: color.read('chart-axis'), font: `11px ${font(node)}` }
     const grid = color.read('chart-grid')
+    // Without a set zone the axis goes by the browser's, so that its ticks are on the clocks its labels read.
+    // uPlot's own count hours, and after a change of the clocks may miss every midnight and with it every date.
+    // Undefined when the browser has no usable name for its zone.
+    const axisZone = zone ?? timeFormatIn(Intl.DateTimeFormat().resolvedOptions().timeZone).timeZone
     const base: uPlot.Options = {
       width: Math.max(node.clientWidth, 100),
       height,
       ms: 1,
+      // For what uPlot writes itself, such as an axis format set through `options`.
+      ...(zone && { tzDate: (ms: number) => uPlot.tzDate(new Date(ms), zone) }),
       legend: { show: false },
       padding: [8, 8, 0, 0],
       cursor: {
@@ -332,7 +358,24 @@ export function TimeChart(given: TimeChartProps) {
         },
       },
       axes: [
-        { ...axis, grid: { show: false }, ticks: { stroke: grid, size: 4 }, size: 26, gap: 4, space: 64, values: (u, at) => at.map((v) => latest.current.formatTick(v, u.scales.x!.max! - u.scales.x!.min!)) },
+        {
+          ...axis,
+          grid: { show: false },
+          ticks: { stroke: grid, size: 4 },
+          size: 26,
+          gap: 4,
+          space: 64,
+          ...(axisZone && { splits: (_u: uPlot, _axis: number, min: number, max: number, step: number, space: number) => zoneTicks(min, max, step, space, axisZone) }),
+          values: (u, at, _axis, _space, step) => {
+            const shown = u.scales.x!.max! - u.scales.x!.min!
+            const own = latest.current.formatTick
+            if (own) return at.map((v) => own(v, shown))
+            // Ticks within a day would all have the same date: then only the start of a day has it.
+            // uPlot's own ticks may miss every midnight, so each of them keeps its date.
+            const span = step < DAY && axisZone ? Math.min(shown, 2 * DAY) : shown
+            return at.map((v) => formatTimeTick(v, span, axisZone))
+          },
+        },
         {
           ...axis,
           grid: { stroke: grid, width: 1 },

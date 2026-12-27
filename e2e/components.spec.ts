@@ -140,6 +140,23 @@ for (const screen of [900, 360])
     await expect.poll(width).toBe(start + 10)
   })
 
+test('the tooltip of a chart stays on a narrow phone with a long zone name', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 1000 })
+  await page.goto('/components/time-zone')
+  await page.getByLabel('timeZone').selectOption('America/Argentina/Buenos_Aires')
+  await page.getByRole('switch', { name: 'chart' }).click()
+  const plot = page.getByTestId('stage').getByRole('slider', { name: 'Passengers' })
+  const tip = plot.locator('[data-part="tooltip"]')
+  await plot.focus()
+  for (const key of ['Home', 'ArrowRight', 'ArrowRight', 'ArrowRight']) {
+    await plot.press(key)
+    await expect(tip).toContainText('(America/Argentina/Buenos_Aires)')
+    const box = (await tip.boundingBox())!
+    expect(box.x, key).toBeGreaterThanOrEqual(0)
+    expect(box.x + box.width, key).toBeLessThanOrEqual(360)
+  }
+})
+
 test('columns that are switched on after a resize each get their own width', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 1000 })
   await page.goto('/components/table-filters')
