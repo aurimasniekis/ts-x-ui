@@ -91,6 +91,11 @@ describe('TimeChart in a time zone', () => {
     expect(at[labels.indexOf('6 Sept')]).toBe('09-06 04:00')
   })
 
+  it('has the date where the axis starts at the first moment of such a day', async () => {
+    const { at, labels } = await ticks('America/Santiago', '2026-09-06T01:00:00-03:00', '2026-09-06T13:00:00-03:00', 450)
+    expect([at[0], labels[0]]).toEqual(['09-06 04:00', '6 Sept'])
+  })
+
   it('has one tick for a day that the zone skipped altogether', async () => {
     // Samoa went from 29 December 2011 to 31 December.
     const { at, labels } = await ticks('Pacific/Apia', '2011-12-28T00:00:00-10:00', '2012-01-02T00:00:00+14:00', 450)

@@ -91,8 +91,7 @@ export function LogViewer(given: LogViewerProps) {
   const [custom, p] = splitParts(useComponentProps('LogViewer', given))
   const part = useParts<LogViewerPart, object>('LogViewer', custom)
   const { label, height = '24rem', formatTime: own } = p
-  const { formatDateTime } = useTimeFormat()
-  const formatTime = own ?? formatDateTime
+  const { formatExact } = useTimeFormat()
   const [follow, setFollow] = useControlled({ value: p.follow, defaultValue: p.defaultFollow ?? true, onChange: p.onFollowChange })
   const [search, setSearch] = useControlled({ value: p.search, defaultValue: p.defaultSearch ?? '', onChange: p.onSearchChange })
   const [wrap, setWrap] = React.useState(p.defaultWrap ?? true)
@@ -123,6 +122,8 @@ export function LogViewer(given: LogViewerProps) {
   const hand = () => {
     byHand.current = true
   }
+  // Copied text is read elsewhere, without the tooltips: each time names a zone that is not the browser's.
+  const formatTime = own ?? formatExact
   const text = () => lines.map((l) => [l.time !== undefined ? formatTime(l.time) : '', l.level?.toUpperCase() ?? '', l.source ?? '', l.text].filter(Boolean).join(' ')).join('\n')
 
   let body: React.ReactNode

@@ -7,7 +7,7 @@ import { splitParts, useComponentProps, useParts, type Customizable } from '../t
 import { AgendaView } from './agenda-view.js'
 import { daysFrom, longDate, monthTitle, rangeTitle, type CalendarOptions } from './model.js'
 import { MonthView } from './month-view.js'
-import { usePrefs, type CalendarViewProps} from './parts.js'
+import { usePrefs, type CalendarViewProps } from './parts.js'
 import { addDays, addMonths, dayStart, keyAt, startOfMonth, startOfWeek, type DateKey } from './time.js'
 import { WeekView, type WeekViewProps } from './week-view.js'
 
@@ -29,7 +29,23 @@ export interface UseCalendarOptions extends CalendarOptions {
 export function useCalendar(o: UseCalendarOptions = {}) {
   const { timeZone, weekStart } = usePrefs(o)
   const [mode, setMode] = useControlled<CalendarMode>({ value: o.mode, defaultValue: o.defaultMode ?? 'week', onChange: o.onModeChange })
-  const [date, setDate] = useControlled<DateKey>({ value: o.date, defaultValue: o.defaultDate ?? keyAt(Date.now(), timeZone), onChange: o.onDateChange })
+  // Until the calendar is moved it shows the day it was opened on, in the zone as it is now: a server's zone can arrive late.
+  const [opened] = React.useState(Date.now)
+  const [chosen, choose] = useControlled<DateKey | undefined>({ value: o.date, defaultValue: o.defaultDate, onChange: o.onDateChange as ((date: DateKey | undefined) => void) | undefined })
+  const date = chosen ?? keyAt(opened, timeZone)
+  const shown = React.useRef(date)
+  React.useLayoutEffect(() => {
+    shown.current = date
+  })
+  const setDate = React.useCallback(
+    (next: DateKey | ((prev: DateKey) => DateKey)) => {
+      const to = typeof next === 'function' ? next(shown.current) : next
+      if (to === shown.current) return
+      shown.current = to
+      choose(to)
+    },
+    [choose],
+  )
   const agendaDays = o.agendaDays ?? 14
   const days = React.useMemo(() => {
     if (mode === 'month') return daysFrom(startOfWeek(startOfMonth(date), weekStart), 42)

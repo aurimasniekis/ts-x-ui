@@ -24,7 +24,7 @@ export interface TimeFormat {
   formatDate: (v: Time) => string
   /** 15 Nov 2026, 09:30:05 */
   formatDateTime: (v: Time) => string
-  /** 09:30:05 */
+  /** 09:30:05. A day without a time, `2026-11-15`, has none: a dash. */
   formatTime: (v: Time) => string
   /** 15 Nov 2026, 09:30:05, and the zone when it is not the browser's: 15 Nov 2026, 09:30:05 EET (Europe/Vilnius). For tooltips and details. */
   formatExact: (v: Time) => string
@@ -39,6 +39,7 @@ function makeTimeFormat(timeZone: string | undefined): TimeFormat {
     }
   }
   const date = formatter(DATE)
+  const time = formatter(TIME)
   // A day without a time is not an instant: a zone must not move it.
   const civil = zoneFormat('UTC', DATE)
   const keepDay = (write: (v: Time) => string) =>
@@ -54,7 +55,8 @@ function makeTimeFormat(timeZone: string | undefined): TimeFormat {
     timeZone,
     formatDate: keepDay(date),
     formatDateTime,
-    formatTime: formatter(TIME),
+    // Midnight UTC would be written as an hour of the zone, which nobody meant.
+    formatTime: (v) => (typeof v === 'string' && DAY.test(v) ? NONE : time(v)),
     formatExact: (v) => {
       const d = foreign && !(typeof v === 'string' && DAY.test(v)) && parse(v)
       return d ? `${formatDateTime(v)} ${zoneText(d.getTime(), foreign)}` : formatDateTime(v)
