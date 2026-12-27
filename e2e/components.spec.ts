@@ -318,6 +318,20 @@ for (const mode of ['light', 'dark'] as const)
     }
   })
 
+test('steps that follow each other within one frame all count, with reduced motion', async ({ page }) => {
+  const table = filtersTable(page)
+  await table.open(900)
+  const start = await table.width('agent')
+  // No frame is drawn between these, as with a held key on a busy machine.
+  await table.stage.getByRole('separator', { name: 'Width of Agent' }).evaluate(async (el) => {
+    for (let i = 0; i < 4; i++) {
+      el.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }))
+      await Promise.resolve()
+    }
+  })
+  await expect.poll(() => table.width('agent')).toBe(start - 40)
+})
+
 test('the tooltip of a chart stays on a narrow phone with a long zone name', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 1000 })
   await page.goto('/components/time-zone')

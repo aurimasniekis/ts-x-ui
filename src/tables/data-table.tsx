@@ -402,7 +402,9 @@ function Grid<T extends RowData>({ p, t, part, below, actionsOf }: GridProps<T>)
   const withGap = (cells: React.ReactNode[], filler: React.ReactNode) => (gap ? cells.toSpliced(gapAt, 0, filler) : cells)
   const cellClass = (c: Column<T>) => cn(alignment[c.align ?? 'left'], c.from && hiddenBelow[c.from], c.className)
   const narrow = 'w-px whitespace-nowrap'
-  const headBase = 'h-(--table-header-height) border-b border-subtle bg-table-header px-(--table-cell-x) text-left text-micro whitespace-nowrap text-table-header-text'
+  // No transition: with reduced motion every property gets one of 1 ms, and a width that is measured
+  // right after a step would still be the old one.
+  const headBase = 'transition-none h-(--table-header-height) border-b border-subtle bg-table-header px-(--table-cell-x) text-left text-micro whitespace-nowrap text-table-header-text'
   const [dragged, setDragged] = React.useState<string>()
 
   const header = (c: Column<T>) => {
