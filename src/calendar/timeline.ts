@@ -11,7 +11,7 @@ import { zoneTicks } from '../core/ticks.js'
 import { zoneLabel } from '../core/time-zone.js'
 import { repeated, zoned } from '../core/zoned.js'
 import { layoutBars } from './layout.js'
-import { clock, hourLabel, itemsOf, shortDate, type CalendarEvent, type Item, type Prefs } from './model.js'
+import { clock, hourLabel, itemsOf, rangeTitle, shortDate, type CalendarEvent, type Item, type Prefs } from './model.js'
 import { addDays, DAY_MINUTES, dayStart, keyAt, MINUTE, type DateKey } from './time.js'
 
 const HOUR_MS = 60 * MINUTE
@@ -45,7 +45,14 @@ function trackOf<T extends Extent>(spans: readonly T[]): Track<T> {
   return { spans, reach: spans.map((s) => (far = Math.max(far, s.right))) }
 }
 
-const xOf = (t: number, range: TimeRange, hourWidth: number) => ((t - range.from) / HOUR_MS) * hourWidth
+/** The least width of an hour, in px. A week is then 84 px, room for a date with its year. */
+export const MIN_HOUR_WIDTH = 0.5
+
+const widthOf = (hourWidth: number) => Math.max(hourWidth, MIN_HOUR_WIDTH)
+const xOf = (t: number, range: TimeRange, hourWidth: number) => ((t - range.from) / HOUR_MS) * widthOf(hourWidth)
+
+/** How much a touching event may reach into the one before through rounding, in px. */
+const ROUNDING = 0.001
 
 // ---- Placement ------------------------------------------------------------------
 
@@ -81,17 +88,28 @@ export function placeRow(items: readonly Item[], range: TimeRange, hourWidth: nu
       const right = Math.max(xOf(Math.min(item.endAt, to), range, hourWidth), left + minWidth)
       return { item, left, right, lane: 0, cutStart: item.startAt < from, cutEnd: item.endAt > to }
     })
-  const { rows, count } = layoutBars(spans.map((s) => ({ id: s.item.id, start: s.left, end: s.right })))
-  for (const s of spans) s.lane = rows.get(s.item.id)!
+  // By place in the list, not by the event's id: two events can have the same one.
+  const keys = spans.map((_, n) => String(n).padStart(9, '0'))
+  const { rows, count } = layoutBars(spans.map((s, n) => ({ id: keys[n]!, start: s.left, end: Math.max(s.left, s.right - ROUNDING) })))
+  spans.forEach((s, n) => (s.lane = rows.get(keys[n]!)!))
   return { ...trackOf(spans), lanes: count }
 }
 
-/** placeRows places the events of each row, in the order the rows are given. An event of an unknown row is left out. */
-export function placeRows(rows: readonly { id: string }[], events: readonly TimelineEvent[], timeZone: string, range: TimeRange, hourWidth: number, minWidth: number): TimelineRowLayout[] {
-  const byRow = new Map<string, TimelineEvent[]>(rows.map((r) => [r.id, []]))
-  for (const e of events) byRow.get(e.row)?.push(e)
-  return rows.map((r) => placeRow(itemsOf(byRow.get(r.id)!, timeZone), range, hourWidth, minWidth))
+/**
+ * rowItems sorts the events to their rows, in the order the rows are given. An
+ * event of an unknown row is left out. It does not depend on the range or the
+ * zoom, so keep the result when only those change.
+ */
+export function rowItems(rows: readonly { id: string }[], events: readonly TimelineEvent[], timeZone: string): Item[][] {
+  const byRow = new Map<string, Item[]>(rows.map((r) => [r.id, []]))
+  // All at once, so that the rows share the starts of their days.
+  for (const item of itemsOf(events, timeZone)) byRow.get((item.event as TimelineEvent).row)?.push(item)
+  return rows.map((r) => byRow.get(r.id)!)
 }
+
+/** placeRows places the items of each row on the axis. */
+export const placeRows = (items: readonly (readonly Item[])[], range: TimeRange, hourWidth: number, minWidth: number): TimelineRowLayout[] =>
+  items.map((row) => placeRow(row, range, hourWidth, minWidth))
 
 // ---- Header ---------------------------------------------------------------------
 
@@ -103,25 +121,43 @@ export const tickStep = (hourWidth: number) => STEPS.find((s) => (s / HOUR_MS) *
 export interface Tick extends Extent {
   at: number
   /** A time of day, or from a day apart the date. */
-  text: string
+  /** Made when first read, so only ticks in view pay for it. */
+  readonly text: string
 }
+
+/** severalDays says whether a range takes part of more than one day, so that timelineLabel says the day. */
+export const severalDays = (range: TimeRange, timeZone: string) => keyAt(range.from, timeZone) !== keyAt(range.to - 1, timeZone)
 
 /** timelineTicks are the ticks of a range: from its start until before its end. */
 export function timelineTicks(range: TimeRange, hourWidth: number, p: Prefs): Track<Tick> {
   const tz = p.timeZone
-  const step = tickStep(hourWidth)
-  const text = (at: number) => {
-    if (step >= DAY_MINUTES * MINUTE) return shortDate(keyAt(at, tz))
+  const width = widthOf(hourWidth)
+  const step = tickStep(width)
+  // Over a new year, a date alone does not say which one.
+  const years = keyAt(range.from, tz).slice(0, 4) !== keyAt(range.to - 1, tz).slice(0, 4)
+  const textOf = (at: number) => {
+    if (step >= DAY_MINUTES * MINUTE) {
+      const day = keyAt(at, tz)
+      return years ? rangeTitle(day, day) : shortDate(day)
+    }
     const { h, min } = zoned(at, tz)
     const time = p.hour12 && !min ? hourLabel(h, p) : clock(at, p)
     return repeated(at, tz) ? `${time} ${zoneLabel(at, tz)}` : time
   }
-  const ticks = zoneTicks(range.from, range.to, step, (step / HOUR_MS) * hourWidth, tz).filter((at) => at < range.to)
+  const ticks = zoneTicks(range.from, range.to, step, (step / HOUR_MS) * width, tz).filter((at) => at < range.to)
   return trackOf(
     ticks.map((at) => {
       const x = xOf(at, range, hourWidth)
       // A point: the room of its text is within the margin of the view.
-      return { at, text: text(at), left: x, right: x }
+      let text: string | undefined
+      return {
+        at,
+        left: x,
+        right: x,
+        get text() {
+          return (text ??= textOf(at))
+        },
+      }
     }),
   )
 }
@@ -173,11 +209,13 @@ export function inView<T extends Extent>({ spans, reach }: Track<T>, left: numbe
 
 /**
  * rowTops is where each row starts when rows grow by their lanes, and after
- * the last the height of all. A row without events is as high as one lane.
+ * the last the height of all. A row without events is as high as one lane, and
+ * none is lower than its `minHeight`, such as the height of its head. Draw
+ * each row at exactly this height, or those below are off.
  */
-export function rowTops(rows: readonly { lanes: number }[], laneHeight: number, padding = 0): number[] {
+export function rowTops(rows: readonly { lanes: number; minHeight?: number }[], laneHeight: number, padding = 0): number[] {
   const tops = [0]
-  for (const r of rows) tops.push(tops.at(-1)! + Math.max(1, r.lanes) * laneHeight + padding)
+  for (const r of rows) tops.push(tops.at(-1)! + Math.max(r.minHeight ?? 0, Math.max(1, r.lanes) * laneHeight + padding))
   return tops
 }
 
