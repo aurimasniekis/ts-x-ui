@@ -45,7 +45,7 @@ const DELIVERY: Record<string, { label: string; tone: 'neutral' | 'success' | 'w
 
 /** DeliveryStatus shows how far a delivery is. */
 export function DeliveryStatus({ status }: { status: string }) {
-  const s = DELIVERY[status] ?? { label: status, tone: 'neutral' as const }
+  const s = Object.hasOwn(DELIVERY, status) ? DELIVERY[status]! : { label: status, tone: 'neutral' as const }
   return <Badge tone={s.tone}>{s.label}</Badge>
 }
 

@@ -132,7 +132,10 @@ export function goxAuth(client: BaseClient): AuthAdapter {
     secondFactor: async (proof) => take(await post<Me>('/auth/login/2fa', proof)),
     signOut: () => post<void>('/auth/logout'),
     reauthenticate: async (proof) => take(await post<Me>('/auth/reauth', proof)),
-    reauthKind: (e) => ({ reauth_required: 'password' as const, mfa_required: 'code' as const })[code(e) ?? ''],
+    reauthKind: (e) => {
+      const c = code(e)
+      return c === 'reauth_required' ? 'password' : c === 'mfa_required' ? 'code' : undefined
+    },
     isExpired: (e) => code(e) === 'unauthenticated',
     changePassword: async (input) => take(await post<Me>('/auth/password', input)),
     sessions: async (signal) => (await client.request<AuthSession[] | null>('/auth/sessions', { signal })) ?? [],
@@ -227,4 +230,5 @@ const ssoErrors: Record<string, string> = {
 }
 
 /** ssoErrorText explains the sso_error a failed single sign-on comes back with. */
-export const ssoErrorText = (code: string | undefined | null): string | undefined => (code ? (ssoErrors[code] ?? 'Single sign-on failed. Try again.') : undefined)
+// Own keys only: a plain object also has __proto__ and constructor, which an address can name.
+export const ssoErrorText = (code: string | undefined | null): string | undefined => (code ? (Object.hasOwn(ssoErrors, code) ? ssoErrors[code] : 'Single sign-on failed. Try again.') : undefined)

@@ -242,3 +242,10 @@ describe('an event that Pulse refuses', () => {
     expect(t.s.given).toHaveLength(2)
   })
 })
+
+describe('a state that Pulse does not name', () => {
+  it.each(['__proto__', 'constructor'])('shows the code itself, not what the names inherit: %s', async (state) => {
+    setup({ ...connected, state } as unknown as PulseStatus)
+    expect(await screen.findByText(state)).toBeInTheDocument()
+  })
+})

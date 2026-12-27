@@ -142,7 +142,7 @@ export function PulseConnection(props: Partial<SettingsSectionProps>) {
     >
       <QueryBoundary query={q} title="The state of Pulse could not be loaded">
         {(s) => {
-          const state = STATES[s.state] ?? { label: s.state, dot: 'bg-faint' }
+          const state = Object.hasOwn(STATES, s.state) ? STATES[s.state]! : { label: s.state, dot: 'bg-faint' }
           return (
             <div className="flex flex-col gap-4">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
