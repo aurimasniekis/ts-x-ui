@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from 'node:fs'
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { controlsInside, expect, noViolations, setMode, test } from './helpers'
 
 // The stories, found by their ids, so a new one is covered without a change here.
@@ -139,6 +139,198 @@ for (const screen of [900, 360])
     await expect(stage.locator('thead th[data-column="month"]')).toBeVisible()
     await expect.poll(width).toBe(start + 10)
   })
+
+for (const screen of [360, 900, 1280])
+  test(`a column narrows by exactly each step in a table that just fits, at ${screen} px`, async ({ page }) => {
+    await page.setViewportSize({ width: screen, height: 1000 })
+    await page.goto('/components/table-filters')
+    const stage = page.getByTestId('stage')
+    const column = (id: string) => stage.locator(`thead th[data-column="${id}"]`)
+    const width = (id: string) => column(id).evaluate((el: HTMLElement) => el.offsetWidth)
+    const widths = () => Promise.all(['id', 'agent', 'status', 'tokens'].map(width))
+    await expect(column('agent')).toBeVisible()
+    const untouched = await widths()
+    const handle = stage.getByRole('separator', { name: 'Width of Agent' })
+    const start = untouched[1]!
+    for (let i = 1; i <= 12; i++) {
+      await handle.press('ArrowLeft')
+      // 60 px is the least a column without a `minWidth` can be.
+      await expect.poll(() => width('agent')).toBe(Math.max(60, start - 10 * i))
+    }
+
+    // The room it left stays free: it is not spread over the columns again.
+    const narrowed = await widths()
+    await page.reload()
+    await expect.poll(widths).toEqual(narrowed)
+
+    await stage.getByRole('button', { name: 'Columns' }).click()
+    await page.getByRole('button', { name: 'Reset columns' }).click()
+    await closeColumns(page)
+    await expect.poll(widths).toEqual(untouched)
+
+    // Dragging: the edge stays under the pointer, also of the last column. Not on
+    // a phone: there the table is scrolled to its end, and the browser scrolls
+    // back as it gets narrower.
+    const dragged = [['agent', 'Agent'], ...(screen > 360 ? [['tokens', 'Tokens']] : [])] as [string, string][]
+    for (const [id, name] of dragged) {
+      const edge = () => column(id).evaluate((el) => el.getBoundingClientRect().right)
+      const separator = stage.getByRole('separator', { name: `Width of ${name}` })
+      await separator.focus()
+      const [from, at] = [await width(id), await edge()]
+      const box = (await separator.boundingBox())!
+      // Left of the middle: half of the last column's handle is outside the table.
+      const [x, y] = [box.x + 2, box.y + box.height / 2]
+      await page.mouse.move(x, y)
+      await page.mouse.down()
+      for (const by of [-5, -15, -20, -10]) {
+        await page.mouse.move(x + by, y)
+        await expect.poll(() => width(id)).toBe(Math.max(60, from + by))
+        expect(Math.abs((await edge()) - at - (Math.max(60, from + by) - from))).toBeLessThanOrEqual(1)
+      }
+      await page.mouse.up()
+    }
+  })
+
+test('a column narrows by exactly a step after its saved widths were spread over a wider screen', async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 1000 })
+  await page.goto('/components/table-filters')
+  const column = page.getByTestId('stage').locator('thead th[data-column="agent"]')
+  const width = () => column.evaluate((el: HTMLElement) => el.offsetWidth)
+  const handle = page.getByTestId('stage').getByRole('separator', { name: 'Width of Agent' })
+  const start = await width()
+  await handle.press('ArrowRight')
+  await expect.poll(width).toBe(start + 10)
+  await page.setViewportSize({ width: 1600, height: 1000 })
+  await expect.poll(width).toBeGreaterThan(start + 50)
+  const spread = await width()
+  await handle.press('ArrowLeft')
+  await expect.poll(width).toBe(spread - 10)
+  await handle.press('ArrowLeft')
+  await expect.poll(width).toBe(spread - 20)
+})
+
+/** The columns of the `table-filters` story that have a width of their own to keep. */
+function filtersTable(page: Page) {
+  const stage = page.getByTestId('stage')
+  const column = (id: string) => stage.locator(`thead th[data-column="${id}"]`)
+  const width = (id: string) => column(id).evaluate((el: HTMLElement) => el.offsetWidth)
+  const gap = () => stage.locator('thead [data-gap]').evaluateAll(([el]) => (el as HTMLElement | undefined)?.offsetWidth ?? 0)
+  return {
+    stage,
+    width,
+    gap,
+    widths: () => Promise.all(['id', 'agent', 'status', 'tokens'].map(width)),
+    press: async (name: string, key: string, times: number) => {
+      const handle = stage.getByRole('separator', { name: `Width of ${name}` })
+      for (let i = 0; i < times; i++) await handle.press(key)
+    },
+    open: async (screen: number) => {
+      await page.setViewportSize({ width: screen, height: 1000 })
+      await page.goto('/components/table-filters')
+      await expect(column('agent')).toBeVisible()
+    },
+  }
+}
+
+test('a narrowed column does not keep a table from using a wider screen, or the room of a hidden column', async ({ page }) => {
+  const table = filtersTable(page)
+  await table.open(900)
+  await table.press('Agent', 'ArrowLeft', 4)
+  await expect.poll(table.gap).toBe(40)
+  const narrowed = await table.widths()
+
+  await page.setViewportSize({ width: 1600, height: 1000 })
+  await expect.poll(() => table.width('id')).toBeGreaterThan(narrowed[0]! + 50)
+  await expect.poll(() => table.width('agent')).toBeGreaterThan(narrowed[1]! + 50)
+  // The empty room grows by the same factor as the columns, and no more.
+  expect(await table.gap()).toBeLessThan(100)
+
+  await page.setViewportSize({ width: 900, height: 1000 })
+  await expect.poll(table.widths).toEqual(narrowed)
+  await expect.poll(table.gap).toBe(40)
+
+  await table.stage.getByRole('button', { name: 'Columns' }).click()
+  await page.getByRole('checkbox', { name: 'Status' }).click()
+  await closeColumns(page)
+  await expect.poll(() => table.width('id')).toBeGreaterThan(narrowed[0]! + 20)
+  await expect.poll(() => table.width('agent')).toBeGreaterThan(narrowed[1]! + 15)
+})
+
+test('a layout narrowed on a phone fills a wide screen', async ({ page }) => {
+  const table = filtersTable(page)
+  await table.open(360)
+  await table.press('Agent', 'ArrowLeft', 4)
+  await table.press('Run', 'ArrowLeft', 4)
+  const narrowed = await table.widths()
+  await page.setViewportSize({ width: 1280, height: 1000 })
+  await expect.poll(() => table.width('id')).toBeGreaterThan(narrowed[0]! * 2)
+  await expect.poll(table.gap).toBeLessThan(400)
+  await page.setViewportSize({ width: 360, height: 1000 })
+  await expect.poll(table.widths).toEqual(narrowed)
+})
+
+test('a column widened back leaves no empty room, and a step at the minimum keeps it', async ({ page }) => {
+  const table = filtersTable(page)
+  await table.open(1280)
+  const start = await table.width('agent')
+  await table.press('Agent', 'ArrowLeft', 1)
+  await expect.poll(table.gap).toBe(10)
+  await table.press('Agent', 'ArrowRight', 1)
+  await expect.poll(() => table.width('agent')).toBe(start)
+  await expect(table.stage.locator('thead [data-gap]')).toHaveCount(0)
+  await page.setViewportSize({ width: 1800, height: 1000 })
+  await expect.poll(() => table.width('agent')).toBeGreaterThan(start + 50)
+
+  await page.setViewportSize({ width: 1280, height: 1000 })
+  await table.press('Agent', 'Shift+ArrowLeft', 4)
+  await expect.poll(() => table.width('agent')).toBe(60)
+  const room = await table.gap()
+  await table.press('Agent', 'ArrowLeft', 2)
+  await expect.poll(table.gap).toBe(room)
+  expect(await table.width('agent')).toBe(60)
+})
+
+for (const mode of ['light', 'dark'] as const)
+  test(`pinned cells of a selected row have its colour, in ${mode}`, async ({ page }) => {
+    await setMode(page, mode)
+    await page.goto('/components/table')
+    const stage = page.getByTestId('stage')
+    await stage.getByRole('button', { name: 'Columns' }).click()
+    await page.getByRole('button', { name: 'Pin Agent' }).click()
+    await closeColumns(page)
+    const row = stage.locator('tbody tr').first()
+    // A corner of a cell, where there is only the background.
+    const colour = async (cell: Locator) => {
+      const box = (await cell.boundingBox())!
+      return (await page.screenshot({ clip: { x: box.x + 3, y: box.y + 3, width: 1, height: 1 } })).toString('base64')
+    }
+    const pinned = row.locator('[data-column="agent"]')
+    const other = row.locator('[data-column="status"]')
+    const unselected = await colour(pinned)
+    await row.getByRole('checkbox').click()
+    for (const hover of [false, true]) {
+      if (hover) await row.hover()
+      else await page.mouse.move(0, 0)
+      await expect.poll(async () => (await colour(pinned)) === (await colour(other))).toBe(true)
+      expect(await colour(pinned)).not.toBe(unselected)
+      // What scrolls below a pinned cell does not show through.
+      expect(await pinned.evaluate((el) => getComputedStyle(el).backgroundColor)).not.toMatch(/rgba|\/|transparent/)
+    }
+  })
+
+test('steps that follow each other within one frame all count, with reduced motion', async ({ page }) => {
+  const table = filtersTable(page)
+  await table.open(900)
+  const start = await table.width('agent')
+  // No frame is drawn between these, as with a held key on a busy machine.
+  await table.stage.getByRole('separator', { name: 'Width of Agent' }).evaluate(async (el) => {
+    for (let i = 0; i < 4; i++) {
+      el.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }))
+      await Promise.resolve()
+    }
+  })
+  await expect.poll(() => table.width('agent')).toBe(start - 40)
+})
 
 test('the tooltip of a chart stays on a narrow phone with a long zone name', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 1000 })

@@ -31,6 +31,16 @@ below 1.0, a minor version can break things; such changes are marked.
   aside has. A page that wrapped its sections in one element for that gap can
   drop the wrapper. A child's own bottom margin replaces that gap, larger or
   smaller, so `Page.Section` keeps its own margin.
+- Fixed: in a resizable table that just fills its area, making a column narrower
+  had little effect, because the browser spread the freed room over the columns
+  again. Every step of a key or a drag now changes the column by exactly that
+  step. **The room the columns no longer fill stays empty after the last one**;
+  on a wider screen the columns and that room grow together. `ColumnLayout`
+  has a new optional `gap` (px) for this, and `layout.resize` takes it as an
+  optional second argument. A server or a schema that refuses unknown fields
+  has to accept `gap`, or it refuses the layout once a column was narrowed.
+- Fixed: pinned cells of a selected table row did not have the selected
+  colour.
 
 ## 0.2.0 (2026-12-27)
 
