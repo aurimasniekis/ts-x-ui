@@ -10,7 +10,7 @@ and include React (about 60 kB), Query and the other libraries used.
 | Minimal application | 128 | 0 | 48 | – |
 | Authenticated application | 198.6 | 0 | 192 | – |
 | CRUD application | 288.5 | 247.5 | 360 | – |
-| Dashboard application | 229.6 | 0 | 234 | – |
+| Dashboard application | 229.5 | 0 | 234 | – |
 | Everything | 615.6 | 180.1 | 583 | – |
 
 "Button only" keeps React's DOM renderer out; it is the cost of the component

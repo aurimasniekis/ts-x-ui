@@ -71,11 +71,12 @@ export function Heatmap(given: HeatmapProps) {
           onBlur: () => setAt(undefined),
           onPointerLeave: () => setAt(undefined),
           className: cn(plotFocusClass, 'grid items-center gap-[2px]'),
-          style: { gridTemplateColumns: `auto repeat(${columns.length}, minmax(0, 1fr))` },
+          // A long name wraps instead of pushing the cells out.
+          style: { gridTemplateColumns: `fit-content(40%) repeat(${columns.length}, minmax(0, 1fr))` },
         },
         ...rows.map((row, r) => (
           <React.Fragment key={r}>
-            <span className="pr-2 text-micro font-normal whitespace-nowrap text-muted">{row}</span>
+            <span className="pr-2 text-micro font-normal wrap-anywhere text-muted">{row}</span>
             {columns.map((_, c) => (
               // The plot takes the keys for all of its cells.
               // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
@@ -91,7 +92,7 @@ export function Heatmap(given: HeatmapProps) {
         )),
       )}
       <div className="mt-1.5 flex min-h-5 flex-wrap items-center justify-between gap-3 text-meta font-normal text-muted">
-        <span aria-hidden="true" className="text-secondary">
+        <span aria-hidden="true" className="min-w-0 wrap-anywhere text-secondary">
           {text}
         </span>
         <span aria-hidden="true" className="ml-auto flex items-center gap-1">

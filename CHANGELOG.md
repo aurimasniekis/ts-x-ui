@@ -38,7 +38,7 @@ below 1.0, a minor version can break things; such changes are marked.
   in the account, users, tokens, credentials, webhooks and audit pages, the
   activity feed, `LogViewer`, `VersionBadge`, the next runs of `CronInput`, the
   calendar, `TimeChart`, and the dialog of `useConfirm`. **A server that
-  already names a zone changes what these show.** Without a zone the times are
+  already names a zone changes what these show.** Without a zone instants are
   written as before.
 - `TimeChart` puts its ticks on the clocks and calendar of the zone, also over
   the changes of summer time, and takes a `timeZone` of its own.
@@ -88,18 +88,26 @@ below 1.0, a minor version can break things; such changes are marked.
   zones east of UTC, as it always said, and not the second.
 - Fixed: a click in the calendar on the hour that summer time skips gave a slot
   that ended before it started. A slot is now always `slotMinutes` long.
-- A day without a time (`2026-11-15`) stays that day in a zone.
 - `TimeZoneNote` says "Times in <zone>" as plain text when the zone of the page
   is not the browser's, for those who cannot open a tooltip. An application puts
   it on a page itself.
-- Fixed: a day without a time has no time of day. `formatTime` and
-  `Timestamp` with `format="time"` write a dash, also without a zone, and no
-  longer the hour of midnight UTC.
+- Fixed: a day without a time (`2026-11-15`) stays that day, with and without a
+  zone, and has no time of day. `formatDate`, `formatDateTime`, `formatExact`,
+  `Timestamp` and the date columns of `cells` write the day alone; before, a
+  browser west of UTC showed the day before, and date and time forms added an
+  hour. This also reaches what writes with these: the expiry of tokens and
+  credentials, audit details, `VersionBadge`, the lines of `LogViewer` and the
+  tooltip of `RelativeTime`. `formatTime` and `Timestamp` with `format="time"`
+  write a dash and no longer the hour of midnight UTC. Relative times still
+  count from midnight UTC.
+- Fixed: the long name of a row of a `Heatmap` wraps, in at most 40% of its
+  width, instead of pushing the chart out of its container.
 - Fixed: the lines copied from `LogViewer` name a zone that is not the
   browser's.
 - Fixed: the function from `useConfirm` stays the same when the zone changes.
 - Fixed: a calendar that was not moved shows the right day when the server's
-  zone arrives after it, also near midnight.
+  zone arrives after it, also near midnight. A day that was picked stays, also
+  when it is the one already shown; "Today" follows the zone.
 - Fixed: a `TimeChart` axis that starts at the first moment of a day whose
   midnight the clocks skip has a tick and the date there.
 - `CronInput` with an unknown `timeZone` uses the browser's zone instead of

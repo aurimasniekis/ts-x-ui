@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './helpers'
 
 // The width of the document says nothing about what a card clips or a dialog
@@ -95,6 +95,43 @@ test('date and time fields have no look of their own and stay in their card', as
   }
   // The two of a range are as wide as a filled one, also when empty.
   for (const name of ['From', 'To']) expect((await page.getByLabel(name, { exact: true }).boundingBox())!.width).toBeGreaterThanOrEqual(116)
+})
+
+/** How far the text of each element reaches past the right edge of what holds it. */
+const past = (holder: Locator) =>
+  holder.evaluate((box) => {
+    const edge = box.getBoundingClientRect().right
+    const range = document.createRange()
+    range.selectNodeContents(box)
+    return Math.max(0, Math.round(Math.max(...[...range.getClientRects()].map((r) => r.right)) - edge))
+  })
+
+test('long names of the rows of a heatmap wrap, and are whole for a screen reader', async ({ page }) => {
+  await open(page, 'heatmap')
+  const plot = page.getByRole('slider', { name: 'Load by name' })
+  const figure = page.getByRole('figure', { name: 'Load by name' })
+  await expect(plot).toBeVisible()
+  expect(await past(figure)).toBe(0)
+  // The cells keep most of the room.
+  const name = 'unbroken'.repeat(12)
+  const box = (await plot.boundingBox())!
+  expect((await plot.getByText(name).boundingBox())!.width).toBeLessThanOrEqual(box.width * 0.4 + 1)
+  // A short name stays on one line.
+  expect((await plot.getByText('Mon', { exact: true }).boundingBox())!.height).toBeLessThan(20)
+
+  await plot.focus()
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('ArrowDown')
+  await expect(plot).toHaveAttribute('aria-valuetext', `${name}, 0: 1`)
+  // Also the line below the plot that says what is read.
+  expect(await past(figure)).toBe(0)
+})
+
+test('a long zone name wraps in a narrow place', async ({ page }) => {
+  await open(page, 'note')
+  const note = page.getByText('Times in America/Argentina/ComodRivadavia')
+  await expect(note).toBeVisible()
+  expect(await past(note)).toBe(0)
 })
 
 for (const [show, grids, ready] of views) {

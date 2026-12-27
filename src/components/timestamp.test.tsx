@@ -7,6 +7,7 @@ import { ApiProvider, createClient, createQueryClient } from '../api/index.js'
 import { AuditFilterBar } from '../audit/index.js'
 import { AuthProvider, goxAuth, SessionsList, SingleSignOn } from '../auth/index.js'
 import { AgendaView, MiniMonth, MonthView, useCalendar, WeekView, type CalendarEvent } from '../calendar/index.js'
+import { addDays } from '../calendar/time.js'
 import { CredentialList, restCredentials } from '../credentials/index.js'
 import { ActivityFeed } from '../feed/index.js'
 import { TimeZoneNote, TimeZoneProvider, Timestamp, type TimestampProps } from '../index.js'
@@ -110,6 +111,22 @@ describe('Timestamp', () => {
       </TimeZoneProvider>,
     )
     expect(times()).toEqual(['29 Mar 2026', '29 Mar 2026'])
+  })
+
+  it('keeps a day without a time in the browser’s zone, west of UTC, also in the cells of a table', async () => {
+    const row = { day: '2026-11-15' }
+    render(
+      <>
+        <Timestamp value={row.day} />
+        <Timestamp value={row.day} format="date" />
+        {cells.date((r: typeof row) => r.day)(row)}
+        {cells.dateTime((r: typeof row) => r.day)(row)}
+      </>,
+    )
+    expect(times()).toEqual(Array(4).fill('15 Nov 2026'))
+    await userEvent.hover(screen.getAllByText('15 Nov 2026')[0]!)
+    await act(() => new Promise((done) => setTimeout(done, 600)))
+    expect(screen.queryByRole('tooltip')).toBeNull()
   })
 
   it.each([null, undefined, '', 'soon', new Date('soon'), Number.NaN])('writes a dash for no time: %s', (value) => {
@@ -375,6 +392,8 @@ describe('useCalendar, when the zone arrives after it', () => {
         <button onClick={c.next}>Later</button>
         <button onClick={c.previous}>Earlier</button>
         <button onClick={c.today}>Today</button>
+        <button onClick={() => c.setDate(c.date)}>Pick</button>
+        <button onClick={() => c.setDate((d) => addDays(d, 1))}>Day after</button>
       </>
     )
   }
@@ -404,6 +423,60 @@ describe('useCalendar, when the zone arrives after it', () => {
     rerender(page('Europe/Vilnius', { onDateChange: moved }))
     expect(shown()).toBe('2026-03-29')
     expect(moved.mock.calls).toEqual([['2026-03-30'], ['2026-03-29']])
+  })
+
+  it('keeps a picked day, also when it is the day already shown', async () => {
+    const moved = vi.fn()
+    const { rerender } = render(page(undefined, { onDateChange: moved }))
+    await press('Pick')
+    rerender(page('Europe/Vilnius', { onDateChange: moved }))
+    expect(shown()).toBe('2026-03-29')
+    expect(moved).not.toHaveBeenCalled()
+  })
+
+  it.each(['Pick', 'Later'])('follows the zone again with Today after %s', async (first) => {
+    const moved = vi.fn()
+    const { rerender } = render(page(undefined, { onDateChange: moved }))
+    await press(first)
+    await press('Today')
+    const calls = moved.mock.calls.length
+    rerender(page('Europe/Vilnius', { onDateChange: moved }))
+    expect(shown()).toBe('2026-03-30')
+    expect(moved).toHaveBeenCalledTimes(calls)
+  })
+
+  it('takes Today at the time it is pressed, not when it was opened', async () => {
+    render(page())
+    await press('Later')
+    vi.setSystemTime('2026-04-02T12:00:00Z')
+    await press('Today')
+    expect(shown()).toBe('2026-04-02')
+  })
+
+  it('moves from the day a late zone brought', async () => {
+    const moved = vi.fn()
+    const { rerender } = render(page(undefined, { onDateChange: moved }))
+    rerender(page('Europe/Vilnius', { onDateChange: moved }))
+    // Back to the day it was opened on, which is not the day shown now.
+    await press('Earlier')
+    expect(shown()).toBe('2026-03-29')
+    expect(moved.mock.calls).toEqual([['2026-03-29']])
+  })
+
+  it('moves from the date it is given now', async () => {
+    const moved = vi.fn()
+    const { rerender } = render(page(undefined, { date: '2026-01-05', onDateChange: moved }))
+    rerender(page(undefined, { date: '2026-02-10', onDateChange: moved }))
+    await press('Day after')
+    expect(moved.mock.calls).toEqual([['2026-02-11']])
+  })
+
+  it('takes Today from a date it is given now', async () => {
+    const moved = vi.fn()
+    const { rerender } = render(page(undefined, { date: '2026-03-29', onDateChange: moved }))
+    rerender(page(undefined, { date: '2026-02-10', onDateChange: moved }))
+    await press('Today')
+    expect(moved.mock.calls).toEqual([['2026-03-29']])
   })
 
   it.each(['date', 'defaultDate'] as const)('keeps the %s it was given', (prop) => {

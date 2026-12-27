@@ -9,6 +9,8 @@ const TIME = { hour: '2-digit', minute: '2-digit', second: '2-digit' } as const
 
 type Time = string | number | Date | null | undefined
 
+const isDay = (v: Time) => typeof v === 'string' && DAY.test(v)
+
 function parse(v: Time): Date | undefined {
   if (v === null || v === undefined || v === '') return undefined
   const d = new Date(v)
@@ -20,9 +22,9 @@ function parse(v: Time): Date | undefined {
 export interface TimeFormat {
   /** The zone; undefined is the browser's own. */
   timeZone: string | undefined
-  /** 15 Nov 2026. A day written as `2026-11-15` stays that day in a zone. */
+  /** 15 Nov 2026. A day written as `2026-11-15` stays that day, in every zone. */
   formatDate: (v: Time) => string
-  /** 15 Nov 2026, 09:30:05 */
+  /** 15 Nov 2026, 09:30:05. A day without a time is written as the day alone. */
   formatDateTime: (v: Time) => string
   /** 09:30:05. A day without a time, `2026-11-15`, has none: a dash. */
   formatTime: (v: Time) => string
@@ -40,15 +42,12 @@ function makeTimeFormat(timeZone: string | undefined): TimeFormat {
   }
   const date = formatter(DATE)
   const time = formatter(TIME)
-  // A day without a time is not an instant: a zone must not move it.
+  // A day without a time is not an instant: no zone, the browser's included, may move it or give it an hour.
   const civil = zoneFormat('UTC', DATE)
-  const keepDay = (write: (v: Time) => string) =>
-    timeZone === undefined
-      ? write
-      : (v: Time) => {
-          const d = typeof v === 'string' && DAY.test(v) ? parse(v) : undefined
-          return d ? civil.format(d) : write(v)
-        }
+  const keepDay = (write: (v: Time) => string) => (v: Time) => {
+    const d = isDay(v) ? parse(v) : undefined
+    return d ? civil.format(d) : write(v)
+  }
   const formatDateTime = keepDay(formatter({ ...DATE, ...TIME }))
   const foreign = foreignZone(timeZone)
   return {
@@ -56,9 +55,9 @@ function makeTimeFormat(timeZone: string | undefined): TimeFormat {
     formatDate: keepDay(date),
     formatDateTime,
     // Midnight UTC would be written as an hour of the zone, which nobody meant.
-    formatTime: (v) => (typeof v === 'string' && DAY.test(v) ? NONE : time(v)),
+    formatTime: (v) => (isDay(v) ? NONE : time(v)),
     formatExact: (v) => {
-      const d = foreign && !(typeof v === 'string' && DAY.test(v)) && parse(v)
+      const d = foreign && !isDay(v) && parse(v)
       return d ? `${formatDateTime(v)} ${zoneText(d.getTime(), foreign)}` : formatDateTime(v)
     },
   }

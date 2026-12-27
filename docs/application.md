@@ -76,8 +76,10 @@ itself; it names one zone, so keep it outside of a provider for another place.
 
 In a detail view `formatExact` writes the zone with one time.
 
-A day without a time, written `2026-11-15`, is not an instant: in a zone it stays
-that day, and it has no time of day, so `format="time"` writes a dash.
+A day without a time, written `2026-11-15`, is not an instant: with and without a
+zone it stays that day, and it has no time of day. `formatDate`, `formatDateTime`
+and `formatExact` write the day alone, and `format="time"` writes a dash. Only
+relative times ("3 h ago") count from midnight UTC, so give them instants.
 
 A date and time written without `Z` or an offset, such as
 `2026-11-15T09:30:00`, is read in the zone of the browser, not in the zone of
