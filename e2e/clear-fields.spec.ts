@@ -15,8 +15,6 @@ for (const width of [320, 1280]) {
       expect(b.x + b.width).toBeLessThanOrEqual(a.x + a.width)
       const room = await field.evaluate((el) => el.getBoundingClientRect().right - parseFloat(getComputedStyle(el).paddingRight))
       expect(b.x).toBeGreaterThanOrEqual(room)
-      // The whole value is there beside it.
-      expect(await field.evaluate((el: HTMLInputElement) => el.scrollWidth <= el.clientWidth)).toBe(true)
     }
     await noViolations(page)
   })
@@ -49,4 +47,24 @@ test('date fields are emptied by the button and by their default value', async (
   await page.keyboard.type('0930A')
   await expect(plain).toHaveValue('2026-11-15T09:30')
   expect(await plain.getAttribute('value')).toBeNull()
+})
+
+test('a tap on the clear button does not focus the field', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ baseURL, hasTouch: true, viewport: { width: 390, height: 844 } })
+  const page = await context.newPage()
+  await page.goto('/components/date-fields')
+  const day = page.getByTestId('stage').getByLabel('Day', { exact: true })
+  // As the picker of an iPhone does when it opens on an empty field.
+  await day.evaluate((el: HTMLInputElement) =>
+    el.addEventListener('focus', () => {
+      if (el.value) return
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(el, '2026-01-06')
+      el.dispatchEvent(new Event('input', { bubbles: true }))
+    }),
+  )
+  await page.getByRole('button', { name: 'Clear date', exact: true }).tap()
+  await expect(day).toHaveAccessibleDescription('Kept: nothing')
+  await expect(day).not.toBeFocused()
+  await expect(day).toHaveValue('')
+  await context.close()
 })

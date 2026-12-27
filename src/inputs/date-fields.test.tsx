@@ -72,6 +72,17 @@ describe.each(fields)('$name', ({ Field, first, second, text, clear }) => {
     expect(at()).toHaveValue('')
   })
 
+  it('ends empty when the picker fills an empty field as it opens and is then reset', () => {
+    const seen = vi.fn()
+    render(<Kept seen={seen} />)
+    at().focus()
+    set(text[1])
+    set(at().defaultValue)
+    expect(seen).toHaveBeenLastCalledWith(undefined)
+    expect(seen).toHaveBeenCalledTimes(2)
+    expect(at()).toHaveValue('')
+  })
+
   it('goes back to a value that the application keeps', () => {
     const seen = vi.fn()
     render(<Field aria-label="At" value={first} onValueChange={seen} />)
@@ -156,6 +167,29 @@ describe.each(fields)('$name', ({ Field, first, second, text, clear }) => {
     expect(screen.getByRole('button', { name: clear })).toBeInTheDocument()
   })
 
+  it('keeps the focus out of the field after a tap', async () => {
+    const user = userEvent.setup()
+    const seen = vi.fn()
+    render(<Kept start={first} seen={seen} clearable />)
+    const focus = vi.fn()
+    at().addEventListener('focus', focus)
+    await user.pointer({ keys: '[TouchA]', target: screen.getByRole('button', { name: clear }) })
+    expect(seen).toHaveBeenCalledExactlyOnceWith(undefined)
+    expect(at()).toHaveValue('')
+    expect(focus).not.toHaveBeenCalled()
+  })
+
+  it('has the focus after the keyboard, also when a finger touched the button before', async () => {
+    const user = userEvent.setup()
+    render(<Kept start={first} clearable />)
+    const button = screen.getByRole('button', { name: clear })
+    // A touch that became a scroll: no click follows.
+    fireEvent.pointerDown(button, { pointerType: 'touch' })
+    act(() => button.focus())
+    await user.keyboard(' ')
+    expect(at()).toHaveFocus()
+  })
+
   it('has no clear button unless asked, or when it cannot be emptied', () => {
     const none = () => {}
     const { rerender } = render(<Field aria-label="At" value={first} onValueChange={none} />)
@@ -196,4 +230,25 @@ it('clears each day of a DateRangeInput by itself', async () => {
   expect(at('From').defaultValue + at('To').defaultValue).toBe('')
   await user.click(screen.getByRole('button', { name: 'Clear to date' }))
   expect(seen).toHaveBeenLastCalledWith({ from: undefined, to: undefined })
+})
+
+it('has no clear buttons in a required DateRangeInput', () => {
+  render(<DateRangeInput clearable required value={{ from: '2026-07-01', to: '2026-07-31' }} onValueChange={() => {}} />)
+  expect(screen.queryByRole('button', { name: /^Clear/ })).not.toBeInTheDocument()
+})
+
+it.each([
+  ['09:30', null],
+  ['09:30:00', null],
+  ['09:30:15', '1'],
+  ['09:30:15.500', '0.001'],
+])('gives a TimeInput at %s the step that keeps it valid', (value, step) => {
+  const { rerender } = render(<TimeInput aria-label="At" value={value} onValueChange={() => {}} />)
+  expect(at().getAttribute('step')).toBe(step)
+  expect(at().validity.valid).toBe(true)
+  // It stays while the time changes.
+  rerender(<TimeInput aria-label="At" value="10:00" onValueChange={() => {}} />)
+  expect(at().getAttribute('step')).toBe(step)
+  rerender(<TimeInput aria-label="At" value="10:00" step={900} onValueChange={() => {}} />)
+  expect(at()).toHaveAttribute('step', '900')
 })
