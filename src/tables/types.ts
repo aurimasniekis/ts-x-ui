@@ -63,6 +63,12 @@ export interface ColumnLayout {
   order: string[]
   /** Widths in px. */
   widths: Record<string, number>
+  /**
+   * True once a column was made narrower than the table's area has room for:
+   * what the columns leave free then stays empty after the last one (before
+   * those at the end that are pinned there), and is not spread over them.
+   */
+  gap?: boolean
   pinned: Record<string, 'start' | 'end' | false>
 }
 

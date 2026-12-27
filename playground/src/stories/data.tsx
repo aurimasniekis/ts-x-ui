@@ -75,7 +75,7 @@ export default [
     group: 'Tables',
     title: 'Filters and hidden columns',
     from: 'tables',
-    description: 'Columns that are only there to filter by, and columns that start hidden. On a phone the filters wrap.',
+    description: 'Columns that are only there to filter by, and columns that start hidden. Some columns only appear on wider screens. On a phone the filters wrap.',
     render: () => (
       <DataTable
         label="Runs to filter"

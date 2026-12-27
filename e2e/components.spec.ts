@@ -140,6 +140,75 @@ for (const screen of [900, 360])
     await expect.poll(width).toBe(start + 10)
   })
 
+for (const screen of [360, 900, 1280])
+  test(`a column narrows by exactly each step in a table that just fits, at ${screen} px`, async ({ page }) => {
+    await page.setViewportSize({ width: screen, height: 1000 })
+    await page.goto('/components/table-filters')
+    const stage = page.getByTestId('stage')
+    const column = (id: string) => stage.locator(`thead th[data-column="${id}"]`)
+    const width = (id: string) => column(id).evaluate((el: HTMLElement) => el.offsetWidth)
+    const widths = () => Promise.all(['id', 'agent', 'status', 'tokens'].map(width))
+    await expect(column('agent')).toBeVisible()
+    const untouched = await widths()
+    const handle = stage.getByRole('separator', { name: 'Width of Agent' })
+    const start = untouched[1]!
+    for (let i = 1; i <= 12; i++) {
+      await handle.press('ArrowLeft')
+      // 60 px is the least a column without a `minWidth` can be.
+      await expect.poll(() => width('agent')).toBe(Math.max(60, start - 10 * i))
+    }
+
+    // The room it left stays free: it is not spread over the columns again.
+    const narrowed = await widths()
+    await page.reload()
+    await expect.poll(widths).toEqual(narrowed)
+
+    await stage.getByRole('button', { name: 'Columns' }).click()
+    await page.getByRole('button', { name: 'Reset columns' }).click()
+    await closeColumns(page)
+    await expect.poll(widths).toEqual(untouched)
+
+    // Dragging: the edge stays under the pointer, also of the last column. Not on
+    // a phone: there the table is scrolled to its end, and the browser scrolls
+    // back as it gets narrower.
+    const dragged = [['agent', 'Agent'], ...(screen > 360 ? [['tokens', 'Tokens']] : [])] as [string, string][]
+    for (const [id, name] of dragged) {
+      const edge = () => column(id).evaluate((el) => el.getBoundingClientRect().right)
+      const separator = stage.getByRole('separator', { name: `Width of ${name}` })
+      await separator.focus()
+      const [from, at] = [await width(id), await edge()]
+      const box = (await separator.boundingBox())!
+      // Left of the middle: half of the last column's handle is outside the table.
+      const [x, y] = [box.x + 2, box.y + box.height / 2]
+      await page.mouse.move(x, y)
+      await page.mouse.down()
+      for (const by of [-5, -15, -20, -10]) {
+        await page.mouse.move(x + by, y)
+        await expect.poll(() => width(id)).toBe(Math.max(60, from + by))
+        expect(Math.abs((await edge()) - at - (Math.max(60, from + by) - from))).toBeLessThanOrEqual(1)
+      }
+      await page.mouse.up()
+    }
+  })
+
+test('a column narrows by exactly a step after its saved widths were spread over a wider screen', async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 1000 })
+  await page.goto('/components/table-filters')
+  const column = page.getByTestId('stage').locator('thead th[data-column="agent"]')
+  const width = () => column.evaluate((el: HTMLElement) => el.offsetWidth)
+  const handle = page.getByTestId('stage').getByRole('separator', { name: 'Width of Agent' })
+  const start = await width()
+  await handle.press('ArrowRight')
+  await expect.poll(width).toBe(start + 10)
+  await page.setViewportSize({ width: 1600, height: 1000 })
+  await expect.poll(width).toBeGreaterThan(start + 50)
+  const spread = await width()
+  await handle.press('ArrowLeft')
+  await expect.poll(width).toBe(spread - 10)
+  await handle.press('ArrowLeft')
+  await expect.poll(width).toBe(spread - 20)
+})
+
 test('the tooltip of a chart stays on a narrow phone with a long zone name', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 1000 })
   await page.goto('/components/time-zone')

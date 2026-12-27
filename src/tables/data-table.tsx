@@ -230,6 +230,10 @@ function rowName<T extends RowData>(t: DataTableInstance<T>, p: Pick<DataTableVi
   return typeof v === 'string' || typeof v === 'number' ? String(v) : t.rowId(row)
 }
 
+/** The widths of the columns with checkboxes, row details and row actions. */
+const CONTROL_WIDTH = 36
+const ACTIONS_WIDTH = 48
+
 interface GridProps<T extends RowData> {
   p: DataTableViewProps<T>
   t: DataTableInstance<T>
@@ -246,7 +250,8 @@ function Grid<T extends RowData>({ p, t, part, below, actionsOf }: GridProps<T>)
   const sized = Object.keys(t.layout.value.widths).some((id) => visible.some((c) => c.id === id))
   const expandable = !!renderExpanded || t.rows.some((r) => r.getCanExpand())
   const before = (t.selection.enabled ? 1 : 0) + (expandable ? 1 : 0)
-  const span = visible.length + before + (p.rowActions ? 1 : 0)
+  const gap = sized && !!t.layout.value.gap
+  const span = visible.length + before + (p.rowActions ? 1 : 0) + (gap ? 1 : 0)
 
   // Pinned columns stick at the sum of the widths before them, which only the browser knows.
   const { start, end } = t.layout.pinned
@@ -344,8 +349,22 @@ function Grid<T extends RowData>({ p, t, part, below, actionsOf }: GridProps<T>)
     else heads.current.delete(id)
   }
   const widthOf = (c: Column<T>) => (t.layout.value.widths[c.id] ? `${t.layout.value.widths[c.id]}px` : c.width)
-  /** Fixes the widths of all columns the first time one is changed, so that the others stay. */
-  const currentWidths = () => (sized ? {} : Object.fromEntries(visible.map((c) => [c.id, heads.current.get(c.id)?.offsetWidth ?? 0]).filter(([, w]) => w)))
+  /**
+   * Saves what every column on the page measures now, with one of them changed.
+   * Room that the browser would spread over the columns would change that one
+   * again, so from then on it stays empty after the last column.
+   */
+  const resize = (id: string, width: number) => {
+    const widths: Record<string, number> = Object.fromEntries(visible.map((c) => [c.id, heads.current.get(c.id)?.offsetWidth ?? 0]).filter(([, w]) => w))
+    const narrower = width < (widths[id] ?? 0)
+    widths[id] = width
+    const room = (scroll.current?.clientWidth ?? 0) - before * CONTROL_WIDTH - (p.rowActions ? ACTIONS_WIDTH : 0) - Object.values(widths).reduce((a, b) => a + b, 0)
+    // Widths are measured in whole px, which alone can leave a px or so per column.
+    t.layout.resize(widths, room > (narrower ? 0 : visible.length))
+  }
+  // Before the last columns if those are pinned to the end, so that they stay there.
+  const gapAt = visible.findLastIndex((c) => !end.includes(c.id)) + 1
+  const withGap = (cells: React.ReactNode[], filler: React.ReactNode) => (gap ? cells.toSpliced(gapAt, 0, filler) : cells)
   const cellClass = (c: Column<T>) => cn(alignment[c.align ?? 'left'], c.from && hiddenBelow[c.from], c.className)
   const narrow = 'w-px whitespace-nowrap'
   const headBase = 'h-(--table-header-height) border-b border-subtle bg-table-header px-(--table-cell-x) text-left text-micro whitespace-nowrap text-table-header-text'
@@ -398,7 +417,7 @@ function Grid<T extends RowData>({ p, t, part, below, actionsOf }: GridProps<T>)
       ) : (
         c.header
       ),
-      p.resizable && c.resizable !== false ? <ResizeHandle name={columnName(c)} min={c.minWidth ?? 60} width={() => heads.current.get(c.id)?.offsetWidth ?? 0} onResize={(w) => t.layout.resize({ ...currentWidths(), [c.id]: w })} /> : null,
+      p.resizable && c.resizable !== false ? <ResizeHandle name={columnName(c)} min={c.minWidth ?? 60} width={() => heads.current.get(c.id)?.offsetWidth ?? 0} onResize={(w) => resize(c.id, w)} /> : null,
     )
   }
 
@@ -432,18 +451,18 @@ function Grid<T extends RowData>({ p, t, part, below, actionsOf }: GridProps<T>)
             { className: 'sticky top-0 z-10' },
             <tr>
               {t.selection.enabled && (
-                <th ref={setHead('#select')} scope="col" style={{ width: 36, ...sticky('#select').style }} className={cn(headBase, narrow, 'pr-0', start.length > 0 && 'sticky z-[6]')}>
+                <th ref={setHead('#select')} scope="col" style={{ width: CONTROL_WIDTH, ...sticky('#select').style }} className={cn(headBase, narrow, 'pr-0', start.length > 0 && 'sticky z-[6]')}>
                   <Checkbox aria-label="Select all rows" checked={t.selection.all ? true : t.selection.some ? 'indeterminate' : false} disabled={t.rows.length === 0} onCheckedChange={() => t.selection.toggleAll()} />
                 </th>
               )}
               {expandable && (
-                <th ref={setHead('#expand')} scope="col" style={{ width: 36, ...sticky('#expand').style }} className={cn(headBase, narrow, 'pr-0', start.length > 0 && 'sticky z-[6]')}>
+                <th ref={setHead('#expand')} scope="col" style={{ width: CONTROL_WIDTH, ...sticky('#expand').style }} className={cn(headBase, narrow, 'pr-0', start.length > 0 && 'sticky z-[6]')}>
                   <span className="sr-only">Details</span>
                 </th>
               )}
-              {visible.map(header)}
+              {withGap(visible.map(header), <td key="#gap" aria-hidden="true" data-gap="" className={cn(headBase, 'px-0')} />)}
               {p.rowActions && (
-                <th ref={setHead('#actions')} scope="col" style={{ width: 48, ...sticky('#actions').style }} className={cn(headBase, narrow, end.length > 0 && 'sticky z-[6]')}>
+                <th ref={setHead('#actions')} scope="col" style={{ width: ACTIONS_WIDTH, ...sticky('#actions').style }} className={cn(headBase, narrow, end.length > 0 && 'sticky z-[6]')}>
                   <span className="sr-only">Actions</span>
                 </th>
               )}
@@ -458,11 +477,14 @@ function Grid<T extends RowData>({ p, t, part, below, actionsOf }: GridProps<T>)
               ? Array.from({ length: p.loadingRows ?? 6 }, (_, i) => (
                   <tr key={i}>
                     {before > 0 && <td colSpan={before} className={cellPadding} />}
-                    {visible.map((c) => (
-                      <td key={c.id} className={cn(cellPadding, 'h-(--table-row-height)', cellClass(c))}>
-                        <Skeleton className="h-3 w-3/5" />
-                      </td>
-                    ))}
+                    {withGap(
+                      visible.map((c) => (
+                        <td key={c.id} className={cn(cellPadding, 'h-(--table-row-height)', cellClass(c))}>
+                          <Skeleton className="h-3 w-3/5" />
+                        </td>
+                      )),
+                      <td key="#gap" aria-hidden="true" className={cn(cellPadding, 'px-0')} />,
+                    )}
                     {p.rowActions && <td className={cellPadding} />}
                   </tr>
                 ))
@@ -503,10 +525,13 @@ function Grid<T extends RowData>({ p, t, part, below, actionsOf }: GridProps<T>)
                         )}
                       </td>
                     ) : null,
-                    ...visible.map((c) => {
-                      const pin = sticky(c.id)
-                      return part('cell', c.rowHeader ? 'th' : 'td', { key: c.id, scope: c.rowHeader ? 'row' : undefined, 'data-column': c.id, style: pin.style, className: cn(cellBase, c.rowHeader && 'text-left font-normal', cellClass(c), pin.className, sized && 'truncate') }, c.cell(r.original))
-                    }),
+                    ...withGap(
+                      visible.map((c) => {
+                        const pin = sticky(c.id)
+                        return part('cell', c.rowHeader ? 'th' : 'td', { key: c.id, scope: c.rowHeader ? 'row' : undefined, 'data-column': c.id, style: pin.style, className: cn(cellBase, c.rowHeader && 'text-left font-normal', cellClass(c), pin.className, sized && 'truncate') }, c.cell(r.original))
+                      }),
+                      <td key="#gap" aria-hidden="true" className={cn(cellBase, 'px-0')} />,
+                    ),
                     p.rowActions ? (
                       <td className={cn(cellBase, 'text-right', sticky('#actions').className)} style={sticky('#actions').style}>
                         {actionsOf(r.original)}
@@ -542,8 +567,11 @@ function Grid<T extends RowData>({ p, t, part, below, actionsOf }: GridProps<T>)
                 { className: 'sticky bottom-0 z-10' },
                 <tr>
                   {before > 0 && <td colSpan={before} className="border-t border-default bg-table-header" />}
-                  {visible.map((c) =>
-                    part('footerCell', 'td', { key: c.id, className: cn('h-(--table-row-height) border-t border-default bg-table-header px-(--table-cell-x) font-medium text-primary tabular', cellClass(c)) }, aggregate(c, t.matching())),
+                  {withGap(
+                    visible.map((c) =>
+                      part('footerCell', 'td', { key: c.id, className: cn('h-(--table-row-height) border-t border-default bg-table-header px-(--table-cell-x) font-medium text-primary tabular', cellClass(c)) }, aggregate(c, t.matching())),
+                    ),
+                    <td key="#gap" aria-hidden="true" className="border-t border-default bg-table-header" />,
                   )}
                   {p.rowActions && <td className="border-t border-default bg-table-header" />}
                 </tr>,

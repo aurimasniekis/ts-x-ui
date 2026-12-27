@@ -5,6 +5,15 @@ below 1.0, a minor version can break things; such changes are marked.
 
 ## Unreleased
 
+- Fixed: in a resizable table that just fills its area, making a column narrower
+  had little effect, because the browser spread the freed room over the columns
+  again. Every step of a key or a drag now changes the column by exactly that
+  step. **The room the columns no longer fill stays empty after the last one**,
+  also on a wider screen, until "Reset columns". `ColumnLayout` has a new
+  optional `gap` for this.
+
+## Unreleased
+
 - Fixed: on iOS, date and time fields of full width were wider than their
   container. Inputs of type `date`, `time`, `datetime-local`, `month` and
   `week` now have `appearance: none`, and their value starts at the left instead

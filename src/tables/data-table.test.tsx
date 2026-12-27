@@ -269,6 +269,17 @@ describe('columns that only filter, and columns that start hidden', () => {
     expect(names()).toEqual(['Item 10', 'Other'])
   })
 
+  it('leaves room free after the last column, before those pinned to the end, when the layout says so', () => {
+    const layout = { visible: {}, order: [], widths: { name: 100 }, pinned: { kind: 'end' as const } }
+    const order = () => [...screen.getByRole('table').querySelectorAll('thead tr > *')].map((c) => (c.hasAttribute('data-gap') ? 'gap' : c.getAttribute('data-column')))
+    const { rerender } = render(<Table layout={layout} />)
+    expect(order()).toEqual(['name', 'size', 'kind'])
+    rerender(<Table layout={{ ...layout, gap: true }} />)
+    expect(order()).toEqual(['name', 'size', 'gap', 'kind'])
+    // Every row has the cell, so that the columns stay in line.
+    for (const row of screen.getByRole('table').querySelectorAll('tbody tr, tfoot tr')) expect(row.children).toHaveLength(4)
+  })
+
   it('does not search a column that only filters, unless it asks for that', async () => {
     const { unmount } = render(<Table columns={all} toolbar />)
     await userEvent.type(screen.getByRole('searchbox'), 'north')
