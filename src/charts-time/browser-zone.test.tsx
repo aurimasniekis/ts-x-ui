@@ -41,7 +41,7 @@ describe("TimeChart in the browser's own zone", () => {
 
   it('dates the first moment of a day whose midnight is skipped, at the start of the axis', async () => {
     const from = '2026-09-06T01:00:00-03:00'
-    const { at, labels } = await draw(from, '2026-09-06T13:00:00-03:00')
+    const { at, labels } = await draw(from, '2026-09-07T01:00:00-03:00')
     expect([at[0], labels[0]]).toEqual([ms(from), '6 Sept'])
   })
 
