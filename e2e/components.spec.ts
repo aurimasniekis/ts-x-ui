@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from 'node:fs'
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { controlsInside, expect, noViolations, setMode, test } from './helpers'
 
 // The stories, found by their ids, so a new one is covered without a change here.
@@ -289,6 +289,34 @@ test('a column widened back leaves no empty room, and a step at the minimum keep
   await expect.poll(table.gap).toBe(room)
   expect(await table.width('agent')).toBe(60)
 })
+
+for (const mode of ['light', 'dark'] as const)
+  test(`pinned cells of a selected row have its colour, in ${mode}`, async ({ page }) => {
+    await setMode(page, mode)
+    await page.goto('/components/table')
+    const stage = page.getByTestId('stage')
+    await stage.getByRole('button', { name: 'Columns' }).click()
+    await page.getByRole('button', { name: 'Pin Agent' }).click()
+    await closeColumns(page)
+    const row = stage.locator('tbody tr').first()
+    // A corner of a cell, where there is only the background.
+    const colour = async (cell: Locator) => {
+      const box = (await cell.boundingBox())!
+      return (await page.screenshot({ clip: { x: box.x + 3, y: box.y + 3, width: 1, height: 1 } })).toString('base64')
+    }
+    const pinned = row.locator('[data-column="agent"]')
+    const other = row.locator('[data-column="status"]')
+    const unselected = await colour(pinned)
+    await row.getByRole('checkbox').click()
+    for (const hover of [false, true]) {
+      if (hover) await row.hover()
+      else await page.mouse.move(0, 0)
+      await expect.poll(async () => (await colour(pinned)) === (await colour(other))).toBe(true)
+      expect(await colour(pinned)).not.toBe(unselected)
+      // What scrolls below a pinned cell does not show through.
+      expect(await pinned.evaluate((el) => getComputedStyle(el).backgroundColor)).not.toMatch(/rgba|\/|transparent/)
+    }
+  })
 
 test('the tooltip of a chart stays on a narrow phone with a long zone name', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 1000 })

@@ -293,7 +293,10 @@ function Grid<T extends RowData>({ p, t, part, below, actionsOf }: GridProps<T>)
     if (!side) return {}
     // One line where the pinned columns end.
     const edge = side === 'left' ? id === lastStart && 'border-r' : id === firstEnd && 'border-l'
-    return { className: cn('sticky z-[5] bg-table group-hover/row:bg-table-row-hover', edge), style: { [side]: offsets[id] ?? 0 } }
+    // The selected colour lets light through, so it lies on the table's own: what scrolls below stays
+    // hidden. As a shadow it is mixed exactly as in the other cells, which a gradient is not.
+    const picked = 'group-data-selected/row:bg-table group-data-selected/row:inset-shadow-[0_0_0_999px] group-data-selected/row:inset-shadow-table-row-selected'
+    return { className: cn('sticky z-[5] bg-table group-hover/row:bg-table-row-hover', picked, edge), style: { [side]: offsets[id] ?? 0 } }
   }
 
   // Virtual rows. An expanded row is as high as its details, once they are measured.

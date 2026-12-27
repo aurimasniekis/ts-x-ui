@@ -13,6 +13,8 @@ below 1.0, a minor version can break things; such changes are marked.
   has a new optional `gap` (px) for this, and `layout.resize` takes it as an
   optional second argument. A server or a schema that refuses unknown fields
   has to accept `gap`, or it refuses the layout once a column was narrowed.
+- Fixed: pinned cells of a selected table row did not have the selected
+  colour.
 
 ## Unreleased
 
