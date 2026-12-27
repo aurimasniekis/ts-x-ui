@@ -12,6 +12,8 @@ const claims = new Set<Claim>()
 const waiting = new WeakMap<object, Promise<boolean>>()
 /** Those that are not to be shown: asked about now, or dealt with by signing in. */
 const hidden = new WeakSet<object>()
+/** Those whose place says by itself that nothing was done. */
+const told = new WeakSet<object>()
 const shown = new Store(0)
 
 export function onLapse(claim: Claim): () => void {
@@ -22,15 +24,19 @@ export function onLapse(claim: Claim): () => void {
 /**
  * undefined: nobody takes the error over, so show it. Otherwise leave it out,
  * and wait: true means that somebody signed in again and it is over, false that
- * the dialog went away without that, so show it after all.
+ * the dialog went away without that, so show it after all. `tells`: the caller
+ * then says itself that nothing was done, so AuthProvider need not.
  */
-export function claimLapse(error: unknown): Promise<boolean> | undefined {
+export function claimLapse(error: unknown, tells = false): Promise<boolean> | undefined {
   if (typeof error !== 'object' || !error) return undefined
+  if (tells) told.add(error)
   const asked = waiting.get(error)
   if (asked) return asked
+  // Somebody signed in again since: it is over, also for who only shows it now.
+  if (hidden.has(error)) return Promise.resolve(true)
   let claim: Promise<boolean> | undefined
   for (const own of claims) if ((claim = own(error))) break
-  if (!claim) return void hidden.delete(error)
+  if (!claim) return undefined
   const answer = claim.then((answered) => {
     waiting.delete(error)
     if (!answered) {
@@ -43,6 +49,9 @@ export function claimLapse(error: unknown): Promise<boolean> | undefined {
   hidden.add(error)
   return answer
 }
+
+/** Whether it was claimed with `tells`. */
+export const saidItself = (error: object) => told.has(error)
 
 /** For a message that is shown once, such as a toast. */
 export function showUnlessLapsed(error: unknown, show: () => void): void {

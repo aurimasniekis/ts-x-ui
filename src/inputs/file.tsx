@@ -100,7 +100,7 @@ export function useUploads<T = unknown>(options: UploadsOptions<T>) {
           },
           (e: unknown) => {
             if (ctl.signal.aborted) return
-            const claim = claimLapse(e)
+            const claim = claimLapse(e, true)
             patch(item.id, { status: 'failed', error: claim ? undefined : errorMessage(e) })
             void claim?.then((answered) => patch(item.id, { error: answered ? 'Not uploaded. Try again.' : errorMessage(e) }))
           },
