@@ -72,6 +72,13 @@ export interface Item {
 const DAY_MS = 86_400_000
 
 export function itemsOf(events: readonly CalendarEvent[], tz: string): Item[] {
+  // Finding the start of a day is slow, and many events share their days.
+  const starts = new Map<DateKey, number>()
+  const startOf = (k: DateKey) => {
+    let at = starts.get(k)
+    if (at === undefined) starts.set(k, (at = dayStart(k, tz)))
+    return at
+  }
   return events.flatMap((event): Item[] => {
     const id = event.id
     if (event.allDay) {
@@ -79,13 +86,26 @@ export function itemsOf(events: readonly CalendarEvent[], tz: string): Item[] {
       const from = day(event.start)
       const end = day(event.end)
       const to = end > from ? end : addDays(from, 1)
-      return [{ event, id, startAt: dayStart(from, tz), endAt: dayStart(to, tz), bar: { from, to } }]
+      return [{ event, id, startAt: startOf(from), endAt: startOf(to), bar: { from, to } }]
     }
     const startAt = new Date(event.start).getTime()
     const endAt = Math.max(new Date(event.end).getTime(), startAt)
     if (Number.isNaN(startAt) || Number.isNaN(endAt)) return []
     // A timed event of a day or more reads better as a bar.
-    return [{ event, id, startAt, endAt, bar: endAt - startAt >= DAY_MS ? { from: keyAt(startAt, tz), to: addDays(keyAt(endAt - 1, tz), 1) } : undefined }]
+    if (endAt - startAt < DAY_MS) return [{ event, id, startAt, endAt }]
+    // Its days are worked out when a view first asks: a timeline never does.
+    let bar: Item['bar']
+    return [
+      {
+        event,
+        id,
+        startAt,
+        endAt,
+        get bar() {
+          return (bar ??= { from: keyAt(startAt, tz), to: addDays(keyAt(endAt - 1, tz), 1) })
+        },
+      },
+    ]
   })
 }
 
@@ -151,17 +171,24 @@ const labelOf = (e: CalendarEvent, title: string, when: string | false) => [titl
  * The label on a timeline, where no column says the day and time passes evenly:
  * the times also of a long event, the dates when it leaves its day, and the
  * zone names when the clocks change inside it or show one of its times twice.
+ * With `sayDay`, for a range of more than one day, also the day of an event
+ * that stays in it. An event of 24 hours or more always says its days.
  */
-export function timelineLabel(i: Item, p: Prefs): string {
+export function timelineLabel(i: Item, p: Prefs, sayDay = false): string {
   const e = i.event
-  if (e.allDay) return eventLabel(i, p)
+  if (e.allDay) {
+    const { from, to } = i.bar!
+    return daysBetween(from, to) > 1 ? eventLabel(i, p) : labelOf(e, e.title, `${shortDate(from)}, all day`)
+  }
   const { startAt, endAt } = i
   const tz = p.timeZone
   // The last instant of the event: one that ends at midnight stays in its day.
-  const leaves = keyAt(startAt, tz) !== keyAt(Math.max(startAt, endAt - 1), tz)
+  // One of 24 hours can stay in a day of 25: without dates it would read "00:00 – 00:00".
+  const leaves = endAt - startAt >= DAY_MS || keyAt(startAt, tz) !== keyAt(Math.max(startAt, endAt - 1), tz)
   const zones = zoneLabel(startAt, tz) !== zoneLabel(endAt, tz) || repeated(startAt, tz) || repeated(endAt, tz)
-  const at = (t: number) => [leaves && shortDate(keyAt(t, tz)), clock(t, p), zones && zoneLabel(t, tz)].filter(Boolean).join(' ')
-  return labelOf(e, e.title, endAt > startAt ? `${at(startAt)} – ${at(endAt)}` : at(startAt))
+  const at = (t: number, dated: boolean) => [dated && shortDate(keyAt(t, tz)), clock(t, p), zones && zoneLabel(t, tz)].filter(Boolean).join(' ')
+  const start = at(startAt, sayDay || leaves)
+  return labelOf(e, e.title, endAt > startAt ? `${start} – ${at(endAt, leaves)}` : start)
 }
 
 export { DAY_MINUTES, zoneLabel }

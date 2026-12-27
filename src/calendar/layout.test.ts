@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { layoutBars, layoutDay, type Placed } from './layout.js'
+import { layoutBars, layoutDay, type Bar, type Placed } from './layout.js'
 
 const byId = (p: Placed[]) => Object.fromEntries(p.map((x) => [x.id, { column: x.column, columns: x.columns, span: x.span }]))
 
@@ -113,5 +113,52 @@ describe('layoutBars', () => {
     ])
     expect(count).toBe(1)
     expect(rows.get('b')).toBe(0)
+  })
+})
+
+/** layoutBars as it was, comparing with every bar of a row. */
+function everyBar(bars: readonly Bar[]) {
+  const sorted = [...bars].sort((a, b) => a.start - b.start || b.end - b.start - (a.end - a.start) || a.id.localeCompare(b.id))
+  const taken: Bar[][] = []
+  const rows = new Map<string, number>()
+  for (const b of sorted) {
+    let r = taken.findIndex((row) => row.every((o) => o.end <= b.start || b.end <= o.start))
+    if (r < 0) r = taken.push([]) - 1
+    taken[r]!.push(b)
+    rows.set(b.id, r)
+  }
+  return { rows, count: taken.length }
+}
+
+describe('layoutBars with much to place', () => {
+  it('places random bars as comparing with every one did', () => {
+    // A fixed seed, so that a failure repeats.
+    let seed = 1
+    const random = (n: number) => (seed = (seed * 48_271) % 2_147_483_647) % n
+    // Few values, so that bars touch and are equal; also empty and backwards ones, and what is no number.
+    const value = () => [random(12), random(12), random(12), random(12) + 0.5, -Infinity, Infinity, NaN][random(random(10) ? 4 : 7)]!
+    for (let n = 0; n < 20_000; n++) {
+      const bars = Array.from({ length: random(14) }, () => {
+        const start = value()
+        // Ids repeat too.
+        return { id: `${random(20)}`, start, end: random(3) ? start + random(6) : value() }
+      })
+      expect(layoutBars(bars), JSON.stringify(bars)).toEqual(everyBar(bars))
+    }
+  })
+
+  it('looks only at the last bar of a row', () => {
+    let reads = 0
+    const bars = Array.from({ length: 1000 }, (_, i) => ({
+      id: `${i}`,
+      start: i,
+      get end() {
+        reads++
+        return i + 1
+      },
+    }))
+    expect(layoutBars(bars).count).toBe(1)
+    // Comparing with every bar of the row took half a million.
+    expect(reads).toBeLessThan(10_000)
   })
 })

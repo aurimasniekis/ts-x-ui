@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { itemsOf, prefsOf, timelineLabel, type CalendarEvent } from './model.js'
-import { inView, MARGIN, placeRow, placeRows, rowsInView, rowTops, tickStep, timelineDays, timelineTicks, type TimelineEvent, type TimeRange } from './timeline.js'
+import { inView, MARGIN, MIN_HOUR_WIDTH, placeRow, placeRows, rowItems, rowsInView, rowTops, severalDays, tickStep, timelineDays, timelineTicks, type TimelineEvent, type TimeRange } from './timeline.js'
 import { dayStart } from './time.js'
 
 const HOUR = 3_600_000
@@ -10,6 +10,14 @@ const whole = (from: string, to: string, tz: string): TimeRange => ({ from: dayS
 const at = (h: number) => Date.UTC(2026, 0, 6) + h * HOUR
 const event = (id: string, from: number, to: number, row = 'a'): TimelineEvent => ({ id, row, title: id, start: at(from), end: at(to) })
 const place = (events: CalendarEvent[], minWidth = 24) => placeRow(itemsOf(events, 'UTC'), day('2026-01-06'), 100, minWidth)
+/** How often a date is taken apart in a zone: the slow step behind days and times. */
+function zoneReads(run: () => void) {
+  const spy = vi.spyOn(Intl.DateTimeFormat.prototype, 'formatToParts')
+  run()
+  const n = spy.mock.calls.length
+  spy.mockRestore()
+  return n
+}
 const ids = (spans: readonly { item: { id: string } }[]) => spans.map((s) => s.item.id)
 
 describe('ticks and days', () => {
@@ -119,12 +127,77 @@ describe('placement', () => {
   })
 
   it('keeps the rows in their order, with empty ones, and leaves out unknown rows', () => {
-    const rows = placeRows([{ id: 'b' }, { id: 'a' }, { id: 'none' }], [event('1', 1, 2), event('2', 1, 2, 'b'), event('3', 1, 2, 'b'), event('4', 1, 2, 'gone')], 'UTC', day('2026-01-06'), 100, 24)
+    const items = rowItems([{ id: 'b' }, { id: 'a' }, { id: 'none' }], [event('1', 1, 2), event('2', 1, 2, 'b'), event('3', 1, 2, 'b'), event('4', 1, 2, 'gone')], 'UTC')
+    const rows = placeRows(items, day('2026-01-06'), 100, 24)
     expect(rows.map((r) => [ids(r.spans), r.lanes])).toEqual([
       [['2', '3'], 2],
       [['1'], 1],
       [[], 0],
     ])
+  })
+})
+
+describe('placement of many and of awkward events', () => {
+  const rows = [{ id: 'a' }, { id: 'b' }]
+  const allDay = (i: number): TimelineEvent => ({ id: `${i}`, row: i % 2 ? 'a' : 'b', title: 'x', allDay: true, start: '2026-01-06', end: '2026-01-07' })
+  const long = (i: number): TimelineEvent => event(`${i}`, 0, 30, i % 2 ? 'a' : 'b')
+
+  it('works out the start of a day once, for all rows', () => {
+    const one = zoneReads(() => rowItems(rows, [allDay(0), allDay(1)], VILNIUS))
+    expect(zoneReads(() => rowItems(rows, Array.from({ length: 200 }, (_, i) => allDay(i)), VILNIUS))).toBe(one)
+  })
+
+  it('does not work out the days of long events, and nothing again for a zoom', () => {
+    const events = [...Array.from({ length: 20 }, (_, i) => long(i)), ...Array.from({ length: 20 }, (_, i) => allDay(i + 20))]
+    const reads = zoneReads(() => rowItems(rows, events.slice(0, 20), VILNIUS))
+    expect(reads).toBe(0)
+    const items = rowItems(rows, events, VILNIUS)
+    const range = day('2026-01-06')
+    expect(zoneReads(() => [10, 20].map((w) => placeRows(items, range, w, 24)))).toBe(0)
+    // A view that asks still gets them.
+    expect(items[1]![0]!.bar).toEqual({ from: '2026-01-06', to: '2026-01-08' })
+  })
+
+  it.each([
+    [57.6, 24],
+    [105.6, 44],
+  ])('gives one lane to touching events of exactly the least width, at %s px an hour', (hourWidth, minWidth) => {
+    const events = Array.from({ length: 40 }, (_, i) => event(`${i}`, (i * 25) / 60, ((i + 1) * 25) / 60))
+    expect(placeRow(itemsOf(events, 'UTC'), day('2026-01-06'), hourWidth, minWidth).lanes).toBe(1)
+  })
+
+  it('does not let events with the same id cover each other', () => {
+    const row = place([event('a', 1, 3), event('a', 2, 4)])
+    expect(row.spans.map((s) => s.lane)).toEqual([0, 1])
+  })
+
+  it('draws no hour narrower than the least', () => {
+    const range = whole('2026-01-01', '2026-02-01', 'UTC')
+    const at = (hourWidth: number) => [
+      placeRow(itemsOf([{ id: 'a', title: 'a', start: range.from, end: range.to }], 'UTC'), range, hourWidth, 24).spans[0]!.right,
+      timelineDays(range, hourWidth, 'UTC').spans.at(-1)!.right,
+      timelineTicks(range, hourWidth, prefsOf({ timeZone: 'UTC' })).spans.map((t) => t.left),
+    ]
+    expect(at(0.1)).toEqual(at(MIN_HOUR_WIDTH))
+    expect(at(0.1)[0]).toBe(31 * 24 * MIN_HOUR_WIDTH)
+  })
+})
+
+describe('the text of ticks', () => {
+  const prefs = prefsOf({ timeZone: 'UTC' })
+
+  it('is made only when read', () => {
+    let count = 0
+    const reads = zoneReads(() => (count = timelineTicks(whole('2026-01-01', '2027-01-01', 'UTC'), 64, prefs).spans.length))
+    expect(count).toBe(8760)
+    // One read for a tick finds its place; its text would take three more.
+    expect(reads).toBeLessThan(2 * count)
+  })
+
+  it('has the year where the range goes into another', () => {
+    const texts = (from: string, to: string) => timelineTicks(whole(from, to, 'UTC'), 3, prefs).spans.map((t) => t.text)
+    expect(texts('2026-12-31', '2027-01-02')).toEqual(['31 Dec 2026', '1 Jan 2027'])
+    expect(texts('2026-12-30', '2027-01-01')).toEqual(['Wed 30 Dec', 'Thu 31 Dec'])
   })
 })
 
@@ -182,6 +255,10 @@ describe('what is in view', () => {
     expect(rowsInView(rowTops([], 30), 0, 100)).toEqual({ first: 0, end: 0 })
   })
 
+  it('makes no row lower than its least height', () => {
+    expect(rowTops([{ lanes: 1, minHeight: 48 }, { lanes: 3, minHeight: 48 }, { lanes: 0, minHeight: 10 }], 30, 2)).toEqual([0, 48, 140, 172])
+  })
+
   it('finds rows of one height', () => {
     const rows = { count: 100, height: 40 }
     expect(rowsInView(rows, 0, 400, 0)).toEqual({ first: 0, end: 10 })
@@ -196,7 +273,7 @@ describe('what is in view', () => {
     const rows = Array.from({ length: 120 }, (_, r) => ({ id: `${r}` }))
     const events = rows.flatMap((r) => Array.from({ length: 40 }, (_, i) => event(`${r.id}-${i}`, i * 0.6, i * 0.6 + (i % 7 ? 0.5 : 4), r.id)))
     const range = day('2026-01-06')
-    const placed = placeRows(rows, events, 'UTC', range, 120, 24)
+    const placed = placeRows(rowItems(rows, events, 'UTC'), range, 120, 24)
     const tops = rowTops(placed, 32, 4)
     const ticks = timelineTicks(range, 120, prefsOf({ timeZone: 'UTC' }))
     const days = timelineDays(range, 120, 'UTC')
@@ -216,8 +293,24 @@ describe('what is in view', () => {
 })
 
 describe('the label', () => {
-  const label = (start: string, end: string, more: Partial<CalendarEvent> = {}) =>
-    timelineLabel(itemsOf([{ id: 'a', title: 'Run', start, end, ...more }], VILNIUS)[0]!, prefsOf({ timeZone: VILNIUS }))
+  const label = (start: string, end: string, more: Partial<CalendarEvent> = {}, sayDay = false) =>
+    timelineLabel(itemsOf([{ id: 'a', title: 'Run', start, end, ...more }], VILNIUS)[0]!, prefsOf({ timeZone: VILNIUS }), sayDay)
+
+  it('says the day where the range covers more than one', () => {
+    expect(severalDays(whole('2026-01-06', '2026-01-07', VILNIUS), VILNIUS)).toBe(false)
+    expect(severalDays(whole('2026-01-06', '2026-01-08', VILNIUS), VILNIUS)).toBe(true)
+    expect(label('2026-01-06T09:00+02:00', '2026-01-06T10:00+02:00', {}, true)).toBe('Run, Tue 6 Jan 09:00 – 10:00')
+    expect(label('2026-01-06T22:00+02:00', '2026-01-07T00:00+02:00', {}, true)).toBe('Run, Tue 6 Jan 22:00 – 00:00')
+    expect(label('2026-01-06T09:00+02:00', '2026-01-06T09:00+02:00', {}, true)).toBe('Run, Tue 6 Jan 09:00')
+    expect(label('2026-01-06T23:00+02:00', '2026-01-07T00:30+02:00', {}, true)).toBe('Run, Tue 6 Jan 23:00 – Wed 7 Jan 00:30')
+  })
+
+  it('always says the days of an event of 24 hours or more, and of an all-day one', () => {
+    expect(label('2026-01-06T00:00+02:00', '2026-01-07T00:00+02:00')).toBe('Run, Tue 6 Jan 00:00 – Wed 7 Jan 00:00')
+    // A day of 25 hours holds all 24 of them.
+    expect(label('2026-10-25T00:00+03:00', '2026-10-25T23:00+02:00')).toBe('Run, Sun 25 Oct 00:00 EEST – Sun 25 Oct 23:00 EET')
+    expect(label('2026-01-06', '2026-01-07', { allDay: true })).toBe('Run, Tue 6 Jan, all day')
+  })
 
   it('gives the times within a day, also until midnight', () => {
     expect(label('2026-01-06T09:00+02:00', '2026-01-06T10:30+02:00', { location: 'Hall', status: 'tentative' })).toBe('Run, 09:00 – 10:30, Hall, tentative')
