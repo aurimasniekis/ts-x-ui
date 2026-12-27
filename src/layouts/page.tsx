@@ -200,7 +200,7 @@ export function DashboardLayout({ header, toolbar, metrics, children, className 
 /** A document that fills the screen: bar on top, the editor below, optionally with an inspector. */
 export function EditorLayout({ toolbar, children, inspector, className }: { toolbar: React.ReactNode; children: React.ReactNode; inspector?: React.ReactNode; className?: string }) {
   return (
-    <div className={cn('flex h-[calc(100dvh-var(--shell-top,0px))] flex-col max-md:h-[calc(100dvh-var(--shell-top,0px)-var(--tabbar-height))]', className)}>
+    <div data-fill="" className={cn('flex h-[calc(100dvh-var(--shell-top,0px))] flex-col max-md:h-[calc(100dvh-var(--shell-top,0px)-var(--tabbar-height))] max-md:[[data-bottom-bar]>&]:h-[calc(100dvh-var(--shell-top,0px)-var(--tabbar-height)-var(--shell-above-tabs,0px)-env(safe-area-inset-bottom))]', className)}>
       <div className="flex min-h-(--topbar-height) shrink-0 flex-wrap items-center gap-2 border-b border-subtle px-4 py-2">{toolbar}</div>
       <div className="flex min-h-0 flex-1">
         <div className="min-w-0 flex-1 overflow-auto">{children}</div>

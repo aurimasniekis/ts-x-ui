@@ -5,11 +5,39 @@ below 1.0, a minor version can break things; such changes are marked.
 
 ## Unreleased
 
+### Breaking
+
+- **The page now always has its scrollbar**, so centred content no longer moves
+  sideways between short and long pages where scrollbars take room, also when a
+  dialog, drawer or menu opens. Toasts stay in place too. The styles set
+  `overflow-y: scroll` on `<body>`; an `overflow` of your own on `<body>` wins
+  over it. **Do not set `overflow` on `<html>`**, not even
+  `overflow-x: hidden` or `overflow-y: scroll`: `<body>` then scrolls by itself,
+  what is sticky does not stay, there is a second scrollbar track and in
+  Chromium the wheel no longer scrolls the page. Move such a line to `<body>`.
+  `<html data-scrollbar="auto">` gives back a scrollbar that only long pages
+  have. During development `ThemeProvider` warns in the console when `<html>`
+  has such an `overflow`.
+- **Date and time fields count `step` from `min`, else from zero**, no longer from
+  the value they show, because their default value now stays empty. A value
+  between two steps, such as 09:10 with `step={900}` or a day with `step={7}`
+  that is no whole number of weeks after 1970-01-01, is now not valid: the browser
+  does not send a plain `<form>` with it, and the arrow keys step to other times.
+  Set `min` to count from a time or day of your own. A `ref` of yours that reads
+  `defaultValue` gets an empty string.
+
+### Also
+
 - Added: `clearable` for `DateInput`, `TimeInput`, `DateTimeInput` and
   `DateRangeInput`, a button that empties the field. It is off by default.
-- Fixed: "Reset" in the date and time picker of an iPhone did not empty the field.
-  The default value of these inputs now stays empty. A `ref` of yours that reads
-  `defaultValue` gets an empty string.
+- Fixed: the date and time fields could not be emptied by a picker whose "Reset"
+  sets the field back to its default value, as the one of iOS does. That "Reset"
+  now empties the field.
+- Fixed: a page with a `SplitLayout`, `WorkspaceLayout` or `EditorLayout` directly
+  in the shell scrolled by the space that `ShellMain` leaves below a page, on
+  phones too. In a wrapper of your own they scroll as before. A full-height
+  layout of your own gets the same with `data-fill`, and then has no empty
+  scrollbar track beside it either.
 - Fixed: live updates could reconnect without asking who is signed in, after a
   short time offline or when the question had failed. `RealtimeProvider` and
   `createWatch` now ask before every reconnect, and `RealtimeProvider` also
@@ -24,7 +52,6 @@ below 1.0, a minor version can break things; such changes are marked.
   good. It is now given up after 15 s, and at once when the browser is back
   online. `checkSession` gets an `AbortSignal` for this, and
   `createWatch` has `start({ askFirst: true })`.
-
 - Fixed: with `AuthProvider`, a change is made only for the user who asked for
   it. When another user is signed in by then, it fails with the `ApiError` code
   `user_changed` and `AuthProvider` starts afresh. This covers a change whose
