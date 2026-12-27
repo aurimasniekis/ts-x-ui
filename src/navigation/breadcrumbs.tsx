@@ -17,7 +17,7 @@ export function Breadcrumbs({ items, className }: { items: readonly Crumb[]; cla
           <li key={i} className="flex min-w-0 items-center gap-1">
             {i > 0 && <ChevronRight className="size-3.5 shrink-0 text-faint" strokeWidth={1.75} aria-hidden="true" />}
             {c.to ? (
-              <NavLink to={c.to} className="truncate rounded-xs text-muted hover:text-primary">
+              <NavLink to={c.to} exact className="truncate rounded-xs text-muted hover:text-primary">
                 {c.label}
               </NavLink>
             ) : (

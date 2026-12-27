@@ -27,7 +27,7 @@ export interface Column<T> {
   /** false: the column can be neither hidden nor moved. */
   hideable?: boolean
   /** Not shown until a person switches it on in the columns menu. Not with `hideable: false`: nobody could switch it on. */
-  hidden?: boolean
+  defaultHidden?: boolean
   /** Never shown, and not in the columns menu: it is there to filter by. Its `cell` is not called, so `() => null` will do. */
   filterOnly?: boolean
   resizable?: boolean

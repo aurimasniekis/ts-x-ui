@@ -45,14 +45,14 @@ A column sorts, searches, filters and sums by the row's property with its `id`; 
 ```tsx
 const columns: Column<Volume>[] = [
   // …
-  { id: 'owner', header: 'Owner', hidden: true, cell: (v) => v.owner },
+  { id: 'owner', header: 'Owner', defaultHidden: true, cell: (v) => v.owner },
   { id: 'region', header: 'Region', filterOnly: true, cell: () => null },
 ]
 
 <DataTable … toolbar={<><DataTable.Filter column="region" label="Region" options={regions} /><DataTable.ColumnMenu /></>} />
 ```
 
-`hidden` leaves a column off until a person switches it on in the columns menu. A saved layout keeps what the person chose, "Reset columns" hides it again, and a layout saved before the column was there leaves it hidden. A layout that already says whether the column is shown wins. A hidden column is searched like any other; `searchable: false` leaves it out.
+`defaultHidden` leaves a column off until a person switches it on in the columns menu. A saved layout keeps what the person chose, "Reset columns" hides it again, and a layout saved before the column was there leaves it hidden. A layout that already says whether the column is shown wins. A hidden column is searched like any other; `searchable: false` leaves it out.
 
 `filterOnly` is a column that is never shown and is not in the columns menu. `DataTable.Filter`, `filters` and `useTableURLState` use it by its `id`, in both modes, and `value` and `filter` work as for any column. The search leaves it out unless it has `searchable: true`. The table never calls its `cell`.
 

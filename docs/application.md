@@ -207,6 +207,10 @@ marked on those addresses too. An address may be written encoded
 | `SettingsLayout` (`/settings`) | Sections with their own navigation |
 | `AuthScreen` (`/auth`) | Sign-in and similar |
 
+`DashboardLayout` takes a `toolbar` for buttons and filters, between the header and the metrics. Put it there and not beside `Page.Header` in `header`: the space under a header is inside it, so a toolbar placed after it touches the metrics.
+
+`DetailLayout` spaces its sections itself, so they need no wrapper. A child's own bottom margin replaces that gap, larger or smaller, so `Page.Section` keeps its own margin. Its aside has the same gap.
+
 `ResizablePanel` keeps its width under `saveAs` and is operated with the pointer
 or the arrow keys.
 

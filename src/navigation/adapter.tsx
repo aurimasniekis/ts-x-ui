@@ -30,7 +30,7 @@ export interface NavigationBlocker {
 
 // A router's path is decoded and an address usually is not. A `%` that starts no character stays.
 const plain = (path: string) =>
-  path.replace(/(%[\da-f]{2})+/gi, (run) => {
+  path.replace(/(%(?!25)[\da-f]{2})+/gi, (run) => {
     try {
       return decodeURI(run)
     } catch {

@@ -2,6 +2,8 @@ import * as React from 'react'
 import { useQueryClient, type QueryClient, type QueryKey } from '@tanstack/react-query'
 import { useClient } from '../api/context.js'
 import { ApiError } from '../api/client.js'
+import type { Me } from '../auth/adapter.js'
+import { sessionFollowers } from '../auth/follow.js'
 import { cn } from '../core/cn.js'
 import { createWatch, type ChangeEvent, type EventSourceLike, type WatchState } from './watch.js'
 
@@ -32,7 +34,7 @@ export interface RealtimeProviderProps {
   enabled?: boolean
   /** The path of the change feed below the client's prefix (default /changes). */
   path?: string
-  /** Whether the session still holds, asked after the stream broke. The default asks /auth/me. */
+  /** Whether the session still holds, asked after the stream broke, and again before "no" is believed. The default asks /auth/me. One of your own answers false for another user than the page shows. */
   checkSession?: () => Promise<boolean>
   /** Changes that arrive within this time are applied together (default 120 ms). */
   batchMs?: number
@@ -54,6 +56,9 @@ export function RealtimeProvider({ children, affected = {}, enabled = true, path
     if (!enabled) return
     let batch: ChangeEvent[] = []
     let timer: ReturnType<typeof setTimeout> | undefined
+    let leaving = false
+    // Stopped by itself because the session was over; a new sign-in starts it again.
+    let over = false
     const w = createWatch({
       url: (after) => client.url(path, after === undefined ? { live: 1 } : { after }),
       onChange: (c) => {
@@ -66,9 +71,20 @@ export function RealtimeProvider({ children, affected = {}, enabled = true, path
         }, batchMs)
       },
       onGap: () => void qc.invalidateQueries(),
-      onState: setState,
+      onState: (s) => {
+        setState(s)
+        // Idle without being told to stop: the session is over for this stream.
+        if (s !== 'idle' || leaving) return
+        over = true
+        const auth = sessionFollowers.get(qc)
+        // The default check has just heard that nobody is signed in; one of your own may mean something else.
+        if (!latest.current.checkSession) auth?.end()
+        else void auth?.check().then((ok) => ok || auth.end(), () => {})
+      },
       checkSession: async () => {
         if (latest.current.checkSession) return latest.current.checkSession()
+        const auth = sessionFollowers.get(qc)
+        if (auth) return auth.check()
         try {
           const me = await client.request<{ authenticated?: boolean; limited?: boolean }>('/auth/me')
           return !!me.authenticated && !me.limited
@@ -80,10 +96,19 @@ export function RealtimeProvider({ children, affected = {}, enabled = true, path
       createEventSource: latest.current.createEventSource,
     })
     w.start()
+    const resume = qc.getQueryCache().subscribe((e) => {
+      if (!over || e.type !== 'updated' || e.action.type !== 'success' || e.query.queryKey[0] !== 'session') return
+      const me = e.query.state.data as Me | undefined
+      if (!sessionFollowers.has(qc) || !me?.authenticated || me.limited) return
+      over = false
+      w.start()
+    })
     window.addEventListener('online', w.reconnectNow)
     return () => {
       window.removeEventListener('online', w.reconnectNow)
       clearTimeout(timer)
+      leaving = true
+      resume()
       w.stop()
     }
   }, [client, qc, enabled, path, batchMs])

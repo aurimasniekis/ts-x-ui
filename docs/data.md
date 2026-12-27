@@ -22,6 +22,31 @@ loading, failed and empty states of a query.
 ## Realtime
 
 One `EventSource` for the application, with back-off and a check of the session.
+
+When the stream ends, `checkSession` (by default `GET /auth/me`) says whether to
+reconnect. "Not signed in" is asked again after 1 s and 4 s more, because a
+session that was renewed in another tab closes this stream before the new cookie
+arrives. After the third "not signed in" the stream stays closed. While the
+server cannot be asked, the connection is retried, more and more slowly. A new
+connection continues after the last change it saw, so nothing is missed. A
+stream that ends before it has sent its `position` starts anew, and what changed
+in between is not reported.
+
+Inside an `AuthProvider` the page follows the session. After the third "not
+signed in" the dialog "Your session has ended" opens over the page, as it does
+when saving is refused. The page stays, with its forms and what was typed in
+them. After a sign-out in another tab this is the same, because the server
+answers the same. Behind the dialog, what was already loaded stays readable,
+until somebody else signs in or "Sign out instead" is pressed. When the same
+user signs in, live updates run again and missed changes are loaded. With
+two-factor sign-in a half-filled form is still lost: after the password the code
+is asked on the sign-in page.
+
+When another user is signed in, in the dialog or in another tab, what was loaded
+for the first one is dropped and fetched again. While the dialog is open, the
+page asks who is signed in each time you return to it. A `checkSession` of your
+own has to answer false for another user.
+
 A change invalidates the queries that `affected` names:
 
 ```tsx

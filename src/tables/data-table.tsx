@@ -225,7 +225,7 @@ function DataTableView<T extends RowData>(props: DataTableViewProps<T> & { table
 
 function rowName<T extends RowData>(t: DataTableInstance<T>, p: Pick<DataTableViewProps<T>, 'rowLabel'>, row: T): string {
   if (p.rowLabel) return p.rowLabel(row)
-  const first = t.columns.find((c) => !c.filterOnly && !c.hidden)
+  const first = t.columns.find((c) => !c.filterOnly && !c.defaultHidden)
   const v = first && columnValue(first, row)
   return typeof v === 'string' || typeof v === 'number' ? String(v) : t.rowId(row)
 }

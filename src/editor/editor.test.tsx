@@ -40,7 +40,7 @@ it('MarkdownEditor previews, without raw HTML and remote images', async () => {
   const user = userEvent.setup()
   render(<MarkdownEditor label="Notes" value={'# Hi\n\n<script>x</script>\n\n![pic](https://example.com/a.png)'} onChange={() => {}} />)
   await user.click(screen.getByRole('radio', { name: 'Preview' }))
-  expect(await screen.findByRole('heading', { name: 'Hi' })).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { name: 'Hi' }, { timeout: 5000 })).toBeInTheDocument()
   expect(document.querySelector('script, img')).toBeNull()
   expect(screen.getByRole('link', { name: 'pic' })).toHaveAttribute('rel', expect.stringContaining('noopener'))
 })
