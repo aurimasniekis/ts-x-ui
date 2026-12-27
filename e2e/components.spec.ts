@@ -214,11 +214,11 @@ function filtersTable(page: Page) {
   const stage = page.getByTestId('stage')
   const column = (id: string) => stage.locator(`thead th[data-column="${id}"]`)
   const width = (id: string) => column(id).evaluate((el: HTMLElement) => el.offsetWidth)
-  const gap = () => stage.locator('thead [data-gap]').evaluateAll(([el]) => (el as HTMLElement | undefined)?.offsetWidth ?? 0)
+  const spare = () => stage.locator('thead [data-spare]').evaluateAll(([el]) => (el as HTMLElement | undefined)?.offsetWidth ?? 0)
   return {
     stage,
     width,
-    gap,
+    spare,
     widths: () => Promise.all(['id', 'agent', 'status', 'tokens'].map(width)),
     press: async (name: string, key: string, times: number) => {
       const handle = stage.getByRole('separator', { name: `Width of ${name}` })
@@ -236,18 +236,18 @@ test('a narrowed column does not keep a table from using a wider screen, or the 
   const table = filtersTable(page)
   await table.open(900)
   await table.press('Agent', 'ArrowLeft', 4)
-  await expect.poll(table.gap).toBe(40)
+  await expect.poll(table.spare).toBe(40)
   const narrowed = await table.widths()
 
   await page.setViewportSize({ width: 1600, height: 1000 })
   await expect.poll(() => table.width('id')).toBeGreaterThan(narrowed[0]! + 50)
   await expect.poll(() => table.width('agent')).toBeGreaterThan(narrowed[1]! + 50)
   // The empty room grows by the same factor as the columns, and no more.
-  expect(await table.gap()).toBeLessThan(100)
+  expect(await table.spare()).toBeLessThan(100)
 
   await page.setViewportSize({ width: 900, height: 1000 })
   await expect.poll(table.widths).toEqual(narrowed)
-  await expect.poll(table.gap).toBe(40)
+  await expect.poll(table.spare).toBe(40)
 
   await table.stage.getByRole('button', { name: 'Columns' }).click()
   await page.getByRole('checkbox', { name: 'Status' }).click()
@@ -264,7 +264,7 @@ test('a layout narrowed on a phone fills a wide screen', async ({ page }) => {
   const narrowed = await table.widths()
   await page.setViewportSize({ width: 1280, height: 1000 })
   await expect.poll(() => table.width('id')).toBeGreaterThan(narrowed[0]! * 2)
-  await expect.poll(table.gap).toBeLessThan(400)
+  await expect.poll(table.spare).toBeLessThan(400)
   await page.setViewportSize({ width: 360, height: 1000 })
   await expect.poll(table.widths).toEqual(narrowed)
 })
@@ -274,19 +274,19 @@ test('a column widened back leaves no empty room, and a step at the minimum keep
   await table.open(1280)
   const start = await table.width('agent')
   await table.press('Agent', 'ArrowLeft', 1)
-  await expect.poll(table.gap).toBe(10)
+  await expect.poll(table.spare).toBe(10)
   await table.press('Agent', 'ArrowRight', 1)
   await expect.poll(() => table.width('agent')).toBe(start)
-  await expect(table.stage.locator('thead [data-gap]')).toHaveCount(0)
+  await expect(table.stage.locator('thead [data-spare]')).toHaveCount(0)
   await page.setViewportSize({ width: 1800, height: 1000 })
   await expect.poll(() => table.width('agent')).toBeGreaterThan(start + 50)
 
   await page.setViewportSize({ width: 1280, height: 1000 })
   await table.press('Agent', 'Shift+ArrowLeft', 4)
   await expect.poll(() => table.width('agent')).toBe(60)
-  const room = await table.gap()
+  const room = await table.spare()
   await table.press('Agent', 'ArrowLeft', 2)
-  await expect.poll(table.gap).toBe(room)
+  await expect.poll(table.spare).toBe(room)
   expect(await table.width('agent')).toBe(60)
 })
 

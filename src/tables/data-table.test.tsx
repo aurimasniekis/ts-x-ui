@@ -271,16 +271,19 @@ describe('columns that only filter, and columns that start hidden', () => {
 
   it('leaves room free after the last column, before those pinned to the end, when the layout says so', () => {
     const layout = { visible: {}, order: [], widths: { name: 100 }, pinned: { kind: 'end' as const } }
-    const order = () => [...screen.getByRole('table').querySelectorAll('thead tr > *')].map((c) => (c.hasAttribute('data-gap') ? 'gap' : c.getAttribute('data-column')))
+    const order = () => [...screen.getByRole('table').querySelectorAll('thead tr > *')].map((c) => (c.hasAttribute('data-spare') ? 'spare' : c.getAttribute('data-column')))
     const { rerender } = render(<Table layout={layout} />)
     expect(order()).toEqual(['name', 'size', 'kind'])
     // What is not a number of px is ignored.
-    for (const gap of [true, 'wide', -20, 0, Number.NaN, Infinity]) {
-      rerender(<Table layout={{ ...layout, gap: gap as number }} />)
+    for (const spareWidth of [true, 'wide', -20, 0, Number.NaN, Infinity]) {
+      rerender(<Table layout={{ ...layout, spareWidth: spareWidth as number }} />)
       expect(order()).toEqual(['name', 'size', 'kind'])
     }
-    rerender(<Table layout={{ ...layout, gap: 40 }} />)
-    expect(order()).toEqual(['name', 'size', 'gap', 'kind'])
+    // A field the layout doesn't have is no error and leaves no room.
+    rerender(<Table layout={{ ...layout, ...{ gap: 40 } }} />)
+    expect(order()).toEqual(['name', 'size', 'kind'])
+    rerender(<Table layout={{ ...layout, spareWidth: 40 }} />)
+    expect(order()).toEqual(['name', 'size', 'spare', 'kind'])
     // Every row has the cell, so that the columns stay in line.
     for (const row of screen.getByRole('table').querySelectorAll('tbody tr, tfoot tr')) expect(row.children).toHaveLength(4)
   })

@@ -53,7 +53,7 @@ below 1.0, a minor version can break things; such changes are marked.
   change that has an `Idempotency-Key`, so set `idempotencyKey` only for a server
   that answers a repeated key without making the change again. See
   [API client](docs/data.md#api-client).
-- **Accept `gap` in stored table layouts** if your server or schema refuses
+- **Accept `spareWidth` in stored table layouts** if your server or schema refuses
   unknown fields. `ColumnLayout` has it once a column was narrowed, and without
   it the server refuses the layout.
 - **Add `cancel()` to a `Reauth` object that you build yourself** instead of
@@ -106,7 +106,7 @@ below 1.0, a minor version can break things; such changes are marked.
 - A `toolbar` slot for `DashboardLayout`, between the header and the metrics. A
   toolbar placed after `Page.Header` in `header` touched the metrics; move it to
   the slot.
-- `gap` in `ColumnLayout` (px), and an optional second argument of
+- `spareWidth` in `ColumnLayout` (px), and an optional second argument of
   `layout.resize` for it.
 - `start({ askFirst: true })` for `createWatch`.
 
