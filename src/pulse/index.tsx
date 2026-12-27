@@ -1,13 +1,14 @@
 import * as React from 'react'
 import { queryOptions, useQuery, useQueryClient } from '@tanstack/react-query'
 import { PlugZap } from 'lucide-react'
-import type { BaseClient } from '../api/client.js'
+import { ApiError, type BaseClient } from '../api/client.js'
 import { useClient } from '../api/context.js'
 import { useAppMutation } from '../api/mutation.js'
 import { QueryBoundary } from '../api/query.js'
 import { Badge } from '../components/badge.js'
 import { Button } from '../components/button.js'
 import { MetricCard } from '../components/card.js'
+import { ConfirmDialog } from '../components/dialog.js'
 import { Notice } from '../components/feedback.js'
 import { RelativeTime } from '../components/time.js'
 import { announce } from '../core/announce.js'
@@ -32,6 +33,16 @@ export interface PulseStatus {
   /** Events given up after repeated failures. */
   dead: number
   last_error?: string
+  /** The event at the head of the queue that Pulse refuses while connected. All later ones wait behind it. */
+  refused?: PulseRefused
+}
+
+/** PulseRefused is an event that Pulse keeps refusing. */
+export interface PulseRefused {
+  id: string
+  subject: string
+  error: string
+  since: string
 }
 
 /** PulseSettings is the section "pulse". The credentials are never returned. */
@@ -45,6 +56,9 @@ export interface PulseSettings {
 
 export const pulseStatusQuery = (client: BaseClient) => queryOptions({ queryKey: ['pulse'], queryFn: ({ signal }) => client.request<PulseStatus>('/pulse/status', { signal }), refetchInterval: 15_000 })
 
+/** How many events wait behind the refused one, which is counted among the waiting. */
+const behind = (n: number) => (n < 1 ? 'No other event waits behind it.' : n === 1 ? '1 event waits behind it.' : `${formatCount(n)} events wait behind it.`)
+
 const STATES: Record<string, { label: string; dot: string }> = {
   connected: { label: 'Connected', dot: 'bg-success' },
   connecting: { label: 'Connecting', dot: 'bg-warning animate-pulse' },
@@ -52,7 +66,10 @@ const STATES: Record<string, { label: string; dot: string }> = {
   disabled: { label: 'Off', dot: 'bg-faint' },
 }
 
-/** PulseConnection shows the connection and the outbox, and tests it. */
+/** Says that the event is not the one that waits any more. The other 409s are the client's own, about the session. */
+const gone = (e: unknown) => e instanceof ApiError && (e.status === 404 || (e.status === 409 && e.code !== 'user_changed' && e.code !== 'session_renewed'))
+
+/** PulseConnection shows the connection and the outbox, tests it, and gives up an event that Pulse refuses. */
 export function PulseConnection(props: Partial<SettingsSectionProps>) {
   const client = useClient()
   const qc = useQueryClient()
@@ -65,6 +82,30 @@ export function PulseConnection(props: Partial<SettingsSectionProps>) {
       const why = s.error || s.last_error
       if (s.state === 'connected') announce('Pulse answered. Events can be published.', 'success')
       else announce(s.state === 'disabled' ? 'Pulse is off.' : `Pulse did not answer${why ? `: ${why}` : '.'}`, s.state === 'disabled' ? 'info' : 'error')
+    },
+  })
+  // Kept apart from the status, which is loaded again while the question is open.
+  const [asked, setAsked] = React.useState<PulseRefused>()
+  const giveUp = useAppMutation({
+    mutationFn: async (id: string) => {
+      try {
+        const s = await client.request<PulseStatus>(`/pulse/events/${encodeURIComponent(id)}/give-up`, { method: 'POST' })
+        // A load that started before would bring the event back.
+        await qc.cancelQueries({ queryKey: pulseStatusQuery(client).queryKey })
+        return s
+      } catch (e) {
+        if (gone(e)) return null
+        throw e
+      }
+    },
+    onSuccess: (s) => {
+      if (s) {
+        qc.setQueryData(pulseStatusQuery(client).queryKey, s)
+        announce('The event was given up.', 'success')
+      } else {
+        void qc.invalidateQueries({ queryKey: pulseStatusQuery(client).queryKey })
+        announce('That event no longer waits to be given up. It may have been sent meanwhile.')
+      }
     },
   })
   return (
@@ -103,8 +144,22 @@ export function PulseConnection(props: Partial<SettingsSectionProps>) {
                 <MetricCard label="Published" value={formatCount(s.published)} />
                 <MetricCard label="Given up" value={<span className={s.dead > 0 ? 'text-danger-fg' : undefined}>{formatCount(s.dead)}</span>} />
               </div>
-              {s.error && <Notice tone="danger">{s.error}</Notice>}
-              {s.last_error && s.last_error !== s.error && (
+              {s.refused && (
+                <Notice tone="danger" title="Pulse refuses an event, and later ones wait behind it">
+                  <p className="font-mono text-[12.5px] break-all">{s.refused.subject}</p>
+                  <p>
+                    First refused <RelativeTime value={s.refused.since} />. {behind(s.pending - 1)}
+                  </p>
+                  <p>{s.refused.error}</p>
+                  {manage && (
+                    <Button className="mt-2" size="sm" onClick={() => setAsked(s.refused)}>
+                      Give up this event
+                    </Button>
+                  )}
+                </Notice>
+              )}
+              {s.error && s.error !== s.refused?.error && <Notice tone="danger">{s.error}</Notice>}
+              {s.last_error && s.last_error !== s.error && s.last_error !== s.refused?.error && (
                 <Notice tone="warning" title="Last failed publish">
                   {s.last_error}
                 </Notice>
@@ -113,6 +168,19 @@ export function PulseConnection(props: Partial<SettingsSectionProps>) {
           )
         }}
       </QueryBoundary>
+      <ConfirmDialog
+        open={!!asked}
+        onOpenChange={(o) => !o && setAsked(undefined)}
+        tone="danger"
+        title="Give up this event?"
+        description={
+          <>
+            <span className="font-mono break-all">{asked?.subject}</span> is not sent to Pulse. The others go out at once, and it is counted under “Given up”.
+          </>
+        }
+        confirmLabel="Give up event"
+        onConfirm={() => asked && giveUp.mutateAsync(asked.id)}
+      />
     </SettingsSection>
   )
 }

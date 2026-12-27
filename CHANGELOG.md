@@ -15,6 +15,13 @@ below 1.0, a minor version can break things; such changes are marked.
   use `timeZones(value)`. A stored value stays as it is until another zone is
   chosen.
 
+### Added
+
+- **Give up an event that Pulse refuses.** When `PulseStatus` has the new
+  `refused`, `PulseConnection` shows the event that holds the others back, and
+  people who may manage settings can give it up with
+  `POST /pulse/events/{id}/give-up`. Without `refused` nothing changes.
+
 ### Changed
 
 - The calendar views take less time with many all-day events, and `layoutBars`
