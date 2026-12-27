@@ -135,7 +135,53 @@ by dragging is not included.
 ```
 
 `TimelineView` has a row for anything and time from left to right. An event
-names its `row`; with `to` it is a link.
+names its `row`; with `to` it is a link. A row with `empty` says that while it
+has no events in the range.
+
+A complete example, the "Timeline of a week" of the playground:
+
+```tsx
+import { CalendarToolbar, type TimelineEvent, type TimelineRow, TimelineView, useCalendar } from '@aurimasniekis/ts-x-ui/calendar'
+
+export function Shifts() {
+  const calendar = useCalendar({ timeZone: 'Europe/Vilnius', weekStart: 'sunday', defaultMode: 'week', defaultDate: '2026-10-25' })
+  return (
+    <div className="flex min-w-0 flex-col gap-3">
+      <CalendarToolbar calendar={calendar} modes={['day', 'week']} />
+      <TimelineView label="Shifts" timeZone="Europe/Vilnius" rows={crews} events={shifts} range={calendar.range} hourWidth={96} />
+    </div>
+  )
+}
+
+const crews: TimelineRow[] = [
+  { id: 'ferry', title: 'Night ferry', subtitle: 'Crew of 6' },
+  { id: 'lock', title: 'Lock keepers', subtitle: '2 posts' },
+  { id: 'tug', title: 'Tug', empty: 'Laid up for the winter' },
+]
+
+/** `to` is an address of your application. It makes the event a link. */
+const shift = (row: string, id: string, title: string, start: string, end: string): TimelineEvent => ({ id, row, title, start, end, to: `/components/timeline-week?shift=${id}` })
+
+/** Summer time ends on 25 October 2026 at 04:00, so the hour from 03:00 comes twice. */
+const shifts = [
+  shift('ferry', 'out', 'Crossing', '2026-10-25T01:00+03:00', '2026-10-25T03:30+03:00'),
+  shift('ferry', 'back', 'Return', '2026-10-25T03:30+02:00', '2026-10-25T05:30+02:00'),
+  shift('lock', 'night', 'Night watch', '2026-10-25T00:00+03:00', '2026-10-25T06:00+02:00'),
+  shift('ferry', 'monday', 'Crossing', '2026-10-26T07:00+02:00', '2026-10-26T10:00+02:00'),
+  shift('lock', 'tuesday', 'Gate service', '2026-10-27T09:00+02:00', '2026-10-27T12:00+02:00'),
+]
+```
+
+The axis is elapsed time: a day on which the clocks change is 23 or 25 hours
+wide, and a repeated hour is there twice, each with the name of its offset.
+
+Only what is in view is in the page, up to `maxHeight`, and the keyboard reaches
+every event. Keep `rows` and `events` stable between renders. When `range`
+changes, the time at the left edge stays there if the new range has it.
+`showTime` scrolls to a time.
+
+It was checked with automated tools and by keyboard in Chromium, Firefox and
+WebKit, not yet with a real screen reader; reports are welcome.
 
 Events share a lane when one ends no later than the next starts; only those that
 overlap, or start together, get lanes of their own. A row grows by its lanes, or

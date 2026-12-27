@@ -30,6 +30,9 @@ below 1.0, a minor version can break things; such changes are marked.
   events can say so with `empty`. When `range` changes, the time at the left
   edge stays there if the new range has it, and a range that moved on past it
   shows its new start.
+  [A complete example](docs/work.md#timeline) is in the docs and the playground.
+  Checked with automated tools and by keyboard in Chromium, Firefox and WebKit,
+  not yet with a real screen reader; reports are welcome.
 - **Give up an event that Pulse refuses.** When `PulseStatus` has the new
   `refused`, `PulseConnection` shows the event that holds the others back, and
   people who may manage settings can give it up with

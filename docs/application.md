@@ -27,6 +27,12 @@ in the order of `src/application/index.tsx`.
 `app.name` is used in the document's title, messages and storage keys, so it is
 written once.
 
+`routerDefaults` restore scroll positions, also of boxes within a page. One whose
+content changes with the address, such as a timeline that shows the day of the
+address, gets the old position back after a change; give it an id per content,
+for `TimelineView` as
+`slotProps={{ root: { 'data-scroll-restoration-id': `rooms-${day}` } }}`.
+
 ## Time zone
 
 Times are shown in the zone of the browser. An installation for one place wants

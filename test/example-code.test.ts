@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import ts from 'typescript'
 import { expect, it } from 'vitest'
@@ -16,6 +17,11 @@ it('fills in the values of controls', () => {
 
 it('has nothing of the playground itself', () => {
   for (const [id, parts] of Object.entries(code)) expect(writeCode(parts, defaults[id] ?? {}), id).not.toMatch(/^import .* from '\.|\bUI\.|\bstory\(/m)
+})
+
+it('is what the docs show as the complete timeline', () => {
+  const docs = readFileSync(path.resolve(import.meta.dirname, '../docs/work.md'), 'utf8')
+  expect(docs).toContain(`\`\`\`tsx\n${writeCode(code['timeline-week']!, {}).trimEnd()}\n\`\`\``)
 })
 
 /** Controls that an example asks for, with a value that fits. */
