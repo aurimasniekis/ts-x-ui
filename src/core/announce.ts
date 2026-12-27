@@ -17,3 +17,8 @@ export function announce(message: string, tone: Tone = 'info', durationMs?: numb
 export function dismiss(id?: string | number) {
   toast.dismiss(id)
 }
+
+/** Takes every toast away but the one with this ID, which would not come back if it were dismissed and said again at once. */
+export function dismissAllBut(id: string) {
+  for (const t of toast.getToasts()) if (t.id !== id) toast.dismiss(t.id)
+}

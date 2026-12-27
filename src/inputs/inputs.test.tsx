@@ -1,10 +1,10 @@
 import * as React from 'react'
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { ApiProvider } from '../api/context.js'
 import { createClient } from '../api/client.js'
-import { accepts, Combobox, ColorInput, CronInput, DateRangeInput, DateTimeInput, describeCron, DurationInput, durationText, FileDropzone, KeyValueEditor, MultiSelect, nextRuns, parseCron, parseDuration, RegexInput, RetentionPolicyInput, SecretInput, secretFields, TagsInput, TimezoneSelect, useFileUpload, type ComboboxOption, type KeyValue, type SecretValue } from './index.js'
+import { accepts, Combobox, ColorInput, CronInput, DateRangeInput, DateTimeInput, describeCron, DurationInput, durationText, FileDropzone, KeyValueEditor, MultiSelect, nextRuns, parseCron, parseDuration, RegexInput, RetentionPolicyInput, SecretInput, secretFields, TagsInput, TimezoneSelect, useFileUpload, useUploads, type ComboboxOption, type KeyValue, type SecretValue } from './index.js'
 
 const options: ComboboxOption[] = [
   { value: 'a', label: 'Apple', group: 'Fruit' },
@@ -309,5 +309,20 @@ describe('uploads', () => {
     await act(async () => finish())
     expect(await screen.findByText('Done')).toBeInTheDocument()
     expect(done).toHaveBeenCalledWith({ id: 'r1' }, expect.objectContaining({ name: 'a.zip' }))
+  })
+  it('sends nothing more once the list has left the page', async () => {
+    const sent: string[] = []
+    const finish: (() => void)[] = []
+    const { result, unmount } = renderHook(() => useUploads({ upload: (file) => (sent.push(file.name), new Promise<void>((r) => finish.push(r))), multiple: true, concurrency: 1 }))
+    act(() => result.current.add([new File(['a'], 'a.txt'), new File(['b'], 'b.txt')]))
+    unmount()
+    await act(async () => finish[0]!())
+    expect(sent).toEqual(['a.txt'])
+  })
+  it('keeps sending in strict mode', async () => {
+    const sent: string[] = []
+    const { result } = renderHook(() => useUploads({ upload: async (file) => void sent.push(file.name), multiple: true, concurrency: 1 }), { wrapper: React.StrictMode })
+    await act(async () => result.current.add([new File(['a'], 'a.txt'), new File(['b'], 'b.txt')]))
+    expect(sent).toEqual(['a.txt', 'b.txt'])
   })
 })

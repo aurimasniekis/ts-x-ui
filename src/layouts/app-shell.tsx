@@ -324,7 +324,7 @@ export function ShellMain({ children, className, bottomBar }: { children: React.
   return part(
     'main',
     'main',
-    { id: 'main', tabIndex: -1, className: cn('min-w-0 outline-none [grid-area:main]', bar ? 'pt-[env(safe-area-inset-top)] pb-[calc(var(--tabbar-height)+var(--shell-above-tabs,0px)+env(safe-area-inset-bottom)+16px)] in-[[data-shell]:has(>[data-part=header])]:pt-0' : 'pb-12 has-[>[data-fill]]:pb-0', className) },
+    { id: 'main', tabIndex: -1, 'data-bottom-bar': bar || undefined, className: cn('min-w-0 outline-none [grid-area:main]', bar ? 'pt-[env(safe-area-inset-top)] pb-[calc(var(--tabbar-height)+var(--shell-above-tabs,0px)+env(safe-area-inset-bottom)+16px)] has-[>[data-fill]]:pb-[calc(var(--tabbar-height)+var(--shell-above-tabs,0px)+env(safe-area-inset-bottom))] in-[[data-shell]:has(>[data-part=header])]:pt-0' : 'pb-12 has-[>[data-fill]]:pb-0', className) },
     children,
   )
 }

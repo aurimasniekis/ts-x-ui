@@ -1,13 +1,15 @@
 import * as React from 'react'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { ApiError } from '../api/client.js'
 import { useClient } from '../api/context.js'
 import { MutationGuardContext } from '../api/mutation.js'
+import { SessionUserContext } from '../api/session-user.js'
+import { announceUserChanged, USER_CHANGED_TOAST, userChanged } from '../api/user-changed.js'
 import { ErrorState } from '../components/feedback.js'
 import { Center } from '../components/layout.js'
 import { Spinner } from '../components/spinner.js'
 import { ServerTimeZone } from '../components/time-zone.js'
-import { announce, dismiss } from '../core/announce.js'
+import { announce, dismissAllBut } from '../core/announce.js'
 import { withdrawQuestions } from '../core/withdraw.js'
 import { useNavigation } from '../navigation/adapter.js'
 import { AppInfoProvider, useAppInfo } from '../navigation/app-info.js'
@@ -18,6 +20,19 @@ import { ReauthDialog, SessionExpiredDialog } from './dialogs.js'
 import { sessionFollowers } from './follow.js'
 import { PageSessionContext } from './page.js'
 import { createReauth } from './reauth.js'
+
+/**
+ * A change of the query client that is still pending is neither started nor
+ * tried again: it was asked for by the user before.
+ */
+function refuseWaiting(qc: QueryClient) {
+  for (const mutation of qc.getMutationCache().getAll()) {
+    if (mutation.state.status !== 'pending') continue
+    mutation.options = { ...mutation.options, mutationFn: () => Promise.reject(userChanged()), retry: false }
+    // Its hook would hand in its own function again when it renders.
+    mutation.setOptions = () => {}
+  }
+}
 
 export interface AuthProviderProps {
   children: React.ReactNode
@@ -53,7 +68,8 @@ export function AuthProvider({ children, adapter: own, features, loginPath = '/s
     setGuards((n) => n + 1)
     return () => setGuards((n) => n - 1)
   }, [])
-  const holds = expiredDialog !== null && guards > 0
+  // false is what `condition && <Dialog />` gives, and means no dialog as null does.
+  const holds = expiredDialog !== null && expiredDialog !== false && guards > 0
   // A refetch may find nobody: the session ran out, or somebody signed out elsewhere. A guard's
   // page stays as it was, behind the dialog, until somebody signs in or this user signs out.
   const [kept, setKept] = React.useState<Me>()
@@ -70,6 +86,11 @@ export function AuthProvider({ children, adapter: own, features, loginPath = '/s
   const ended = (held || (expired && holds)) && signedIn
   // Whose data is loaded.
   const owner = React.useRef<string>(undefined)
+  // Who is signed in here, also before the second factor. Changes are made for this user.
+  const here = React.useRef<string>(undefined)
+  const sessionUser = React.useCallback(() => here.current, [])
+  // What was just refused because somebody else is signed in.
+  const refused = React.useRef<'change' | 'sign-out'>(undefined)
 
   // However the session arrives, an answer or a fetch of the application's, somebody else may be in it.
   React.useEffect(() => {
@@ -82,12 +103,24 @@ export function AuthProvider({ children, adapter: own, features, loginPath = '/s
       seen = next
       if (done) owner.current = next.user?.id
       if (next.authenticated) setLeft(false)
+      const told = refused.current
+      refused.current = undefined
+      if (next.user && (done || next.user.id !== before)) {
+        here.current = next.user.id
+        client.setSessionUser?.(next.user.id)
+      }
       if (!before || !next.user) return
       if (next.user.id !== before) {
         // Nothing of the user before may stay, also not on screen or in a question still open.
-        reauth.cancel()
+        // A change waiting for the password is left undone now.
+        const waiting = reauth.store.state !== null
+        reauth.cancel(userChanged())
         withdrawQuestions()
-        dismiss()
+        dismissAllBut(USER_CHANGED_TOAST)
+        refuseWaiting(qc)
+        // The new page would not show that something was left undone.
+        if (told === 'sign-out') announceUserChanged('Somebody else is signed in now, so you were not signed out.')
+        else if (told || waiting) announceUserChanged()
         if (done) {
           setExpired(false)
           void qc.resetQueries({ predicate: (q) => q.queryKey[0] !== 'session' && q.queryKey[0] !== 'setup' })
@@ -102,7 +135,28 @@ export function AuthProvider({ children, adapter: own, features, loginPath = '/s
     return qc.getQueryCache().subscribe((e) => {
       if (e.type === 'updated' && e.action.type === 'success' && e.query.queryKey[0] === 'session') follow(e.query.state.data as Me)
     })
-  }, [qc, adapter, reauth])
+  }, [qc, adapter, reauth, client])
+
+  // The client found somebody else signed in: ask who, and the answer is followed above.
+  React.useEffect(
+    () =>
+      client.onUserChanged?.(() => {
+        // Further refusals join the question that is running: starting it again would only delay the answer.
+        const asking = refused.current !== undefined
+        refused.current ??= 'change'
+        void qc.invalidateQueries({ queryKey: ['session'] }, { cancelRefetch: !asking })
+      }),
+    [client, qc],
+  )
+
+  // A page that the browser brings back as it was left may show who is no longer signed in.
+  React.useEffect(() => {
+    const restored = (e: PageTransitionEvent) => {
+      if (e.persisted) void qc.invalidateQueries({ queryKey: ['session'] })
+    }
+    window.addEventListener('pageshow', restored)
+    return () => window.removeEventListener('pageshow', restored)
+  }, [qc])
 
   // Any request may be the one that finds out that the session is over.
   React.useEffect(() => {
@@ -119,12 +173,13 @@ export function AuthProvider({ children, adapter: own, features, loginPath = '/s
   // the page goes on from the answer.
   React.useEffect(() => {
     if (!expired || holds || !signedIn) return
-    // When the question fails, expired stays: it is not asked again and again.
+    // Also when the question fails, so that the next refused request asks again. Not when it was
+    // answered with "not signed in" as an error: that would ask without end.
     void qc.invalidateQueries({ queryKey: ['session'] }, { cancelRefetch: false, throwOnError: true }).then(
       () => setExpired(false),
-      () => {},
+      (e) => adapter.isExpired(e) || setExpired(false),
     )
-  }, [expired, holds, signedIn, qc])
+  }, [expired, holds, signedIn, qc, adapter])
 
   // Nobody is signed in and no page is held: what was asked has nobody to answer it.
   const gone = found !== undefined && !found.authenticated && !held
@@ -132,7 +187,9 @@ export function AuthProvider({ children, adapter: own, features, loginPath = '/s
     if (!gone || left || !owner.current) return
     reauth.cancel()
     withdrawQuestions()
-  }, [gone, left, reauth])
+    here.current = undefined
+    client.setSessionUser?.(undefined)
+  }, [gone, left, reauth, client])
 
   const store = React.useCallback(
     (next: Me) => {
@@ -205,12 +262,20 @@ export function AuthProvider({ children, adapter: own, features, loginPath = '/s
     try {
       await adapter.signOut()
     } catch (e) {
+      // Somebody else is signed in: their session is not ended, and the page takes them over.
+      if (e instanceof ApiError && e.code === 'user_changed') {
+        refused.current = 'sign-out'
+        return
+      }
       if (!adapter.isExpired(e)) {
         announce('The server could not be told, so you may still be signed in. Try again when it is reachable.', 'error')
         return
       }
     }
     reauth.cancel()
+    withdrawQuestions()
+    here.current = undefined
+    client.setSessionUser?.(undefined)
     setLeft(true)
     setExpired(false)
     const now = qc.getQueryData(sessionQuery(adapter).queryKey)
@@ -219,7 +284,7 @@ export function AuthProvider({ children, adapter: own, features, loginPath = '/s
     clearUserData(qc)
     // Visitors have a CSRF token too, and a sign-in needs it.
     await qc.invalidateQueries({ queryKey: ['session'] })
-  }, [adapter, qc, navigate, loginPath, reauth])
+  }, [adapter, qc, navigate, loginPath, reauth, client])
 
   const page = React.useMemo(() => ({ held, show }), [held, show])
 
@@ -252,6 +317,7 @@ export function AuthProvider({ children, adapter: own, features, loginPath = '/s
     <AuthContext.Provider value={value}>
       <PageSessionContext.Provider value={page}>
       <AccessProvider value={access}>
+        <SessionUserContext.Provider value={sessionUser}>
         <MutationGuardContext.Provider value={reauth.guard}>
           <AppInfoProvider app={app}>
             <ServerTimeZone timeZone={info.data?.timezone}>
@@ -261,6 +327,7 @@ export function AuthProvider({ children, adapter: own, features, loginPath = '/s
             </ServerTimeZone>
           </AppInfoProvider>
         </MutationGuardContext.Provider>
+        </SessionUserContext.Provider>
       </AccessProvider>
       </PageSessionContext.Provider>
     </AuthContext.Provider>

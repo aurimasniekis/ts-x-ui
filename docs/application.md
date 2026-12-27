@@ -213,8 +213,8 @@ marked on those addresses too. An address may be written encoded
 
 `SplitLayout`, `WorkspaceLayout` and `EditorLayout` fill the screen. Put one
 directly in `AppShell` (or `main`), without a wrapper: then the page does not
-scroll and has no empty track beside it. Use `data-fill` on a full-height
-layout of your own for the same.
+scroll and has no empty track beside it. In a wrapper it scrolls by the space
+below a page. A full-height layout of your own gets the same with `data-fill`.
 
 `ResizablePanel` keeps its width under `saveAs` and is operated with the pointer
 or the arrow keys.
@@ -225,17 +225,25 @@ or the arrow keys.
 ## Scrollbars
 
 Where scrollbars take room, a centred page would move sideways between a short
-and a long page. So the page (`<html>`) always has its scrollbar, also on sign-in
-and other pages without the shell. While a dialog, drawer or menu locks
-scrolling, a margin takes the place of the scrollbar. Scrollbars that float over
-the page, as on phones, look and behave as before.
+and a long page. So the styles give the page its scrollbar always
+(`overflow-y: scroll` on `<body>`), also on sign-in and other pages without the
+shell. While a dialog, drawer or menu locks scrolling, a margin takes the place
+of the scrollbar. Scrollbars that float over the page, as on phones, take no
+room, so nothing looks different there.
 
+- Set `overflow` for the page on `<body>`, not on `<html>`. With an `overflow` on
+  `<html>`, as in `html { overflow-x: hidden }`, `<body>` scrolls by itself: what
+  is sticky does not stay, and there can be a second scrollbar track.
+- An `overflow` of your own on `<body>` wins. An application that scrolls inside
+  its own boxes, with `body { overflow: hidden }`, has no track.
 - A fixed element of your own at the right edge can stay in place while the page
   is locked: `right: var(--removed-body-scroll-bar-size, 0px)`, added to its own
   distance. Toasts do this already.
-- `<html data-scrollbar="auto">` turns all of it off, and the scrollbar comes and
-  goes as the browser does it. Do this rather than setting `overflow` on `html`,
-  which would break the scroll lock.
+- `<html data-scrollbar="auto">` leaves the scrollbar to the browser: only long
+  pages have one, and centred content moves. It is about the scrollbar only;
+  toasts and full-height layouts behave the same with it. Use it, for example,
+  for a dark application in an iframe on a light page, where the empty track
+  would show as a light strip.
 
 ## Another router
 

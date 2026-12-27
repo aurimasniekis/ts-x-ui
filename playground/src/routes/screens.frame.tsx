@@ -1,11 +1,11 @@
 import { FileText, House } from 'lucide-react'
 import { Button, Dialog, Drawer, DropdownMenu } from '@aurimasniekis/ts-x-ui'
-import { AppShell, Page, SplitLayout, WorkspaceLayout } from '@aurimasniekis/ts-x-ui/layouts'
+import { AppShell, EditorLayout, Page, SplitLayout, WorkspaceLayout } from '@aurimasniekis/ts-x-ui/layouts'
 import type { Navigation } from '@aurimasniekis/ts-x-ui/navigation'
 import { toast } from '@aurimasniekis/ts-x-ui/notifications'
 import { createFileRoute } from '@tanstack/react-router'
 
-type Show = 'short' | 'long' | 'split' | 'workspace'
+type Show = 'short' | 'long' | 'split' | 'workspace' | 'editor'
 
 export const Route = createFileRoute('/screens/frame')({
   validateSearch: (s: Record<string, unknown>): { show?: Show; header?: boolean } => ({ show: s.show as Show | undefined, header: s.header ? true : undefined }),
@@ -17,13 +17,14 @@ const navigation: Navigation = [
   { id: 'start', label: 'Playground', to: '/', icon: FileText },
 ]
 
-/** Pages of the shell that the browser tests measure for sideways movement: short, long and full height. */
+/** Pages of the shell that the browser tests measure for sideways movement: short, long and full height. Phones get the tab bar. */
 function Frame() {
   const { show = 'short', header } = Route.useSearch()
   return (
     <AppShell navigation={navigation} header={header ? <Overlays row /> : undefined}>
       {show === 'split' && <SplitLayout listLabel="List" detailLabel="Detail" list={header ? <p className="p-4">List</p> : <Overlays />} detail={<p className="p-4">Detail</p>} />}
       {show === 'workspace' && <WorkspaceLayout explorer={<p className="p-4">Explorer</p>}>{header ? <p className="p-4">Work</p> : <Overlays />}</WorkspaceLayout>}
+      {show === 'editor' && <EditorLayout toolbar={<span>Editor</span>}><p className="p-4">Text</p></EditorLayout>}
       {(show === 'short' || show === 'long') && (
         <Page>
           <Page.Header title="Frame" />

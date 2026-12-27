@@ -7,10 +7,37 @@ below 1.0, a minor version can break things; such changes are marked.
 
 - **The page now always has its scrollbar**, so centred content no longer moves
   sideways between short and long pages where scrollbars take room, also when a
-  dialog, drawer or menu opens. Toasts stay in place too.
-  `<html data-scrollbar="auto">` turns this off.
+  dialog, drawer or menu opens. Toasts stay in place too. The styles set
+  `overflow-y: scroll` on `<body>`; an `overflow` of your own on `<body>` wins
+  over it. **Do not set `overflow` on `<html>`:** `<body>` would then scroll by
+  itself and what is sticky would not stay. Move such a line to `<body>`.
+  `<html data-scrollbar="auto">` gives back a scrollbar that only long pages
+  have.
 - Fixed: a page with a `SplitLayout`, `WorkspaceLayout` or `EditorLayout` directly
-  in the shell scrolled by the space that `ShellMain` leaves below a page.
+  in the shell scrolled by the space that `ShellMain` leaves below a page, on
+  phones too. In a wrapper of your own they scroll as before. A full-height
+  layout of your own gets the same with `data-fill`, and then has no empty
+  scrollbar track beside it either.
+- Fixed: with `AuthProvider`, a change is made only for the user who asked for
+  it. When another user is signed in by then, it fails with the `ApiError` code
+  `user_changed` and `AuthProvider` starts afresh. This covers a change whose
+  CSRF token was refused, one that waited while offline or for the password, a
+  mutation that would be tried again and the files that wait in `useUploads` and
+  `useFileUpload`. The
+  [limits](docs/auth.md#a-change-and-who-asked-for-it) are in the docs.
+  **An adapter of your own has to pass the user's ID:**
+  `setCSRFToken(token, userId)`, with the ID that `csrfPath` answers as
+  `user.id`. Without it a change with a refused token is repeated as before.
+- Fixed: `useUploads` and `useFileUpload` went on to send waiting files after
+  their list had left the page.
+- Fixed: a question of `useConfirm` stayed over the sign-in page after "Sign
+  out instead". It is now answered with no.
+- Fixed: `expiredDialog={false}` held the page without any dialog. It now
+  counts as `null`.
+- Fixed: with `expiredDialog={null}`, when asking who is signed in failed after
+  a refused request, later refused requests did not ask again.
+- Fixed: a page that the browser brings back from its back/forward cache now
+  asks who is signed in.
 - Fixed: when another user was signed in after a refetch of the session, parts
   of what the first user had loaded could stay. `AuthProvider` now drops it
   however the new user is found out.
@@ -30,7 +57,8 @@ below 1.0, a minor version can break things; such changes are marked.
   refused request.
 - **The "session has ended" dialog is now shown only over a page of
   `AuthGuard`.** Elsewhere, as on a public page, the user becomes signed out.
-  An application with a guard of its own no longer gets the dialog.
+  An application with a guard of its own no longer gets the dialog. With a
+  guard of your own, put `AuthGuard` inside it to keep the dialog.
 - Fixed: the breadcrumbs of a page and the back link of `Page.Header` no
   longer mark the parent page as the current page. Only the crumb of the page
   itself has `aria-current`.

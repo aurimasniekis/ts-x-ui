@@ -110,6 +110,37 @@ test('a locked page keeps its place, what is sticky and its toasts', async ({ pa
   expect(await places()).toEqual(before)
 })
 
+for (const width of [1280, 390]) {
+  // A common line in applications.
+  test(`with overflow-x hidden on body, the page scrolls and the sidebar or header stays, at ${width} px`, async ({ page, browserName }) => {
+    await page.setViewportSize({ width, height: 860 })
+    await open(page, '/screens/frame?show=long&header=1', browserName)
+    await page.addStyleTag({ content: 'body { overflow-x: hidden }' })
+    const stuck = page.locator(width > 390 ? '[data-part=sidebar]' : '[data-shell] > [data-part=header]')
+    await page.evaluate(() => window.scrollTo(0, 400))
+    await page.mouse.move(width / 2, 400)
+    await page.mouse.wheel(0, 200)
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(600)
+    expect((await stuck.boundingBox())!.y).toBe(0)
+  })
+}
+
+test('an application that keeps body from scrolling gets no empty track', async ({ page, browserName }) => {
+  await open(page, '/screens/frame', browserName)
+  expect(await room(page)).toBeGreaterThan(0)
+  await page.addStyleTag({ content: 'body { overflow: hidden }' })
+  await expect.poll(() => room(page)).toBe(0)
+})
+
+test('on a phone, a full-height layout does not scroll the page', async ({ page, browserName }) => {
+  await page.setViewportSize({ width: 390, height: 760 })
+  for (const address of ['workspace', 'workspace&header=1', 'editor', 'editor&header=1']) {
+    await open(page, `/screens/frame?show=${address}`, browserName)
+    await expect(page.locator('[data-fill]')).toBeVisible()
+    expect(await page.evaluate(() => document.documentElement.scrollHeight - document.documentElement.clientHeight), address).toBe(0)
+  }
+})
+
 test('pages without the shell have the same scrollbar', async ({ page, browserName }) => {
   await open(page, '/screens/frame?show=long', browserName)
   const taken = await room(page)
