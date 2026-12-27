@@ -16,7 +16,7 @@ test('a detail page keeps the width of a wrapper and of a loose button, and the 
   // A button keeps its own width, not the width of the column.
   expect((await box(page.getByRole('button', { name: 'Loose' }))).width).toBeLessThan(200)
 
-  // A section keeps its larger bottom margin; cards get the form gap.
+  // A section keeps its own bottom margin, which replaces the gap; cards get the form gap.
   const first = await box(page.getByRole('region', { name: 'First section' }))
   const second = await box(page.getByRole('region', { name: 'Second section' }))
   expect(gap(first, second)).toBeCloseTo(24, 0)

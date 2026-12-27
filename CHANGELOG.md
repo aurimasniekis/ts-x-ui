@@ -24,6 +24,13 @@ below 1.0, a minor version can break things; such changes are marked.
   user's name and data. They now take the new user over and drop that data.
 - Fixed: after somebody else signed in through the dialog, parts of the page
   that did not render again kept the first user's data.
+- `DashboardLayout` has a `toolbar` slot, between the header and the metrics. A
+  toolbar placed after `Page.Header` in `header` touched the metrics; move it to
+  the slot.
+- `DetailLayout` spaces its sections: the main column has the form gap, as its
+  aside has. A page that wrapped its sections in one element for that gap can
+  drop the wrapper. A child's own bottom margin replaces that gap, larger or
+  smaller, so `Page.Section` keeps its own margin.
 
 ## 0.2.0 (2026-12-27)
 
@@ -141,16 +148,6 @@ below 1.0, a minor version can break things; such changes are marked.
   instead of pushing the chart out of its container.
 - `CronInput` with an unknown `timeZone` uses the browser's zone instead of
   failing.
-
-## Unreleased
-
-- `DashboardLayout` has a `toolbar` slot, between the header and the metrics. A
-  toolbar placed after `Page.Header` in `header` touched the metrics; move it to
-  the slot.
-- `DetailLayout` spaces its sections: the main column has the form gap, as its
-  aside has. A page that wrapped its sections in one element for that gap can
-  drop the wrapper. A section's own bottom margin replaces the gap, and
-  `Page.Section` keeps its larger one.
 
 ## 0.1.0 (2026-12-26)
 
