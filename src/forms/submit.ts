@@ -1,4 +1,5 @@
 import { ApiError, errorMessage } from '../api/client.js'
+import { claimLapse } from '../api/session-lapse.js'
 
 /**
  * Helpers for TanStack Form. The request is the form's submit validator, so
@@ -16,12 +17,24 @@ export interface SubmitErrors {
   fields: Record<string, string>
 }
 
-/** submitTo runs a request and turns its failure into form errors. `fields` names the inputs that can show one; the rest goes above the form. */
+/**
+ * A form that is given no error was accepted, and one that is given a text shows
+ * it. This stops the form and shows nothing, also where it is printed as it is.
+ */
+const NOTHING_TO_SHOW = [] as unknown as string
+
+/**
+ * submitTo runs a request and turns its failure into form errors. `fields` names
+ * the inputs that can show one; the rest goes above the form. While the session
+ * dialog handles a failure, the form waits; after signing in again it has failed
+ * without a message.
+ */
 export async function submitTo(send: () => Promise<unknown>, fields: readonly string[]): Promise<SubmitErrors | undefined> {
   try {
     await send()
     return undefined
   } catch (e) {
+    if (await claimLapse(e)) return { form: NOTHING_TO_SHOW, fields: {} }
     return serverErrors(e, fields)
   }
 }

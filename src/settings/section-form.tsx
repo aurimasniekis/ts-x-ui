@@ -2,6 +2,7 @@ import * as React from 'react'
 import { useQueryClient, type QueryKey } from '@tanstack/react-query'
 import { ApiError, errorMessage, type Versioned } from '../api/client.js'
 import { useAppMutation } from '../api/mutation.js'
+import { claimLapse } from '../api/session-lapse.js'
 import { Button } from '../components/button.js'
 import { ConfirmDialog } from '../components/dialog.js'
 import { ErrorState, Notice, Skeleton } from '../components/feedback.js'
@@ -211,6 +212,8 @@ function Editor<T extends object, D extends Draft>(given: SectionFormProps<T, D>
       take(saved)
       onSaved?.(saved.data)
     } catch (e) {
+      // Signed in again: the draft is still there, to be saved.
+      if (await claimLapse(e)) return
       if (e instanceof ApiError && e.status === 412) {
         setConflict(true)
         setFormError(`Someone else changed ${noun.charAt(0).toLowerCase() + noun.slice(1)} after you opened this page. Reload to see their version, then make your change again.`)

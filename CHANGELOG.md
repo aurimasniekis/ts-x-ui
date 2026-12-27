@@ -42,6 +42,10 @@ below 1.0, a minor version can break things; such changes are marked.
   element is open, the focus stays in it. See
   [Where the focus goes](docs/customization.md#where-the-focus-goes), also for
   the limits.
+- **"Stay" after the browser's Back or Forward** returns the focus to where it
+  was, with `RouterNavigation`, also in a `SettingsSectionForm`.
+- The focus also moves to the next row where rows show initials before the name,
+  such as an `Avatar` beside a name in a script without capitals.
 - The title and description of a dialog or drawer no longer change while it
   fades out, such as "Disable Bob?" turning into "Disable ?".
 - A time zone is found by its current and its old name, such as Kathmandu and
@@ -56,6 +60,23 @@ below 1.0, a minor version can break things; such changes are marked.
   selected event again, and events of `WeekView` and `MonthView` have edges.
 - With reduced motion, opening or closing a dialog no longer moves centred content
   sideways for a frame, where a scrollbar takes room.
+- No "sign in" error is left after signing in again in "Your session has
+  ended". While that dialog is open, a request it was opened for is no longer
+  also an error in the form, the settings section, the upload list or a toast,
+  and `useAppMutation` does not hold it as its `error`. What was typed stays,
+  and nothing is sent again by itself. When the same user has signed in, one
+  message says that the last action may not have been carried out; an upload
+  says that it was not uploaded on the file. `SessionExpiredDialog` takes the
+  message as `notDone`, where an empty text shows none. Without
+  `SessionExpiredDialog`, or when it closes without a sign-in, the error is
+  shown as before. A dialog of your own, and a message that you keep yourself
+  from a `catch` or `onError`, behave as before.
+- The dialog now opens too for a form sent with `serverSubmit` or `submitTo`
+  without a mutation, for an upload, and for the "Change" actions of users,
+  webhooks and credentials.
+- A request that is refused as `unauthenticated` although the client finds the
+  session in order no longer opens that dialog. Its error is shown where it
+  failed.
 
 ## 0.3.0 (2026-12-27)
 

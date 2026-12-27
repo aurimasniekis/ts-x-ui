@@ -45,7 +45,12 @@ validators and `form.store` work as its documentation says. `withForm` and
 Messages of an `ApiError` for the listed fields appear at those fields;
 everything else appears in `FormErrors`. `submitTo` and `serverErrors` are the
 parts it is made of. An unexpected error shows a general sentence, never its
-own text. Use the parsed values you send, not the raw ones, when a schema
+own text. A request refused because the session ended is not shown while "Your
+session has ended" handles it, see [Signing in](auth.md); `serverErrors`, which
+you call yourself, does not wait for that. After signing in again
+`form.state.errors` holds an empty entry for such a request, with nothing to
+show: `FormErrors` and `firstError` leave it out, so use one of them rather
+than printing the list yourself. Use the parsed values you send, not the raw ones, when a schema
 library changes them.
 
 **Bound fields.** Text, Password, Textarea, URL, Cron, Color, Number, Duration,

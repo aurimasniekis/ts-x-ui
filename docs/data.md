@@ -45,7 +45,9 @@ and a `csrfPath`, a refusal because the session was renewed fails with
 `session_renewed` and the page stays.
 
 `useAppMutation` adds a success toast, an error toast, invalidation and the
-question for the password when the server asks for it. `QueryBoundary` shows the
+question for the password when the server asks for it. While the session dialog
+handles a refused request, the mutation has no error for it, see
+[Signing in](auth.md). `QueryBoundary` shows the
 loading, failed and empty states of a query.
 
 ## Realtime

@@ -4,6 +4,7 @@ import { cn } from '../core/cn.js'
 import { formatBytes } from '../core/format.js'
 import { errorMessage, userChanged } from '../api/client.js'
 import { useClient } from '../api/context.js'
+import { claimLapse } from '../api/session-lapse.js'
 import { SessionUserContext } from '../api/session-user.js'
 import { announceUserChanged } from '../api/user-changed.js'
 import { Button, IconButton } from '../components/button.js'
@@ -97,7 +98,12 @@ export function useUploads<T = unknown>(options: UploadsOptions<T>) {
             patch(item.id, { status: 'done', progress: 1, result })
             latest.current.onDone?.(result, item.file)
           },
-          (e: unknown) => !ctl.signal.aborted && patch(item.id, { status: 'failed', error: errorMessage(e) }),
+          (e: unknown) => {
+            if (ctl.signal.aborted) return
+            const claim = claimLapse(e, true)
+            patch(item.id, { status: 'failed', error: claim ? undefined : errorMessage(e) })
+            void claim?.then((answered) => patch(item.id, { error: answered ? 'Not uploaded. Try again.' : errorMessage(e) }))
+          },
         )
         .finally(() => {
           running.current.delete(item.id)
