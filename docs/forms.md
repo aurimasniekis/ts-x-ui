@@ -131,12 +131,14 @@ place of an event; `timeZone=""` is always the browser's.
   second of two equal times at the end of summer time.
 - **Seconds** are shown when `step` asks for them, such as `step={1}`; a step
   below one second shows the fractions too. Without one the field has minutes.
+  Steps count from `min`, so give it a round time.
 - **A typed time that exists twice** is the first of the two. The text below the
   field tells them apart, such as `EEST` and `EET`.
 - **A typed time that summer time skips** moves forward, 03:30 to 04:30.
   `onValueChange` gets the moved time at once; the field shows it when it is left,
   or when Enter or a shortcut with Ctrl or Command is pressed, or when it is
-  disabled. Until then the typed text stays, because half of a time can be in the
+  disabled. A `fieldset` around it is noticed when the field renders again; to be
+  sure, give the field `disabled` too. Until then the typed text stays, because half of a time can be in the
   skipped hour: the 2 of 20:45. So when something is saved while the field still
   has the focus, such as after a pause, the stored time can already be the moved
   one.
@@ -154,6 +156,10 @@ place of an event; `timeZone=""` is always the browser's.
 For an input of your own, `toZoneInput(iso, zone)` and `fromZoneInput(text, zone)`
 are the two directions; use both with the same zone, from `useTimeZone()`.
 `toLocalInput` knows only the browser's.
+
+The date and time fields are the browser's own inputs, with its calendar button and
+picker, but without its native look (`appearance: none`): with it, iOS makes a field
+of full width wider than its container.
 
 The presets of `DateRangeInput` find today in the zone. `lastDays(7)` does; a preset
 of your own gets the zone as the argument of `range`.

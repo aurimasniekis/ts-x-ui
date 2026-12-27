@@ -190,7 +190,7 @@ function ObjectFields({ schema, value, onChange, path, className }: { schema: Sc
     latest.current = obj
   })
   return (
-    <div className={cn(columns > 1 ? 'grid gap-(--space-form) md:grid-cols-(--schema-columns)' : 'flex flex-col gap-(--space-form)', className)} style={columns > 1 ? ({ '--schema-columns': `repeat(${columns}, minmax(0, 1fr))` } as React.CSSProperties) : undefined}>
+    <div className={cn(columns > 1 ? 'grid grid-cols-1 gap-(--space-form) md:grid-cols-(--schema-columns)' : 'flex flex-col gap-(--space-form)', className)} style={columns > 1 ? ({ '--schema-columns': `repeat(${columns}, minmax(0, 1fr))` } as React.CSSProperties) : undefined}>
       {names
         .sort((a, b) => rank(a) - rank(b))
         .map((key) => {

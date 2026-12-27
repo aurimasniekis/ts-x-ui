@@ -39,10 +39,10 @@ export function EventTypePicker({ value, onChange, error }: { value: readonly st
       <div className="rounded-md border border-default px-3 py-2">
         <QueryBoundary query={types} title="The event types could not be loaded">
           {() => (
-            <div className="grid max-h-64 gap-x-6 overflow-y-auto sm:grid-cols-2">
+            <div className="grid max-h-64 grid-cols-1 gap-x-6 overflow-y-auto sm:grid-cols-2">
               {groups.map((g) => (
                 <div key={g} className="py-1">
-                  <p id={`${id}-${g}`} className="py-0.5 text-micro text-muted capitalize">
+                  <p id={`${id}-${g}`} className="py-0.5 text-micro break-words text-muted capitalize">
                     {g}
                   </p>
                   <ul aria-labelledby={`${id}-${g}`}>
@@ -167,7 +167,7 @@ export function WebhookDialog({ webhook, onClose, onCreated }: WebhookDialogProp
             )}
           </form.Field>
           <form.Field name="event_types">{(f) => <EventTypePicker value={f.state.value} onChange={f.handleChange} error={firstError(f.state.meta.errors)} />}</form.Field>
-          <div className="grid gap-(--space-form) sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-(--space-form) sm:grid-cols-2">
             <form.Field name="timeout_seconds" validators={{ onSubmit: between(1, 60) }}>
               {(f) => (
                 <Field label="Timeout" hint="10 by default." error={firstError(f.state.meta.errors)}>

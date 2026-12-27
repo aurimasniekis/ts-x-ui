@@ -147,11 +147,11 @@ function Attribute({ a }: { a: TerraLinkAttribute }) {
     range(a.min_length, a.max_length, ' characters'),
   ].filter(Boolean)
   return (
-    <div className="grid gap-x-4 gap-y-1 px-3 py-2.5 sm:grid-cols-[minmax(0,14rem)_minmax(0,1fr)]">
+    <div className="grid grid-cols-1 gap-x-4 gap-y-1 px-3 py-2.5 sm:grid-cols-[minmax(0,14rem)_minmax(0,1fr)]">
       <dt className="min-w-0 font-mono text-[12.5px] leading-5 break-words">
         <span className="text-primary">{a.name}</span> <span className="text-muted">{a.type}</span>
       </dt>
-      <dd className="flex min-w-0 flex-col gap-1 text-[13px] leading-5 text-secondary">
+      <dd className="flex min-w-0 flex-col gap-1 text-[13px] break-words leading-5 text-secondary">
         {a.description && <span>{a.description}</span>}
         {facts.length > 0 && <Facts items={facts} className="text-meta font-normal text-muted" />}
         {(a.sensitive || a.write_only || a.replaces) && (

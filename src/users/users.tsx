@@ -139,7 +139,7 @@ export function UserForm({ user, onClose, toInput = (i) => i, children }: UserDi
       ) : (
         <form.Subscribe selector={(s) => firstError(s.errors)}>{(error) => error && <Notice tone="danger">{error}</Notice>}</form.Subscribe>
       )}
-      <div className="grid gap-(--space-form) sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-(--space-form) sm:grid-cols-2">
         <form.Field name="username" validators={{ onSubmit: ({ value }) => (value.trim() ? undefined : 'Enter a username') }}>
           {(f) => (
             <Field label="Username" required error={firstError(f.state.meta.errors)} hint="Lower-case letters, digits, dots, dashes and underscores.">

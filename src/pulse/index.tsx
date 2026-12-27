@@ -98,7 +98,7 @@ export function PulseConnection(props: Partial<SettingsSectionProps>) {
                   </span>
                 )}
               </div>
-              <div className="grid gap-3 sm:max-w-lg sm:grid-cols-3">
+              <div className="grid grid-cols-1 gap-3 sm:max-w-lg sm:grid-cols-3">
                 <MetricCard label="Waiting" value={formatCount(s.pending)} />
                 <MetricCard label="Published" value={formatCount(s.published)} />
                 <MetricCard label="Given up" value={<span className={s.dead > 0 ? 'text-danger-fg' : undefined}>{formatCount(s.dead)}</span>} />

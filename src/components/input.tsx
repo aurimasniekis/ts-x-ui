@@ -12,6 +12,9 @@ export const inputClass = cn(
   'hover:border-field-line-hover focus-visible:border-field-line-focus focus-visible:ring-[3px] focus-visible:ring-field-line-focus/25 focus-visible:outline-none',
   'disabled:cursor-not-allowed disabled:opacity-50 aria-[invalid=true]:border-field-line-invalid/70 aria-[invalid=true]:focus-visible:ring-field-line-invalid/25',
   '[&:is(input,textarea):read-only]:bg-field-readonly',
+  // Dates and times without the browser's own look: with it, iOS makes a field of full width wider than
+  // that, by its padding and border, and centres the value. The parts inside, such as the calendar button, stay.
+  '[&:is([type=date],[type=time],[type=datetime-local],[type=month],[type=week])]:appearance-none [&::-webkit-date-and-time-value]:text-start',
 )
 export const inputSizes = { sm: 'h-(--control-sm) text-[13px] pointer-coarse:h-11', md: 'h-(--control-md) pointer-coarse:h-11', lg: 'h-(--control-lg) pointer-coarse:h-11' }
 export type InputSize = keyof typeof inputSizes
