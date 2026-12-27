@@ -34,8 +34,18 @@ When the browser is back online, it is asked at once. "Not signed in" is asked
 again after 1 s and 4 s more, because a session that was renewed in another tab
 closes this stream before the new cookie arrives. After the third "not signed
 in" the stream stays closed. While the question fails, nothing reconnects: it is
-asked again, more and more slowly. Without `AuthProvider`, an answer of 404
-means that the server has no sessions, and the stream reconnects. A new
+asked again, more and more slowly. A question with no answer within 15 s counts
+as failed, and the `signal` that `checkSession` gets is aborted: pass it on to
+your request. It is aborted too when the browser is back online, and the question
+is asked anew.
+
+Without `AuthProvider`, the default takes 401 as "not signed in". An unreachable
+server, 429 and 5xx mean that it is not known yet. Every other answer, such as
+403, 404 or a page, means that the stream reconnects, so a server without
+sessions keeps its live updates.
+
+Once a stream has been open, a later start (`enabled` again, a newly mounted
+provider) asks before it connects. The first start of a page does not. A new
 connection continues after the last change it saw, so nothing is missed. A
 stream that ends before it has sent its `position` starts anew, and what changed
 in between is not reported.

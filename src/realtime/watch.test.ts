@@ -28,6 +28,7 @@ const change = (seq: number): ChangeEvent => ({ seq, type: 'user', id: 'u1', act
 describe('createWatch', () => {
   let session: boolean | Error | Promise<boolean>
   let asked: number
+  let signals: AbortSignal[]
   let states: WatchState[]
   let seen: number[]
   const onGap = vi.fn()
@@ -38,6 +39,7 @@ describe('createWatch', () => {
     FakeSource.all = []
     session = true
     asked = 0
+    signals = []
     states = []
     seen = []
     onGap.mockReset()
@@ -46,8 +48,9 @@ describe('createWatch', () => {
       onChange: (c) => seen.push(c.seq),
       onGap,
       onState: (s) => states.push(s),
-      checkSession: () => {
+      checkSession: (signal) => {
         asked++
+        signals.push(signal)
         return session instanceof Error ? Promise.reject(session) : Promise.resolve(session)
       },
       createEventSource: (u) => new FakeSource(u),
@@ -218,6 +221,51 @@ describe('createWatch', () => {
     expect(FakeSource.all).toHaveLength(1)
     session = true
     await vi.advanceTimersByTimeAsync(30_000)
+    expect(FakeSource.all).toHaveLength(2)
+  })
+
+  it('counts no answer within 15 s as unknown, and aborts the question', async () => {
+    session = new Promise<boolean>(() => {})
+    close('error')
+    await vi.advanceTimersByTimeAsync(15_999)
+    expect(signals[0]!.aborted).toBe(false)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(signals[0]!.aborted).toBe(true)
+    expect(FakeSource.all).toHaveLength(1)
+    session = true
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(asked).toBe(2)
+    expect(FakeSource.all).toHaveLength(2)
+  })
+
+  it('ignores an answer that arrives after the time limit', async () => {
+    let settle: (ok: boolean) => void = () => {}
+    session = new Promise<boolean>((resolve) => (settle = resolve))
+    close('error')
+    await vi.advanceTimersByTimeAsync(16_000)
+    settle(true)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(FakeSource.all).toHaveLength(1)
+  })
+
+  it.each(['reconnectNow', 'stop'] as const)('aborts the question that is on its way on %s', async (what) => {
+    session = new Promise<boolean>(() => {})
+    close('error')
+    await vi.advanceTimersByTimeAsync(1000)
+    watch[what]()
+    expect(signals[0]!.aborted).toBe(true)
+  })
+
+  it('asks before it connects when started with askFirst', async () => {
+    watch.stop()
+    session = false
+    watch.start({ askFirst: true })
+    expect(states.at(-1)).toBe('connecting')
+    await vi.advanceTimersByTimeAsync(0)
+    expect(asked).toBe(1)
+    expect(FakeSource.all).toHaveLength(1)
+    session = true
+    await vi.advanceTimersByTimeAsync(1000)
     expect(FakeSource.all).toHaveLength(2)
   })
 

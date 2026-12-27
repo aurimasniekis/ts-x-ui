@@ -7,12 +7,18 @@ below 1.0, a minor version can break things; such changes are marked.
 
 - Fixed: live updates could reconnect without asking who is signed in, after a
   short time offline or when the question had failed. `RealtimeProvider` and
-  `createWatch` now ask before every reconnect. **While `checkSession` throws,
-  nothing reconnects**; it is asked again, more and more slowly. The first
-  question now comes after the back-off wait of about a second, so the "Your
-  session has ended" dialog opens that much later. A `checkSession` of your own
-  is called for every reconnect. Without `AuthProvider`, a 404 from `/auth/me`
-  still reconnects.
+  `createWatch` now ask before every reconnect, and `RealtimeProvider` also
+  when it starts again in a page that had a stream. **While `checkSession`
+  throws, nothing reconnects**; it is asked again, more and more slowly. The
+  first question now comes after the back-off wait of about a second, so the
+  "Your session has ended" dialog opens that much later. A `checkSession` of
+  your own is called for every reconnect. Without `AuthProvider`, only a 401
+  from `/auth/me` or an answer that says nobody is signed in stops the stream,
+  and an unreachable server, 429 and 5xx make it wait.
+- Fixed: a session question that never got an answer stopped live updates for
+  good. It is now given up after 15 s, and at once when the browser is back
+  online. `checkSession` gets an `AbortSignal` for this, and
+  `createWatch` has `start({ askFirst: true })`.
 
 - Fixed: with `AuthProvider`, a change is made only for the user who asked for
   it. When another user is signed in by then, it fails with the `ApiError` code

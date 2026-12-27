@@ -24,17 +24,22 @@ class FakeSource implements EventSourceLike {
   }
 }
 
-/** What /auth/me answers: a status and a body, or nothing when the server is down. */
-type Session = [number, unknown] | 'down'
+/** What /auth/me answers: a status and a body, nothing when the server is down, or never. */
+type Session = [number, unknown] | 'down' | 'hang'
 const signedIn: Session = [200, { authenticated: true, limited: false }]
+
+/** A request with no answer: it only ends when it is aborted. */
+const hang = (signal: AbortSignal | null | undefined) => new Promise<never>((_, reject) => signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError'))))
 
 describe('RealtimeProvider and the session', () => {
   let session: Session
   let asked: number
   let sources: FakeSource[]
   let load: () => Promise<string>
+  let signals: AbortSignal[]
 
   beforeEach(() => {
+    signals = []
     vi.useFakeTimers()
     session = signedIn
     asked = 0
@@ -50,12 +55,17 @@ describe('RealtimeProvider and the session', () => {
     return null
   }
 
-  async function start() {
+  async function start(checkSession?: (signal: AbortSignal) => Promise<boolean>) {
     const client = createClient({
-      fetch: async () => {
+      fetch: async (_, init) => {
         asked++
+        if (init?.signal) signals.push(init.signal)
         if (session === 'down') throw new TypeError('Failed to fetch')
-        return new Response(JSON.stringify(session[1]), { status: session[0] })
+        if (session === 'hang') return hang(init?.signal)
+        const [status, body] = session
+        // A string is sent as it is: a page, not JSON.
+        // A 204 has no body.
+        return new Response(status === 204 ? null : typeof body === 'string' ? body : JSON.stringify(body), { status })
       },
     })
     const create = (url: string) => {
@@ -63,17 +73,20 @@ describe('RealtimeProvider and the session', () => {
       sources.push(source)
       return source
     }
-    render(
-      <QueryClientProvider client={new QueryClient()}>
+    const qc = new QueryClient()
+    const tree = (enabled: boolean, key = 'first') => (
+      <QueryClientProvider client={qc}>
         <ApiProvider client={client}>
-          <RealtimeProvider affected={{ ship: [['ships']] }} createEventSource={create}>
+          <RealtimeProvider key={key} enabled={enabled} affected={{ ship: [['ships']] }} createEventSource={create} checkSession={checkSession}>
             <Ships />
           </RealtimeProvider>
         </ApiProvider>
-      </QueryClientProvider>,
+      </QueryClientProvider>
     )
+    const view = render(tree(true))
     await pass(0)
     act(() => sources[0]!.emit('position', { seq: 4 }))
+    return { rerender: (enabled: boolean, key?: string) => view.rerender(tree(enabled, key)) }
   }
   const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
   const close = (how: string) => act(() => (how === 'end' ? sources.at(-1)!.emit('end') : sources.at(-1)!.onerror?.()))
@@ -108,11 +121,94 @@ describe('RealtimeProvider and the session', () => {
     expect(sources).toHaveLength(1)
   })
 
-  it('reconnects on a server that has no sessions', async () => {
+  it.each<[string, Session]>([
+    ['404', [404, { code: 'not_found' }]],
+    ['403', [403, { code: 'forbidden' }]],
+    ['405', [405, 'Method Not Allowed']],
+    ['a page', [200, '<!doctype html><title>App</title>']],
+    ['other JSON', [200, {}]],
+    ['nothing', [204, '']],
+  ])('reconnects on a server that has no sessions and answers %s', async (_, answer) => {
     await start()
-    session = [404, { code: 'not_found' }]
+    session = answer
     close('error')
     await pass(1200)
+    expect(sources).toHaveLength(2)
+  })
+
+  it.each<[string, Session]>([
+    ['is unreachable', 'down'],
+    ['is too busy', [429, { code: 'rate_limited' }]],
+    ['fails', [500, { code: 'internal' }]],
+    ['is behind a proxy that fails', [502, '<h1>Bad gateway</h1>']],
+  ])('does not reconnect while the server %s', async (_, answer) => {
+    await start()
+    session = answer
+    close('error')
+    await pass(20_000)
+    expect(asked).toBeGreaterThan(1)
+    expect(sources).toHaveLength(1)
+    session = signedIn
+    await pass(60_000)
+    expect(sources).toHaveLength(2)
+  })
+
+  it('gives up a question that gets no answer, and asks again', async () => {
+    await start()
+    session = 'hang'
+    close('error')
+    await pass(15_000)
+    expect(asked).toBe(1)
+    session = signedIn
+    await pass(5_000)
+    expect(signals[0]!.aborted).toBe(true)
+    expect(sources).toHaveLength(2)
+  })
+
+  it('does not wait for a hanging question when the browser is back online', async () => {
+    await start()
+    session = 'hang'
+    close('error')
+    await pass(1200)
+    session = signedIn
+    act(() => void window.dispatchEvent(new Event('online')))
+    await pass(0)
+    expect(signals[0]!.aborted).toBe(true)
+    expect(sources).toHaveLength(2)
+  })
+
+  it('gives up a check of the application that hangs, and tells it so', async () => {
+    const given: AbortSignal[] = []
+    const check = vi.fn((signal: AbortSignal) => {
+      given.push(signal)
+      // Ignores the signal.
+      return given.length === 1 ? new Promise<boolean>(() => {}) : Promise.resolve(true)
+    })
+    await start(check)
+    close('error')
+    await pass(20_000)
+    expect(given[0]!.aborted).toBe(true)
+    expect(check).toHaveBeenCalledTimes(2)
+    expect(sources).toHaveLength(2)
+  })
+
+  it('does not ask on the first start', async () => {
+    await start()
+    expect(asked).toBe(0)
+  })
+
+  it.each(['enabled again', 'mounted anew'])('asks before it connects when the provider is %s', async (how) => {
+    const { rerender } = await start()
+    session = 'down'
+    if (how === 'enabled again') {
+      rerender(false)
+      rerender(true)
+    } else rerender(true, 'second')
+    await pass(1200)
+    expect(asked).toBeGreaterThan(0)
+    expect(sources).toHaveLength(1)
+    session = signedIn
+    await pass(10_000)
     expect(sources).toHaveLength(2)
   })
 
@@ -141,6 +237,7 @@ describe('RealtimeProvider inside AuthProvider', () => {
   let asked: number
   let sources: FakeSource[]
   let loads: number
+  let hanging: AbortSignal[]
   let login: string
   let qc: QueryClient
   const navigate = vi.fn()
@@ -151,6 +248,7 @@ describe('RealtimeProvider inside AuthProvider', () => {
     asked = 0
     sources = []
     loads = 0
+    hanging = []
     qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     navigate.mockReset()
   })
@@ -181,11 +279,15 @@ describe('RealtimeProvider inside AuthProvider', () => {
   const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
   async function start(checkSession?: () => Promise<boolean>, ownMe?: () => Promise<Me>) {
     const client = createClient({
-      fetch: async (input) => {
+      fetch: async (input, init) => {
         if (String(input).endsWith('/auth/login')) session = [200, me(login, 'c2')]
         else if (!String(input).endsWith('/auth/me')) return new Response('{"name":"App","version":"1","features":{}}')
         else asked++
         if (session === 'down') throw new TypeError('Failed to fetch')
+        if (session === 'hang') {
+          if (init?.signal) hanging.push(init.signal)
+          return hang(init?.signal)
+        }
         return new Response(JSON.stringify(session[1]), { status: session[0] })
       },
     })
@@ -194,12 +296,12 @@ describe('RealtimeProvider inside AuthProvider', () => {
       sources.push(source)
       return source
     }
-    render(
+    const tree = (key: string) => (
       <QueryClientProvider client={qc}>
         <ApiProvider client={client}>
           <NavigationProvider adapter={{ ...browserNavigation, navigate }}>
             <AuthProvider adapter={ownMe ? { ...goxAuth(client), info: undefined, me: ownMe } : undefined}>
-              <RealtimeProvider createEventSource={create} checkSession={checkSession}>
+              <RealtimeProvider key={key} createEventSource={create} checkSession={checkSession}>
                 <AuthGuard>
                   <Page />
                 </AuthGuard>
@@ -207,12 +309,14 @@ describe('RealtimeProvider inside AuthProvider', () => {
             </AuthProvider>
           </NavigationProvider>
         </ApiProvider>
-      </QueryClientProvider>,
+      </QueryClientProvider>
     )
+    const view = render(tree('first'))
     await pass(100)
     act(() => sources[0]!.emit('position', { seq: 4 }))
     fireEvent.change(screen.getByLabelText('Draft'), { target: { value: 'half written' } })
     asked = 0
+    return () => view.rerender(tree('second'))
   }
   const end = () => act(() => sources.at(-1)!.emit('end'))
 
@@ -344,6 +448,29 @@ describe('RealtimeProvider inside AuthProvider', () => {
   })
 
   const error = () => act(() => sources.at(-1)!.onerror?.())
+
+  it('aborts its own request when the question gets no answer', async () => {
+    await start()
+    session = 'hang'
+    error()
+    await pass(1200)
+    session = [200, me('viewer')]
+    act(() => void window.dispatchEvent(new Event('online')))
+    await pass(200)
+    expect(hanging).toHaveLength(1)
+    expect(hanging[0]!.aborted).toBe(true)
+    expect(screen.getByText('user viewer')).toBeInTheDocument()
+    expect(sources).toHaveLength(2)
+  })
+
+  it('takes over another user when a newly mounted provider asks first', async () => {
+    const again = await start()
+    session = [200, me('viewer')]
+    again()
+    await pass(1000)
+    expect(screen.getByText('user viewer')).toBeInTheDocument()
+    expect(sources).toHaveLength(2)
+  })
 
   it('asks who is signed in before it reconnects after a short time offline', async () => {
     await start()

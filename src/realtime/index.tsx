@@ -34,12 +34,15 @@ export interface RealtimeProviderProps {
   enabled?: boolean
   /** The path of the change feed below the client's prefix (default /changes). */
   path?: string
-  /** Whether the session still holds, asked before every reconnect, and again before "no" is believed. A throw means "unknown" and nothing reconnects yet. The default asks /auth/me. One of your own answers false for another user than the page shows. */
-  checkSession?: () => Promise<boolean>
+  /** Whether the session still holds, asked before every reconnect, and again before "no" is believed. A throw, or no answer within 15 s, means "unknown" and nothing reconnects yet. The signal aborts when the answer is no longer waited for. The default asks /auth/me. One of your own answers false for another user than the page shows. */
+  checkSession?: (signal: AbortSignal) => Promise<boolean>
   /** Changes that arrive within this time are applied together (default 120 ms). */
   batchMs?: number
   createEventSource?: (url: string) => EventSourceLike
 }
+
+// The applications whose stream has been open. A later start may be for another session, so it asks first.
+const hadStream = new WeakSet<QueryClient>()
 
 /** RealtimeProvider keeps one connection for the whole application and refreshes the queries that changes affect. */
 export function RealtimeProvider({ children, affected = {}, enabled = true, path = '/changes', checkSession, batchMs = 120, createEventSource }: RealtimeProviderProps) {
@@ -73,6 +76,7 @@ export function RealtimeProvider({ children, affected = {}, enabled = true, path
       onGap: () => void qc.invalidateQueries(),
       onState: (s) => {
         setState(s)
+        if (s === 'online') hadStream.add(qc)
         // Idle without being told to stop: the session is over for this stream.
         if (s !== 'idle' || leaving) return
         over = true
@@ -81,23 +85,24 @@ export function RealtimeProvider({ children, affected = {}, enabled = true, path
         if (!latest.current.checkSession) auth?.end()
         else void auth?.check().then((ok) => ok || auth.end(), () => {})
       },
-      checkSession: async () => {
-        if (latest.current.checkSession) return latest.current.checkSession()
+      checkSession: async (signal) => {
+        if (latest.current.checkSession) return latest.current.checkSession(signal)
         const auth = sessionFollowers.get(qc)
-        if (auth) return auth.check()
+        if (auth) return auth.check(signal)
+        // Without AuthProvider there may be no sessions at all, so only a clear answer says no.
         try {
-          const me = await client.request<{ authenticated?: boolean; limited?: boolean }>('/auth/me')
-          return !!me.authenticated && !me.limited
+          const me = await client.request<{ authenticated?: unknown; limited?: boolean } | null | undefined>('/auth/me', { signal })
+          return typeof me?.authenticated !== 'boolean' || (me.authenticated && !me.limited)
         } catch (e) {
-          if (e instanceof ApiError && e.status === 401) return false
-          // A server without sessions has nobody to ask about.
-          if (e instanceof ApiError && e.status === 404) return true
-          throw e
+          // Not JSON, such as the page of the application.
+          if (e instanceof SyntaxError) return true
+          if (!(e instanceof ApiError) || e.status === 429 || e.status >= 500 || e.status === 0) throw e
+          return e.status !== 401
         }
       },
       createEventSource: latest.current.createEventSource,
     })
-    w.start()
+    w.start({ askFirst: hadStream.has(qc) })
     const resume = qc.getQueryCache().subscribe((e) => {
       if (!over || e.type !== 'updated' || e.action.type !== 'success' || e.query.queryKey[0] !== 'session') return
       const me = e.query.state.data as Me | undefined

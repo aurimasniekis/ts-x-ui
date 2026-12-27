@@ -205,12 +205,12 @@ export function AuthProvider({ children, adapter: own, features, loginPath = '/s
   React.useEffect(() => {
     const shown = () => qc.getQueryData(sessionQuery(adapter).queryKey)
     const follower = {
-      check: async () => {
+      check: async (signal?: AbortSignal) => {
         const was = shown()
         const before = owner.current
         let now: Me
         try {
-          now = await adapter.me()
+          now = await adapter.me(signal)
         } catch (e) {
           if (adapter.isExpired(e) || (e instanceof ApiError && e.status === 401)) return false
           throw e
