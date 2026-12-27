@@ -19,8 +19,6 @@ below 1.0, a minor version can break things; such changes are marked.
 
 - The calendar views take less time with many all-day events, and `layoutBars`
   with many events in a row. Both place them as before.
-- With reduced motion, a transition takes no time, where it took 1 ms, so
-  `transitionend` does not fire for one. Animations still fire `animationend`.
 
 ### Fixed
 

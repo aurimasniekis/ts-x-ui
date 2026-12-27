@@ -185,8 +185,7 @@ const recordFrames = (page: Page) =>
 const stopRecording = (page: Page) => page.evaluate(() => (window as unknown as { stopRecording(): number[] }).stopRecording())
 
 test('with reduced motion, centred content keeps its place in every frame while a dialog opens and closes', async ({ page, browserName }) => {
-  // Chromium is where a scrollbar that takes room lost its place for a frame.
-  test.skip(browserName !== 'chromium', 'measured in Chromium, where the shift was seen')
+  // Every engine moved centred content for a frame while a scrollbar took room.
   for (const show of ['short', 'long']) {
     await open(page, `/screens/frame?show=${show}`, browserName)
     expect(await room(page), 'the scrollbar takes room').toBeGreaterThan(0)
