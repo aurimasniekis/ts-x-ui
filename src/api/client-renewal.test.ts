@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createClient } from './client.js'
+import { createClient, refusedInSession } from './client.js'
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
 
@@ -202,6 +202,45 @@ describe('a read that was refused because of a new session', () => {
     cancel.abort()
     await expect(read).rejects.toMatchObject({ name: 'AbortError' })
     expect(sent(s, 'GET /notes')).toBe(1)
+  })
+})
+
+describe('a session that ends behind a question who is signed in', () => {
+  /** Whether the refusal opens the dialog: it is not marked as one the session held for. */
+  const opens = (read: Promise<unknown>) => read.then(() => false, (e: object) => !refusedInSession.has(e))
+
+  it('is noticed by a request that was refused while the question was running', async () => {
+    const s = server()
+    const c = page(s)
+    const fetch = s.fetch.getMockImplementation()!
+    let answer = () => {}
+    // Refused although the session holds, and the question about it is answered late.
+    s.fetch.mockImplementationOnce(async () => json({ code: 'unauthenticated' }, 401))
+    s.fetch.mockImplementationOnce(async (input, init) => {
+      const res = await fetch(input, init)
+      await new Promise<void>((resolve) => (answer = resolve))
+      return res
+    })
+    const first = opens(c.request('/notes'))
+    await vi.waitFor(() => expect(sent(s, 'GET /auth/me')).toBe(1))
+    s.signIn(undefined)
+    const second = opens(c.request('/notes'))
+    await tick()
+    answer()
+    await expect(first).resolves.toBe(false)
+    await expect(second).resolves.toBe(true)
+    expect(sent(s, 'GET /auth/me')).toBe(2)
+  })
+
+  it('is noticed by a read that is sent again', async () => {
+    const s = server()
+    const { read } = await onItsWay(s)
+    const opened = opens(read)
+    s.signIn('ada')
+    s.then['/auth/me'] = () => s.signIn(undefined)
+    s.release()
+    await expect(opened).resolves.toBe(true)
+    expect(sent(s, 'GET /notes')).toBe(2)
   })
 })
 

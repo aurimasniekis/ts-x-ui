@@ -310,20 +310,24 @@ export function createClient<T = {}>(options: ClientOptions = {}): Client<T> {
    * was sent, here or in another tab, it was the old cookie that was refused and the
    * user is still there.
    */
-  async function outrun(o: Sending, user: string | undefined, token: string, before: number): Promise<'ended' | 'refused' | 'uncertain' | 'repeat'> {
+  async function outrun(o: Sending, user: string | undefined, token: string, before: number, running?: typeof question): Promise<'ended' | 'refused' | 'uncertain' | 'repeat'> {
     const change = isChange(o)
     let here: Here | undefined
-    let asked: number
-    do {
-      asked = renewals
-      here = await unlessCancelled(ask(), o.signal)
-      await rotation
-      // A sign-in here since then, so who is signed in has to be asked again.
-    } while (renewals !== asked)
     // The same session as before: the refusal is about the request itself. Not every
     // server changes the token with the session, but this tab knows what it renewed.
+    const same = () => !!token && here?.token === token && renewals === before
+    let asked: number
+    let asking: typeof question
+    do {
+      asked = renewals
+      asking = ask()
+      here = await unlessCancelled(asking, o.signal)
+      await rotation
+      // Ask again after a sign-in here since then, and when a question that was running
+      // at the refusal says that nothing happened: it may be older than the end.
+    } while (renewals !== asked || (asking === running && here?.signedIn && same()))
     if (!here?.signedIn) return 'ended'
-    if (token && here.token === token && renewals === before) return 'refused'
+    if (same()) return 'refused'
     if (change) {
       sameUser(user, pageUser, named ? here.user : undefined)
       // Nobody can say that it is for the one who asked.
@@ -378,6 +382,8 @@ export function createClient<T = {}>(options: ClientOptions = {}): Client<T> {
         rotation = Promise.all([rotation, done])
       }
       const res = await answer
+      // Sent before the answer was here, so it may not say that the session has ended since.
+      const running = question
       if (asksWho) {
         await rotation
         // Asked before the session was renewed: whatever it says is out of date.
@@ -400,12 +406,12 @@ export function createClient<T = {}>(options: ClientOptions = {}): Client<T> {
       }
       if (err.code !== 'unauthenticated') return { res, err }
       await rotation
-      // Once, and again only for a renewal that came after that.
+      // Sent again once, and once more only for a renewal that came after that.
       if (again && renewals === before) {
-        refusedInSession.add(err)
+        if ((await outrun(o, user, token, before, running)) !== 'ended') refusedInSession.add(err)
         return { res, err }
       }
-      const next = await outrun(o, user, token, before)
+      const next = await outrun(o, user, token, before, running)
       if (next === 'refused') refusedInSession.add(err)
       if (next !== 'repeat') return { res, err: next === 'uncertain' ? sessionRenewed() : err }
       again = { res, err, token: csrf }
