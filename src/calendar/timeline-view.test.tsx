@@ -189,6 +189,20 @@ describe('the keyboard', () => {
     again({ events: some.filter((e) => e.id !== 'a-3') })
     expect(region()).toHaveFocus()
   })
+  it('gives the focus to the view when the row with it in its head is removed', () => {
+    const { again } = view({ events: [...some, event('a', 1.2)], rowHeight: 40 })
+    act(() => screen.getByRole('button', { name: /more in Room a$/ }).focus())
+    again({ rows: rows.slice(1) })
+    expect(region()).toHaveFocus()
+  })
+  it('does not take the focus from elsewhere when a row whose head had it is removed', async () => {
+    const { again } = view({ events: [...some, event('a', 1.2)], rowHeight: 40 })
+    const more = screen.getByRole('button', { name: /more in Room a$/ })
+    act(() => more.focus())
+    await act(async () => more.blur())
+    again({ rows: rows.slice(1) })
+    expect(document.body).toHaveFocus()
+  })
   it('does not take the focus from elsewhere', async () => {
     const { again } = view()
     focus('a at 3')
@@ -381,7 +395,23 @@ describe('the position', () => {
     scrollTo(1000)
     // A minute is two thirds of a pixel.
     for (let n = 1; n <= 60; n++) again({ range: moved((n * HOUR) / 60) })
-    expect(x).toBe(1000 - 40)
+    expect(Math.abs(x - (1000 - 40))).toBeLessThanOrEqual(1)
+  })
+  // Writing a position ends a scroll that is running, so a range that moves every second must not.
+  it('writes no position for a move of less than a pixel, and does not drift', () => {
+    const { again } = view({ range: moved(0) })
+    let x = 0
+    const write = vi.fn((v: number) => void (x = v))
+    Object.defineProperty(region(), 'scrollLeft', { configurable: true, get: () => x, set: write })
+    scrollTo(3000)
+    write.mockClear()
+    // A second is a thirtieth of a pixel.
+    for (let n = 1; n <= 20; n++) again({ range: moved(n * 1000) })
+    expect(write).not.toHaveBeenCalled()
+    for (let n = 21; n <= 600; n++) again({ range: moved(n * 1000) })
+    // Ten minutes are 20 px.
+    expect(write.mock.calls.length).toBeLessThanOrEqual(20)
+    expect(Math.abs(x - (3000 - 20))).toBeLessThanOrEqual(1)
   })
   it('does not scroll again for showTime written inline', () => {
     const { again } = view({ showTime: new Date(START + 12 * HOUR) })

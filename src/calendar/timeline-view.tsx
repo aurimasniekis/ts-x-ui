@@ -227,7 +227,9 @@ function Grid({ part, ref, maxHeight = '44rem', rows, events, range: given, rowH
       // A zoom keeps the time in the middle.
       left = ((at.current.left + room / 2) / old.hourWidth) * hourWidth - room / 2
     } else return
-    el.scrollLeft = Math.max(0, left)
+    // Writing a position ends a scroll that is running. A range that moves every
+    // second asks for a thirtieth of a pixel, which is left until it adds up to one.
+    if (keep === undefined || Math.abs(el.scrollLeft - Math.max(0, left)) >= 1) el.scrollLeft = Math.max(0, left)
     read()
     // Not where the content ended before the position asked for: the view shows an earlier time then.
     kept.current = keep === undefined || Math.abs(at.current.left - left) >= 1 ? undefined : { left: at.current.left, time: keep }
@@ -271,6 +273,14 @@ function Grid({ part, ref, maxHeight = '44rem', rows, events, range: given, rowH
     focused.current = undefined
     setActive(undefined)
   }, [lost, root])
+
+  // So does the head of a row that is removed, by a filter for example.
+  const headLost = headRow !== undefined && !rows.some((r) => r.id === headRow)
+  React.useLayoutEffect(() => {
+    if (!headLost) return
+    if (!document.activeElement || document.activeElement === document.body) root.current?.focus({ preventScroll: true })
+    setHeadRow(undefined)
+  }, [headLost, root])
 
   const reveal = (row: number, s: PlacedEvent) => {
     const el = root.current
@@ -362,6 +372,8 @@ function Grid({ part, ref, maxHeight = '44rem', rows, events, range: given, rowH
     setHeadRow(row)
   })
   const onHeadBlur = useEvent((e: React.FocusEvent<HTMLElement>) => {
+    // On to another control of the same head. The check below would run before it has the focus, and take the row away.
+    if (e.currentTarget.contains(e.relatedTarget)) return
     const el = e.target
     queueMicrotask(() => {
       // Still the focused element when only the window lost the focus.

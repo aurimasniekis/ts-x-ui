@@ -115,6 +115,27 @@ test('the keyboard reaches the last of 120 rows and comes back', async ({ page }
   expect(await free()).toBe(true)
 })
 
+test('Tab goes between two controls in the head of a row that is scrolled away', async ({ page }) => {
+  await page.goto('/components/timeline-many')
+  const grid = machines(page)
+  const row = grid.locator('[data-part=row][aria-posinset="3"]')
+  // Two controls of an application, as renderRowHead or a "+N" button add them.
+  await row.locator('[data-part=rowHead]').evaluate((head) => {
+    for (const name of ['First', 'Second']) head.append(Object.assign(document.createElement('button'), { textContent: name }))
+  })
+  const [first, second] = ['First', 'Second'].map((name) => grid.getByRole('button', { name, exact: true }))
+  await first!.focus()
+  for (let n = 0; n < 3; n++) await page.keyboard.press('PageDown')
+  await expect.poll(() => grid.evaluate((el) => el.scrollTop)).toBeGreaterThan(800)
+  await page.keyboard.press('Tab')
+  await expect(second!).toBeFocused()
+  await expect(second!).toBeInViewport()
+  for (let n = 0; n < 3; n++) await page.keyboard.press('PageDown')
+  await expect.poll(() => grid.evaluate((el) => el.scrollTop)).toBeGreaterThan(800)
+  await page.keyboard.press('Shift+Tab')
+  await expect(first!).toBeFocused()
+})
+
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 360, height: 800 }, hasTouch: true, isMobile: true })
   test('events are easy to hit, and only the timeline scrolls sideways', async ({ page }) => {
