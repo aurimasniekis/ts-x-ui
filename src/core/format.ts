@@ -1,8 +1,10 @@
 /** How values are written everywhere in the interface. Missing values are an en dash. */
 import { foreignZone, validZone, zoneFormat, zoneText } from './time-zone.js'
+import { addDays } from './zoned.js'
 
 const NONE = '–'
 const DAY = /^\d{4}-\d{2}-\d{2}$/
+const DATE_PART = /^\d{4}-\d{2}-\d{2}(?!\d)/
 
 const DATE = { day: 'numeric', month: 'short', year: 'numeric' } as const
 const TIME = { hour: '2-digit', minute: '2-digit', second: '2-digit' } as const
@@ -13,6 +15,9 @@ const isDay = (v: Time) => typeof v === 'string' && DAY.test(v)
 
 function parse(v: Time): Date | undefined {
   if (v === null || v === undefined || v === '') return undefined
+  // Chromium and Firefox read 31 February as 3 March, WebKit refuses it. Nobody meant 3 March.
+  const written = typeof v === 'string' ? DATE_PART.exec(v)?.[0] : undefined
+  if (written && addDays(written, 0) !== written) return undefined
   const d = new Date(v)
   // Go's zero time means "not set".
   return Number.isNaN(d.getTime()) || d.getUTCFullYear() <= 1 ? undefined : d
