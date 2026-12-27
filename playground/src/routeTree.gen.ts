@@ -21,6 +21,7 @@ import { Route as ScreensLoginRouteImport } from './routes/screens.login'
 import { Route as ScreensNarrowRouteImport } from './routes/screens.narrow'
 import { Route as ScreensStorageRouteImport } from './routes/screens.storage'
 import { Route as ScreensUsersRouteImport } from './routes/screens.users'
+import { Route as ScreensZonesRouteImport } from './routes/screens.zones'
 import { Route as SettingsAppearanceRouteImport } from './routes/settings.appearance'
 import { Route as SettingsStorageRouteImport } from './routes/settings.storage'
 import { Route as SettingsTerraformRouteImport } from './routes/settings.terraform'
@@ -86,6 +87,11 @@ const ScreensUsersRoute = ScreensUsersRouteImport.update({
   path: '/screens/users',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ScreensZonesRoute = ScreensZonesRouteImport.update({
+  id: '/screens/zones',
+  path: '/screens/zones',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SettingsAppearanceRoute = SettingsAppearanceRouteImport.update({
   id: '/appearance',
   path: '/appearance',
@@ -119,6 +125,7 @@ export interface FileRoutesByFullPath {
   '/screens/narrow': typeof ScreensNarrowRoute
   '/screens/storage': typeof ScreensStorageRoute
   '/screens/users': typeof ScreensUsersRoute
+  '/screens/zones': typeof ScreensZonesRoute
   '/settings/appearance': typeof SettingsAppearanceRoute
   '/settings/storage': typeof SettingsStorageRoute
   '/settings/terraform': typeof SettingsTerraformRoute
@@ -137,6 +144,7 @@ export interface FileRoutesByTo {
   '/screens/narrow': typeof ScreensNarrowRoute
   '/screens/storage': typeof ScreensStorageRoute
   '/screens/users': typeof ScreensUsersRoute
+  '/screens/zones': typeof ScreensZonesRoute
   '/settings/appearance': typeof SettingsAppearanceRoute
   '/settings/storage': typeof SettingsStorageRoute
   '/settings/terraform': typeof SettingsTerraformRoute
@@ -156,6 +164,7 @@ export interface FileRoutesById {
   '/screens/narrow': typeof ScreensNarrowRoute
   '/screens/storage': typeof ScreensStorageRoute
   '/screens/users': typeof ScreensUsersRoute
+  '/screens/zones': typeof ScreensZonesRoute
   '/settings/appearance': typeof SettingsAppearanceRoute
   '/settings/storage': typeof SettingsStorageRoute
   '/settings/terraform': typeof SettingsTerraformRoute
@@ -176,6 +185,7 @@ export interface FileRouteTypes {
     | '/screens/narrow'
     | '/screens/storage'
     | '/screens/users'
+    | '/screens/zones'
     | '/settings/appearance'
     | '/settings/storage'
     | '/settings/terraform'
@@ -194,6 +204,7 @@ export interface FileRouteTypes {
     | '/screens/narrow'
     | '/screens/storage'
     | '/screens/users'
+    | '/screens/zones'
     | '/settings/appearance'
     | '/settings/storage'
     | '/settings/terraform'
@@ -212,6 +223,7 @@ export interface FileRouteTypes {
     | '/screens/narrow'
     | '/screens/storage'
     | '/screens/users'
+    | '/screens/zones'
     | '/settings/appearance'
     | '/settings/storage'
     | '/settings/terraform'
@@ -231,6 +243,7 @@ export interface RootRouteChildren {
   ScreensNarrowRoute: typeof ScreensNarrowRoute
   ScreensStorageRoute: typeof ScreensStorageRoute
   ScreensUsersRoute: typeof ScreensUsersRoute
+  ScreensZonesRoute: typeof ScreensZonesRoute
   ComponentsIndexRoute: typeof ComponentsIndexRoute
   ScreensFocusPageRoute: typeof ScreensFocusPageRoute
 }
@@ -321,6 +334,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ScreensUsersRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/screens/zones': {
+      id: '/screens/zones'
+      path: '/screens/zones'
+      fullPath: '/screens/zones'
+      preLoaderRoute: typeof ScreensZonesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/settings/appearance': {
       id: '/settings/appearance'
       path: '/appearance'
@@ -380,6 +400,7 @@ const rootRouteChildren: RootRouteChildren = {
   ScreensNarrowRoute: ScreensNarrowRoute,
   ScreensStorageRoute: ScreensStorageRoute,
   ScreensUsersRoute: ScreensUsersRoute,
+  ScreensZonesRoute: ScreensZonesRoute,
   ComponentsIndexRoute: ComponentsIndexRoute,
   ScreensFocusPageRoute: ScreensFocusPageRoute,
 }

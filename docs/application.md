@@ -76,6 +76,11 @@ itself; it names one zone, so keep it outside of a provider for another place.
 
 In a detail view `formatExact` writes the zone with one time.
 
+Some zones have been renamed, such as `Asia/Calcutta` to `Asia/Kolkata`. Both
+names are one zone: a browser in it gets no note for either, and the current name
+is what people see. See [time zone names](forms.md#time-zone-names) for the
+field that picks one.
+
 A day without a time, written `2026-11-15`, is not an instant: with and without a
 zone it stays that day, and it has no time of day. `formatDate`, `formatDateTime`
 and `formatExact` write the day alone, and `format="time"` writes a dash. Only

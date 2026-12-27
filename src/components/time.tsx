@@ -3,6 +3,7 @@ import { cn } from '../core/cn.js'
 import { formatDuration, relativeTime } from '../core/format.js'
 import { useComponentProps, useThemeClasses } from '../theme/parts.js'
 import { foreignZone } from '../core/time-zone.js'
+import { currentZone } from '../core/zone-names.js'
 import { useTimeFormat, useTimeZone } from './time-zone.js'
 import { Tooltip } from './tooltip.js'
 
@@ -100,7 +101,7 @@ export function TimeZoneNote(given: TimeZoneNoteProps) {
   if (!foreign) return null
   return (
     <p {...props} className={cn('text-meta font-normal wrap-anywhere text-muted', themed, className)}>
-      Times in {foreign}
+      Times in {currentZone(foreign)}
     </p>
   )
 }
