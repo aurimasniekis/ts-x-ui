@@ -374,9 +374,7 @@ export function createClient<T = {}>(options: ClientOptions = {}): Client<T> {
         // Another tab may have signed somebody else in since it was asked who is here. A new
         // token that no renewal of this tab explains is a sign of that: ask once more.
         if (pageUser === user && (csrf === again.token || renewals !== before)) return { res }
-        if ((await outrun(o, user, '', before)) !== 'repeat') return again
-        again = { ...again, token: csrf }
-        continue
+        return (await outrun(o, user, '', before)) === 'repeat' ? { res } : again
       }
       const err = await problem(res)
       if (csrfPath === false) return { res, err }

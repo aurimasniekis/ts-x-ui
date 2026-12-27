@@ -142,7 +142,7 @@ describe('a read that was refused because of a new session', () => {
     expect(sent(s, 'GET /notes')).toBe(2)
   })
 
-  it('is sent once more when the token changed for the same user', async () => {
+  it('hands over the answer when the token changed for the same user', async () => {
     const s = server()
     const { c, read } = await onItsWay(s)
     s.signIn('ada')
@@ -153,7 +153,31 @@ describe('a read that was refused because of a new session', () => {
     c.setCSRFToken('another', 'ada')
     s.release()
     await expect(read).resolves.toEqual({ of: 'ada' })
-    expect(sent(s, 'GET /notes')).toBe(3)
+    expect(sent(s, 'GET /notes')).toBe(2)
+    expect(sent(s, 'GET /auth/me')).toBe(2)
+  })
+
+  it('stays bounded when every question gives a new token and reads are refused at different times', async () => {
+    const s = server()
+    const c = page(s)
+    let questions = 0
+    s.token = () => `t-${s.session}-${++questions}`
+    const first = await onItsWay(s, c)
+    const second = await onItsWay(s, c)
+    s.signIn('ada')
+    // Both repeats are held, so that each is under way while the other one asks.
+    s.then['/auth/me'] = () => s.slow.add('/notes')
+    s.release()
+    await vi.waitFor(() => expect(sent(s, 'GET /notes')).toBe(3))
+    s.release()
+    await vi.waitFor(() => expect(sent(s, 'GET /notes')).toBe(4))
+    s.slow.delete('/notes')
+    s.release()
+    s.release()
+    await expect(first.read).resolves.toEqual({ of: 'ada' })
+    await expect(second.read).resolves.toEqual({ of: 'ada' })
+    expect(sent(s, 'GET /notes')).toBe(4)
+    expect(sent(s, 'GET /auth/me')).toBeLessThanOrEqual(3)
   })
 
   it('knows of a renewal here when the server keeps its token', async () => {
