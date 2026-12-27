@@ -5,6 +5,12 @@ below 1.0, a minor version can break things; such changes are marked.
 
 ## Unreleased
 
+- Fixed: the breadcrumbs of a page and the back link of `Page.Header` no
+  longer mark the parent page as the current page. Only the crumb of the page
+  itself has `aria-current`.
+- Fixed: an encoded slash (`%2F`) in an address is no longer taken for an
+  encoded percent sign (`%252F`) when links are marked, with TanStack Router
+  and without a router.
 - Fixed: live updates stopped for good in other tabs when the session was
   renewed, for example by a password change. `RealtimeProvider` and
   `createWatch` now ask about the session again, after 1 s and 4 s more, before
