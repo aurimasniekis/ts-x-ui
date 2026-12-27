@@ -5,6 +5,11 @@ below 1.0, a minor version can break things; such changes are marked.
 
 ## Unreleased
 
+- Added: `clearable` for `DateInput`, `TimeInput`, `DateTimeInput` and
+  `DateRangeInput`, a button that empties the field. It is off by default.
+- Fixed: "Reset" in the date and time picker of an iPhone did not empty the field.
+  The default value of these inputs now stays empty. A `ref` of yours that reads
+  `defaultValue` gets an empty string.
 - Fixed: live updates could reconnect without asking who is signed in, after a
   short time offline or when the question had failed. `RealtimeProvider` and
   `createWatch` now ask before every reconnect, and `RealtimeProvider` also

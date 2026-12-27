@@ -161,6 +161,19 @@ The date and time fields are the browser's own inputs, with its calendar button 
 picker, but without its native look (`appearance: none`): with it, iOS makes a field
 of full width wider than its container.
 
+**Emptying them.** `clearable` puts a small button into `DateInput`, `TimeInput`,
+`DateTimeInput` and both days of `DateRangeInput`, also as `DateField`, `TimeField`
+and `DateTimeField`. It is off by default, shows while there is a value, and never
+in a field that is `required`, `disabled` or `readOnly`. Name it with `clearLabel`
+(`clearFromLabel` and `clearToLabel` in a range). Turn it on for a value that may
+be empty: not every picker can empty a field.
+
+The default value of these inputs stays empty, so that a picker whose "Reset" sets
+the field back to it, as on iOS, empties the field. `onValueChange(undefined)` is
+then called. A `reset()` of the form around them does not change them: they show
+their value, so empty it in your state too. In server-rendered HTML the value is in
+the `value` attribute until React takes the page over.
+
 The presets of `DateRangeInput` find today in the zone. `lastDays(7)` does; a preset
 of your own gets the zone as the argument of `range`.
 
