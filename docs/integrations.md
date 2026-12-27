@@ -22,7 +22,7 @@ refused?: { id: string; subject: string; error: string; since: string }
 
 It is the event at the head of the queue that Pulse refuses while connected, and it is counted in `pending`. `since` is when the refusing began. The connection section then shows it, and people with `settings:manage` can give it up after a question. A server that sends no `refused` needs nothing more.
 
-`POST /pulse/events/{id}/give-up` drops that one event: it is not sent to Pulse, it is counted in `dead` ("Given up"), and the others go out at once. It answers with the new status. It answers 404 or 409 when that event is no longer the one that waits, for example because it was sent meanwhile; the page says so and loads the status again.
+`POST /pulse/events/{id}/give-up` drops that one event: it is not sent to Pulse, it is counted in `dead` ("Given up"), and Pulse then gets the events behind it, in order. It answers with the new status. It answers 404 or 409 when that event is no longer the one that waits, for example because it was sent meanwhile; the page says so and loads the status again.
 
 **Webhooks.** The signing secret is shown once, after creating a webhook or replacing its secret. Give `header="Starter"` (what the server's delivery headers start with) to explain the format to those who write a receiver.
 

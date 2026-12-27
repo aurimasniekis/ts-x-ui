@@ -86,6 +86,24 @@ export function PulseConnection(props: Partial<SettingsSectionProps>) {
   })
   // Kept apart from the status, which is loaded again while the question is open.
   const [asked, setAsked] = React.useState<PulseRefused>()
+  // As the status says it now, also while the question is open.
+  const waiting = (q.data?.pending ?? 0) - 1
+  // The button that asked goes with its event. Once the dialog is off the page, a
+  // focus that was lost with the button moves to "Test connection", which stays.
+  const [question, setQuestion] = React.useState<HTMLElement | null>(null)
+  const [left, setLeft] = React.useState<string>()
+  const stays = React.useRef<HTMLButtonElement>(null)
+  const head = q.data?.refused?.id
+  React.useEffect(() => {
+    // Until the status is loaded again, the event can still be shown.
+    if (!left || question || head === left) return
+    // After the dialog has tried to give the focus back.
+    const timer = setTimeout(() => {
+      if (!head && document.activeElement === document.body) stays.current?.focus()
+      setLeft(undefined)
+    })
+    return () => clearTimeout(timer)
+  }, [left, question, head])
   const giveUp = useAppMutation({
     mutationFn: async (id: string) => {
       try {
@@ -98,7 +116,8 @@ export function PulseConnection(props: Partial<SettingsSectionProps>) {
         throw e
       }
     },
-    onSuccess: (s) => {
+    onSuccess: (s, id) => {
+      setLeft(id)
       if (s) {
         qc.setQueryData(pulseStatusQuery(client).queryKey, s)
         announce('The event was given up.', 'success')
@@ -114,7 +133,7 @@ export function PulseConnection(props: Partial<SettingsSectionProps>) {
       description="Events go to Pulse through an outbox that survives restarts."
       actions={
         manage && (
-          <Button onClick={() => test.mutate()} loading={test.isPending}>
+          <Button ref={stays} onClick={() => test.mutate()} loading={test.isPending}>
             <PlugZap aria-hidden="true" /> Test connection
           </Button>
         )
@@ -145,18 +164,17 @@ export function PulseConnection(props: Partial<SettingsSectionProps>) {
                 <MetricCard label="Given up" value={<span className={s.dead > 0 ? 'text-danger-fg' : undefined}>{formatCount(s.dead)}</span>} />
               </div>
               {s.refused && (
-                <Notice tone="danger" title="Pulse refuses an event, and later ones wait behind it">
-                  <p className="font-mono text-[12.5px] break-all">{s.refused.subject}</p>
-                  <p>
+                <div className="flex flex-col items-start gap-2">
+                  {/* An alert is read out whole when it changes: what changes by itself stays outside. */}
+                  <Notice tone="danger" title="Pulse refuses an event, and later ones wait behind it" className="self-stretch">
+                    <p className="font-mono text-[12.5px] break-all">{s.refused.subject}</p>
+                    <p>{s.refused.error}</p>
+                  </Notice>
+                  <p className="text-meta font-normal text-muted">
                     First refused <RelativeTime value={s.refused.since} />. {behind(s.pending - 1)}
                   </p>
-                  <p>{s.refused.error}</p>
-                  {manage && (
-                    <Button className="mt-2" size="sm" onClick={() => setAsked(s.refused)}>
-                      Give up this event
-                    </Button>
-                  )}
-                </Notice>
+                  {manage && <Button onClick={() => setAsked(s.refused)}>Give up this event</Button>}
+                </div>
               )}
               {s.error && s.error !== s.refused?.error && <Notice tone="danger">{s.error}</Notice>}
               {s.last_error && s.last_error !== s.error && s.last_error !== s.refused?.error && (
@@ -175,7 +193,10 @@ export function PulseConnection(props: Partial<SettingsSectionProps>) {
         title="Give up this event?"
         description={
           <>
-            <span className="font-mono break-all">{asked?.subject}</span> is not sent to Pulse. The others go out at once, and it is counted under “Given up”.
+            <span ref={setQuestion} className="font-mono break-all">
+              {asked?.subject}
+            </span>{' '}
+            is not sent to Pulse and is counted under “Given up”.{waiting > 0 && ' Pulse then gets the events behind it, in order.'}
           </>
         }
         confirmLabel="Give up event"

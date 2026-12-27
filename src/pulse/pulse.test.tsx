@@ -1,5 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiProvider, createClient, createQueryClient } from '../api/index.js'
@@ -23,6 +23,13 @@ function server(status: PulseStatus) {
     /** What a give up answers, when not with the new status. */
     refusal: undefined as [number, string] | undefined,
     given: [] as string[],
+    /** When set, the next load of the status is answered once this settles. */
+    held: undefined as Promise<void> | undefined,
+    hold() {
+      let release = () => {}
+      s.held = new Promise<void>((r) => (release = r))
+      return release
+    },
     answer(method: string, path: string): [number, unknown] {
       const me = { authenticated: s.signedIn, limited: false, user: s.signedIn ? { id: 'ada', username: 'ada', name: 'Ada' } : null, roles: [], permissions: [{ object: '*', action: '*' }], two_factor_enabled: false, has_password: true, csrf_token: s.signedIn ? 't-ada' : 'visitor', providers: [] }
       if (path === '/auth/me') return [200, me]
@@ -31,7 +38,7 @@ function server(status: PulseStatus) {
         s.signedIn = true
         return [200, { ...me, authenticated: true, user: { id: 'ada', username: 'ada', name: 'Ada' }, csrf_token: 't-ada' }]
       }
-      if (method === 'GET') return [200, s.status]
+      if (method === 'GET' || path === '/pulse/test') return [200, s.status]
       s.given.push(path)
       if (!s.signedIn) return [401, { code: 'unauthenticated', detail: 'sign in' }]
       if (s.refusal) {
@@ -49,13 +56,20 @@ function setup(status: PulseStatus, o: { manage?: boolean; auth?: boolean } = {}
   const s = server(status)
   const client = createClient({
     fetch: async (input, init) => {
-      const [code, body] = s.answer(init?.method ?? 'GET', String(input).replace('/api/v1', ''))
+      const path = String(input).replace('/api/v1', '')
+      const [code, body] = s.answer(init?.method ?? 'GET', path)
+      if (path === '/pulse/status' && s.held) {
+        const held = s.held
+        s.held = undefined
+        await held
+      }
       return new Response(JSON.stringify(body), { status: code, headers: { 'Content-Type': 'application/json' } })
     },
   })
   const access = { grants: o.manage === false ? [] : [{ object: '*', action: '*' }], features: {} }
+  const queries = createQueryClient()
   render(
-    <QueryClientProvider client={createQueryClient()}>
+    <QueryClientProvider client={queries}>
       <ApiProvider client={client}>
         {o.auth ? (
           <NavigationProvider adapter={{ ...browserNavigation, navigate: vi.fn() }}>
@@ -74,7 +88,7 @@ function setup(status: PulseStatus, o: { manage?: boolean; auth?: boolean } = {}
       </ApiProvider>
     </QueryClientProvider>,
   )
-  return { s, user: userEvent.setup() }
+  return { s, queries, user: userEvent.setup() }
 }
 
 const button = () => screen.findByRole('button', { name: 'Give up this event' })
@@ -102,10 +116,28 @@ describe('an event that Pulse refuses', () => {
     setup({ ...blocked, error: REASON })
     const notice = await screen.findByRole('alert')
     expect(notice).toHaveTextContent(refused.subject)
-    expect(notice).toHaveTextContent('First refused')
-    expect(notice).toHaveTextContent('2 events wait behind it.')
+    expect(screen.getByText(/First refused/)).toHaveTextContent('2 events wait behind it.')
     expect(screen.getAllByText(REASON)).toHaveLength(1)
     expect(screen.queryByText('Last failed publish')).not.toBeInTheDocument()
+  })
+
+  it('does not repeat its reason as the last failed publish', async () => {
+    setup(blocked)
+    await screen.findByRole('alert')
+    expect(screen.getAllByText(REASON)).toHaveLength(1)
+    expect(screen.queryByText('Last failed publish')).not.toBeInTheDocument()
+  })
+
+  it('is not announced again when more events wait', async () => {
+    const t = setup(blocked)
+    const notice = await screen.findByRole('alert')
+    const said = notice.textContent
+    expect(said).not.toMatch(/First refused|behind it\./)
+    expect(within(notice).queryByRole('button')).not.toBeInTheDocument()
+    t.s.status = { ...blocked, pending: 20 }
+    await t.user.click(screen.getByRole('button', { name: 'Test connection' }))
+    expect(await screen.findByText(/19 events wait behind it/)).toBeInTheDocument()
+    expect(notice.textContent).toBe(said)
   })
 
   it('keeps other errors, each once', async () => {
@@ -125,7 +157,7 @@ describe('an event that Pulse refuses', () => {
     const t = setup(blocked)
     await t.user.click(await button())
     const dialog = await screen.findByRole('alertdialog', { name: 'Give up this event?' })
-    expect(dialog).toHaveTextContent(`${refused.subject} is not sent to Pulse. The others go out at once, and it is counted under “Given up”.`)
+    expect(dialog).toHaveTextContent(`${refused.subject} is not sent to Pulse and is counted under “Given up”. Pulse then gets the events behind it, in order.`)
     await t.user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
     await closed()
     expect(t.s.given).toEqual([])
@@ -134,6 +166,27 @@ describe('an event that Pulse refuses', () => {
     expect(await screen.findByText('The event was given up.')).toBeInTheDocument()
     await closed()
     expect(t.s.given).toEqual(['/pulse/events/ev%2F1/give-up'])
+    expect(screen.queryByText(/Pulse refuses/)).not.toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Test connection' })).toHaveFocus())
+  })
+
+  it('promises nothing about other events when none waits', async () => {
+    const t = setup({ ...blocked, pending: 1 })
+    await t.user.click(await button())
+    const dialog = await screen.findByRole('alertdialog', { name: 'Give up this event?' })
+    expect(dialog).toHaveTextContent('is counted under “Given up”.')
+    expect(dialog).not.toHaveTextContent('Pulse then gets')
+  })
+
+  it('does not come back from a status load that started before', async () => {
+    const t = setup(blocked)
+    await button()
+    // Read by the server before the event is given up, answered after.
+    const release = t.s.hold()
+    void t.queries.refetchQueries({ queryKey: ['pulse'] })
+    await confirm(t.user)
+    await closed()
+    await act(async () => release())
     expect(screen.queryByText(/Pulse refuses/)).not.toBeInTheDocument()
   })
 
@@ -147,6 +200,17 @@ describe('an event that Pulse refuses', () => {
     expect(await screen.findByText(/no longer waits to be given up/)).toBeInTheDocument()
     await closed()
     await waitFor(() => expect(screen.queryByText(/Pulse refuses/)).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Test connection' })).toHaveFocus())
+  })
+
+  it.each(['user_changed', 'session_renewed'])('is not said to be gone when the client refuses over the session (%s)', async (code) => {
+    const t = setup(blocked)
+    t.s.refusal = [409, code]
+    await confirm(t.user)
+    await waitFor(() => expect(t.s.given).toHaveLength(1))
+    // The question stays, as after any other failure.
+    await waitFor(() => expect(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Give up event' })).toBeEnabled())
+    expect(screen.queryByText(/no longer waits to be given up/)).not.toBeInTheDocument()
   })
 
   it('stays to be tried again when giving up fails', async () => {

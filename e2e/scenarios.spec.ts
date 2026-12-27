@@ -88,6 +88,8 @@ test('an event that Pulse refuses is given up', async ({ page }) => {
   await dialog.getByRole('button', { name: 'Give up event' }).click()
   await expect(page.getByText('The event was given up.')).toBeVisible()
   await expect(give).toHaveCount(0)
+  // The closing dialog is still on the page for a moment: the focus moves after it.
+  await expect(page.getByRole('button', { name: 'Test connection' })).toBeFocused()
 })
 
 test('theme presets', async ({ page }) => {

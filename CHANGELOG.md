@@ -58,8 +58,8 @@ below 1.0, a minor version can break things; such changes are marked.
   also an error in the form, the settings section, the upload list or a toast,
   and `useAppMutation` does not hold it as its `error`. What was typed stays,
   and nothing is sent again by itself. When the same user has signed in, one
-  message says that the last action may not have been carried out; an upload
-  on the file says that it may not have been uploaded.
+  message says that the last action may not have been carried out; a file in the
+  upload list says that it may not have been uploaded.
   `SessionExpiredDialog` takes the message as `notDone`, where an empty text
   shows none. Without
   `SessionExpiredDialog`, or when it closes without a sign-in, the error is
