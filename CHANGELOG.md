@@ -13,7 +13,8 @@ below 1.0, a minor version can break things; such changes are marked.
   now `Asia/Kolkata`. Looking up a stored old name in the result finds nothing,
   and a `Combobox` or `MultiSelect` of your own does not show it as chosen:
   use `timeZones(value)`. A stored value stays as it is until another zone is
-  chosen.
+  chosen. A server with an old time zone database may not know a new name:
+  update it. See [Time zone names](docs/forms.md#time-zone-names).
 
 ### Added
 
@@ -21,8 +22,8 @@ below 1.0, a minor version can break things; such changes are marked.
   machines, with time from left to right. Only the rows, events and hours in view
   are in the page, for thousands of events, and the keyboard reaches all of them
   and shows the text of each.
-  An event with `to` is a link and can have a `className`, and `eventLabel`
-  adds to the names.
+  An event with `to` is a link. Any event can have a `className`, and the view's
+  `eventLabel` adds to their names.
   Overlapping events make a row grow, or with `rowHeight` share it, those on now
   first. Short events that follow each other stay in one lane and are drawn
   narrower where the next one leaves no room; see
@@ -30,6 +31,9 @@ below 1.0, a minor version can break things; such changes are marked.
   events can say so with `empty`. When `range` changes, the time at the left
   edge stays there if the new range has it, and a range that moved on past it
   shows its new start.
+  [A complete example](docs/work.md#timeline) is in the docs and the playground.
+  Checked with automated tools and by keyboard in Chromium, Firefox and WebKit,
+  not yet with a real screen reader; reports are welcome.
 - **Give up an event that Pulse refuses.** When `PulseStatus` has the new
   `refused`, `PulseConnection` shows the event that holds the others back, and
   people who may manage settings can give it up with
@@ -46,9 +50,9 @@ below 1.0, a minor version can break things; such changes are marked.
   `__proto__` or `constructor` now gives the general text, as any other
   unknown code does. Pulse states, webhook deliveries, health states and MCP
   tool classes show such a name as it is. `SchemaForm` looks up its widgets,
-  fields, hints, errors, `x-labels` and values by their own names only, also
-  for a property called `constructor`, and `widgets={{ date: undefined }}`
-  keeps the text field. `goxAuth` asks for no new sign-in on such a code.
+  fields, hints, errors, `x-labels` and values by their own names only, also for
+  a property called `constructor`. `goxAuth` no longer asks for the password on
+  such a code.
 - **Live changes go on after a change that cannot be applied.** One that throws,
   such as in a rule of `affected`, no longer stops the ones after it, and a
   kind such as `constructor` has no rule of its own.
@@ -58,15 +62,13 @@ below 1.0, a minor version can break things; such changes are marked.
   any one that is opened by state, without a `Trigger`, also from a popover or
   the command palette, and the page is not scrolled to it. After a change of the
   path the focus is left alone. When the row is gone, the focus moves to the
-  control of the next row that says the same, at the same address. This can
-  happen up to 5 seconds after the dialog closed. While a dialog around the lost
-  element is open, the focus stays in it. See
-  [Where the focus goes](docs/customization.md#where-the-focus-goes), also for
-  the limits.
+  control of the next row that says the same, also where rows show initials
+  before the name, at the same address. This can happen up to 5 seconds after
+  the dialog closed. While a dialog around the lost element is open, the focus
+  stays in it. See [Where the focus
+  goes](docs/customization.md#where-the-focus-goes), also for the limits.
 - **"Stay" after the browser's Back or Forward** returns the focus to where it
   was, with `RouterNavigation`, also in a `SettingsSectionForm`.
-- The focus also moves to the next row where rows show initials before the name,
-  such as an `Avatar` beside a name in a script without capitals.
 - The title and description of a dialog or drawer no longer change while it
   fades out, such as "Disable Bob?" turning into "Disable ?".
 - A time zone is found by its current and its old name, such as Kathmandu and
@@ -93,9 +95,9 @@ below 1.0, a minor version can break things; such changes are marked.
   `SessionExpiredDialog`, or when it closes without a sign-in, the error is
   shown as before. A dialog of your own, and a message that you keep yourself
   from a `catch` or `onError`, behave as before.
-- The dialog now opens too for a form sent with `serverSubmit` or `submitTo`
-  without a mutation, for an upload, and for the "Change" actions of users,
-  webhooks and credentials.
+- The "Your session has ended" dialog now also opens for a form sent with
+  `serverSubmit` or `submitTo` without a mutation, for an upload, and for the
+  "Change" actions of users, webhooks and credentials.
 - A request that is refused as `unauthenticated` although the client finds the
   session in order no longer opens that dialog. Its error is shown where it
   failed.

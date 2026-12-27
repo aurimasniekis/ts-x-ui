@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test'
-import { expect, noViolations, test } from './helpers'
+import { expect, noViolations, setMode, test } from './helpers'
 
 const HEAD = 176
 const HEADER = 52
@@ -237,9 +237,21 @@ test('Tab goes between two controls in the head of a row that is scrolled away',
   await expect(first!).toBeFocused()
 })
 
+test('the hour that comes twice is there twice, and a shift in it says which', async ({ page }) => {
+  await page.goto('/components/timeline-week')
+  const grid = page.getByRole('region', { name: 'Shifts' })
+  await expect(grid.getByText('03:00 EEST', { exact: true })).toBeVisible()
+  await expect(grid.getByText('03:00 EET', { exact: true })).toBeVisible()
+  await expect(grid.getByText('Laid up for the winter')).toBeVisible()
+  const back = grid.getByRole('link', { name: /^Return, 03:30 EET/ })
+  await back.click()
+  await expect(page).toHaveURL(/\?shift=back$/)
+})
+
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 360, height: 800 }, hasTouch: true, isMobile: true })
   test('events are easy to hit, and only the timeline scrolls sideways', async ({ page }) => {
+    await setMode(page, 'light')
     await page.goto('/components/timeline')
     await page.evaluate(() => document.fonts.ready)
     const events = await rooms(page).getByRole('link').all()
@@ -253,5 +265,8 @@ test.describe('on a phone', () => {
     expect((await rooms(page).locator('[data-part=corner]').boundingBox())!.width).toBe(96)
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
     await noViolations(page)
+    // Taller, so that the tabs of the shell do not lie over the picture.
+    await page.setViewportSize({ width: 360, height: 1000 })
+    await expect(page.getByTestId('stage')).toHaveScreenshot('timeline-phone.png')
   })
 })
