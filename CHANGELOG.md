@@ -16,7 +16,7 @@ below 1.0, a minor version can break things; such changes are marked.
   `KVList` and the shortcut list now breaks. A `RadioGroup` or `CheckboxGroup`
   beside other text in a narrow row can now break its words: give it a `min-w-*`
   class there.
-- Table columns can start hidden (`hidden`) or only filter (`filterOnly`).
+- Table columns can start hidden (`defaultHidden`) or only filter (`filterOnly`).
 - Fixed: on phones `DataTable.Filter` wraps instead of squeezing every filter
   into one row. The Columns and Clear buttons, the columns menu and the search
   field's clear button are 44 px high for touch.
