@@ -38,7 +38,9 @@ when saving is refused. The page stays, with its forms and what was typed in
 them. After a sign-out in another tab this is the same, because the server
 answers the same. Behind the dialog, what was already loaded stays readable,
 until somebody else signs in or "Sign out instead" is pressed. When the same
-user signs in, live updates run again and missed changes are loaded.
+user signs in, live updates run again and missed changes are loaded. With
+two-factor sign-in a half-filled form is still lost: after the password the code
+is asked on the sign-in page.
 
 When another user is signed in, in the dialog or in another tab, what was loaded
 for the first one is dropped and fetched again. While the dialog is open, the
