@@ -8,7 +8,7 @@ and include React (about 60 kB), Query and the other libraries used.
 | --- | --- | --- | --- | --- |
 | Button only | 15 | 0 | 5 | – |
 | Minimal application | 130.3 | 0 | 59 | – |
-| Authenticated application | 203.8 | 0 | 218 | – |
+| Authenticated application | 203.9 | 0 | 219 | – |
 | CRUD application | 295.1 | 247.5 | 392 | – |
 | Dashboard application | 234.8 | 0 | 259 | – |
 | Everything | 622.7 | 180.1 | 616 | – |

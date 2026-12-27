@@ -20,5 +20,5 @@ test('keeps what was typed, and no error, after signing in again', async ({ page
   await expect(title).toHaveValue('Groceries')
   await expect(refused).toHaveCount(0)
   await expect(page.getByRole('alert')).toHaveCount(0)
-  await expect(page.getByText('Your last action was not carried out, so please do it again.')).toHaveCount(1)
+  await expect(page.getByText('Your last action may not have been carried out. Check, then try it again.')).toHaveCount(1)
 })

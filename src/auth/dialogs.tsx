@@ -90,12 +90,12 @@ export function ReauthForm({ kind, settle }: { kind: ReauthKind; settle: (ok: bo
 export interface SessionExpiredDialogProps {
   title?: React.ReactNode
   description?: React.ReactNode
-  /** The message after signing in again, when the request that asked for it was not carried out. */
+  /** The message after signing in again, when the request that asked for it may not have been carried out. Empty: no message. */
   notDone?: string
 }
 
 /** SessionExpiredDialog asks to sign in again when the session ended, without leaving the page, so nothing that was typed is lost. AuthProvider includes one. */
-export function SessionExpiredDialog({ title = 'Your session has ended', description, notDone = 'You are signed in again. Your last action was not carried out, so please do it again.' }: SessionExpiredDialogProps) {
+export function SessionExpiredDialog({ title = 'Your session has ended', description, notDone = 'You are signed in again. Your last action may not have been carried out. Check, then try it again.' }: SessionExpiredDialogProps) {
   const { expired, me, signOut } = useAuth()
   const name = displayName(me)
   const { cover } = React.useContext(PageSessionContext)

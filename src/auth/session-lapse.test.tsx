@@ -9,12 +9,12 @@ import { Notice } from '../components/feedback.js'
 import { useAppForm, serverSubmit, submitTo } from '../forms/index.js'
 import { FileDropzone, useFileUpload } from '../inputs/index.js'
 import { browserNavigation, NavigationProvider } from '../navigation/adapter.js'
-import { toast } from '../notifications/index.js'
+import { toast, Toaster } from '../notifications/index.js'
 import { SectionForm, SettingsTextField, useSettings } from '../settings/index.js'
 import { AuthGuard, AuthProvider, SessionExpiredDialog, useAuth, type AuthProviderProps } from './index.js'
 
 const REFUSED = 'sign in or send an API token'
-const NOT_DONE = 'You are signed in again. Your last action was not carried out, so please do it again.'
+const NOT_DONE = 'You are signed in again. Your last action may not have been carried out. Check, then try it again.'
 type Answer = [status: number, body?: unknown]
 
 /** A server with one session, which can be ended. */
@@ -415,6 +415,26 @@ describe('after signing in again, that nothing was done', () => {
     await refusedTogether(t)
     await t.signIn()
     await waitFor(() => expect(t.toasts()).toEqual(['Nothing was saved.']))
+  })
+
+  it('is not said when the application gives no words', async () => {
+    const t = setup(<Several />, { expiredDialog: <SessionExpiredDialog notDone="" /> })
+    await refusedTogether(t)
+    await t.signIn()
+    await screen.findByRole('button', { name: 'Both' })
+    expect(t.toasts()).toEqual([])
+  })
+
+  it('is read out again after a second lapse', async () => {
+    const t = setup(<Several />, { beside: <Toaster /> })
+    await refusedTogether(t)
+    await t.signIn()
+    const first = await screen.findByText(NOT_DONE)
+    t.s.end()
+    await t.user.click(screen.getByRole('button', { name: 'Both' }))
+    await t.signIn()
+    // A live region reads what is added to it, and nothing of a toast that stays.
+    await waitFor(() => expect(screen.getAllByText(NOT_DONE).some((e) => e !== first)).toBe(true))
   })
 
   it('is said once the second factor is given', async () => {
