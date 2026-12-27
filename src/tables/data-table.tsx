@@ -250,7 +250,10 @@ function Grid<T extends RowData>({ p, t, part, below, actionsOf }: GridProps<T>)
   const sized = Object.keys(t.layout.value.widths).some((id) => visible.some((c) => c.id === id))
   const expandable = !!renderExpanded || t.rows.some((r) => r.getCanExpand())
   const before = (t.selection.enabled ? 1 : 0) + (expandable ? 1 : 0)
-  const gap = sized && !!t.layout.value.gap
+  // Room that was left empty when the widths were saved. Anything else that is stored there is ignored.
+  const kept = t.layout.value.gap
+  const gap = sized && typeof kept === 'number' && kept > 0 && Number.isFinite(kept) ? kept : 0
+  const [wider, setWider] = React.useState(false)
   const span = visible.length + before + (p.rowActions ? 1 : 0) + (gap ? 1 : 0)
 
   // Pinned columns stick at the sum of the widths before them, which only the browser knows.
@@ -349,18 +352,47 @@ function Grid<T extends RowData>({ p, t, part, below, actionsOf }: GridProps<T>)
     else heads.current.delete(id)
   }
   const widthOf = (c: Column<T>) => (t.layout.value.widths[c.id] ? `${t.layout.value.widths[c.id]}px` : c.width)
-  /**
-   * Saves what every column on the page measures now, with one of them changed.
-   * Room that the browser would spread over the columns would change that one
-   * again, so from then on it stays empty after the last column.
-   */
+  /** What the area has left beside columns of these widths. */
+  const roomBeside = (widths: number[]) => (scroll.current?.clientWidth ?? 0) - before * CONTROL_WIDTH - (p.rowActions ? ACTIONS_WIDTH : 0) - widths.reduce((a, b) => a + b, 0)
+  /** The px a column asks for, before spare room is spread over it. */
+  const askedWidth = (c: Column<T>) => {
+    // A column that the screen size hides takes no room.
+    if (!heads.current.get(c.id)?.offsetWidth) return 0
+    const saved = t.layout.value.widths[c.id]
+    if (saved) return saved
+    if (!c.width) return Math.max(160, c.minWidth ?? 0)
+    // Only the browser knows what a CSS width such as '8rem' or '20%' is in px.
+    const probe = scroll.current!.appendChild(document.createElement('div'))
+    probe.style.width = c.width
+    const px = probe.offsetWidth
+    probe.remove()
+    return px
+  }
+  // The empty cell takes what the columns leave. In an area with clearly more
+  // room than was saved, it gets the saved width instead, so that the browser
+  // spreads the rest over the columns and the empty cell alike.
+  React.useLayoutEffect(() => {
+    const el = scroll.current
+    if (!gap || !el) return
+    const measure = () => setWider(roomBeside(visible.map(askedWidth)) > gap + visible.length)
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(measure)
+    ro.observe(el)
+    return () => ro.disconnect()
+  })
+  /** Saves what every column on the page measures now, with one of them changed. */
   const resize = (id: string, width: number) => {
     const widths: Record<string, number> = Object.fromEntries(visible.map((c) => [c.id, heads.current.get(c.id)?.offsetWidth ?? 0]).filter(([, w]) => w))
+    // A step that changes nothing, such as one at the minimum, leaves the layout as it is.
+    if (width === widths[id]) return
     const narrower = width < (widths[id] ?? 0)
     widths[id] = width
-    const room = (scroll.current?.clientWidth ?? 0) - before * CONTROL_WIDTH - (p.rowActions ? ACTIONS_WIDTH : 0) - Object.values(widths).reduce((a, b) => a + b, 0)
-    // Widths are measured in whole px, which alone can leave a px or so per column.
-    t.layout.resize(widths, room > (narrower ? 0 : visible.length))
+    const room = roomBeside(Object.values(widths))
+    // Room that the browser would spread over the columns would change this one
+    // again, so it is saved as empty room. Widths are measured in whole px, which
+    // alone can leave a px or so per column when nothing was narrowed.
+    t.layout.resize(widths, room > (narrower || gap ? 0 : visible.length) ? room : 0)
   }
   // Before the last columns if those are pinned to the end, so that they stay there.
   const gapAt = visible.findLastIndex((c) => !end.includes(c.id)) + 1
@@ -460,7 +492,7 @@ function Grid<T extends RowData>({ p, t, part, below, actionsOf }: GridProps<T>)
                   <span className="sr-only">Details</span>
                 </th>
               )}
-              {withGap(visible.map(header), <td key="#gap" aria-hidden="true" data-gap="" className={cn(headBase, 'px-0')} />)}
+              {withGap(visible.map(header), <td key="#gap" aria-hidden="true" data-gap="" style={{ width: wider ? gap : undefined }} className={cn(headBase, 'px-0')} />)}
               {p.rowActions && (
                 <th ref={setHead('#actions')} scope="col" style={{ width: ACTIONS_WIDTH, ...sticky('#actions').style }} className={cn(headBase, narrow, end.length > 0 && 'sticky z-[6]')}>
                   <span className="sr-only">Actions</span>

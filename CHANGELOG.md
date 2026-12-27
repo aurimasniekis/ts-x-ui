@@ -8,9 +8,11 @@ below 1.0, a minor version can break things; such changes are marked.
 - Fixed: in a resizable table that just fills its area, making a column narrower
   had little effect, because the browser spread the freed room over the columns
   again. Every step of a key or a drag now changes the column by exactly that
-  step. **The room the columns no longer fill stays empty after the last one**,
-  also on a wider screen, until "Reset columns". `ColumnLayout` has a new
-  optional `gap` for this.
+  step. **The room the columns no longer fill stays empty after the last one**;
+  on a wider screen the columns and that room grow together. `ColumnLayout`
+  has a new optional `gap` (px) for this, and `layout.resize` takes it as an
+  optional second argument. A server or a schema that refuses unknown fields
+  has to accept `gap`, or it refuses the layout once a column was narrowed.
 
 ## Unreleased
 

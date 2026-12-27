@@ -274,7 +274,12 @@ describe('columns that only filter, and columns that start hidden', () => {
     const order = () => [...screen.getByRole('table').querySelectorAll('thead tr > *')].map((c) => (c.hasAttribute('data-gap') ? 'gap' : c.getAttribute('data-column')))
     const { rerender } = render(<Table layout={layout} />)
     expect(order()).toEqual(['name', 'size', 'kind'])
-    rerender(<Table layout={{ ...layout, gap: true }} />)
+    // What is not a number of px is ignored.
+    for (const gap of [true, 'wide', -20, 0, Number.NaN, Infinity]) {
+      rerender(<Table layout={{ ...layout, gap: gap as number }} />)
+      expect(order()).toEqual(['name', 'size', 'kind'])
+    }
+    rerender(<Table layout={{ ...layout, gap: 40 }} />)
     expect(order()).toEqual(['name', 'size', 'gap', 'kind'])
     // Every row has the cell, so that the columns stay in line.
     for (const row of screen.getByRole('table').querySelectorAll('tbody tr, tfoot tr')) expect(row.children).toHaveLength(4)

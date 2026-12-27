@@ -209,6 +209,87 @@ test('a column narrows by exactly a step after its saved widths were spread over
   await expect.poll(width).toBe(spread - 20)
 })
 
+/** The columns of the `table-filters` story that have a width of their own to keep. */
+function filtersTable(page: Page) {
+  const stage = page.getByTestId('stage')
+  const column = (id: string) => stage.locator(`thead th[data-column="${id}"]`)
+  const width = (id: string) => column(id).evaluate((el: HTMLElement) => el.offsetWidth)
+  const gap = () => stage.locator('thead [data-gap]').evaluateAll(([el]) => (el as HTMLElement | undefined)?.offsetWidth ?? 0)
+  return {
+    stage,
+    width,
+    gap,
+    widths: () => Promise.all(['id', 'agent', 'status', 'tokens'].map(width)),
+    press: async (name: string, key: string, times: number) => {
+      const handle = stage.getByRole('separator', { name: `Width of ${name}` })
+      for (let i = 0; i < times; i++) await handle.press(key)
+    },
+    open: async (screen: number) => {
+      await page.setViewportSize({ width: screen, height: 1000 })
+      await page.goto('/components/table-filters')
+      await expect(column('agent')).toBeVisible()
+    },
+  }
+}
+
+test('a narrowed column does not keep a table from using a wider screen, or the room of a hidden column', async ({ page }) => {
+  const table = filtersTable(page)
+  await table.open(900)
+  await table.press('Agent', 'ArrowLeft', 4)
+  await expect.poll(table.gap).toBe(40)
+  const narrowed = await table.widths()
+
+  await page.setViewportSize({ width: 1600, height: 1000 })
+  await expect.poll(() => table.width('id')).toBeGreaterThan(narrowed[0]! + 50)
+  await expect.poll(() => table.width('agent')).toBeGreaterThan(narrowed[1]! + 50)
+  // The empty room grows by the same factor as the columns, and no more.
+  expect(await table.gap()).toBeLessThan(100)
+
+  await page.setViewportSize({ width: 900, height: 1000 })
+  await expect.poll(table.widths).toEqual(narrowed)
+  await expect.poll(table.gap).toBe(40)
+
+  await table.stage.getByRole('button', { name: 'Columns' }).click()
+  await page.getByRole('checkbox', { name: 'Status' }).click()
+  await closeColumns(page)
+  await expect.poll(() => table.width('id')).toBeGreaterThan(narrowed[0]! + 20)
+  await expect.poll(() => table.width('agent')).toBeGreaterThan(narrowed[1]! + 15)
+})
+
+test('a layout narrowed on a phone fills a wide screen', async ({ page }) => {
+  const table = filtersTable(page)
+  await table.open(360)
+  await table.press('Agent', 'ArrowLeft', 4)
+  await table.press('Run', 'ArrowLeft', 4)
+  const narrowed = await table.widths()
+  await page.setViewportSize({ width: 1280, height: 1000 })
+  await expect.poll(() => table.width('id')).toBeGreaterThan(narrowed[0]! * 2)
+  await expect.poll(table.gap).toBeLessThan(400)
+  await page.setViewportSize({ width: 360, height: 1000 })
+  await expect.poll(table.widths).toEqual(narrowed)
+})
+
+test('a column widened back leaves no empty room, and a step at the minimum keeps it', async ({ page }) => {
+  const table = filtersTable(page)
+  await table.open(1280)
+  const start = await table.width('agent')
+  await table.press('Agent', 'ArrowLeft', 1)
+  await expect.poll(table.gap).toBe(10)
+  await table.press('Agent', 'ArrowRight', 1)
+  await expect.poll(() => table.width('agent')).toBe(start)
+  await expect(table.stage.locator('thead [data-gap]')).toHaveCount(0)
+  await page.setViewportSize({ width: 1800, height: 1000 })
+  await expect.poll(() => table.width('agent')).toBeGreaterThan(start + 50)
+
+  await page.setViewportSize({ width: 1280, height: 1000 })
+  await table.press('Agent', 'Shift+ArrowLeft', 4)
+  await expect.poll(() => table.width('agent')).toBe(60)
+  const room = await table.gap()
+  await table.press('Agent', 'ArrowLeft', 2)
+  await expect.poll(table.gap).toBe(room)
+  expect(await table.width('agent')).toBe(60)
+})
+
 test('the tooltip of a chart stays on a narrow phone with a long zone name', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 1000 })
   await page.goto('/components/time-zone')

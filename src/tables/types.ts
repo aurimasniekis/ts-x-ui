@@ -64,11 +64,11 @@ export interface ColumnLayout {
   /** Widths in px. */
   widths: Record<string, number>
   /**
-   * True once a column was made narrower than the table's area has room for:
-   * what the columns leave free then stays empty after the last one (before
-   * those at the end that are pinned there), and is not spread over them.
+   * Room in px that a resize left empty after the last column (before those at
+   * the end that are pinned there), and that is not spread over the columns. In
+   * a wider area the columns and this room grow together.
    */
-  gap?: boolean
+  gap?: number
   pinned: Record<string, 'start' | 'end' | false>
 }
 

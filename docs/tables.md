@@ -64,7 +64,7 @@ On phones the filters wrap below the search field, two in a row.
 
 In a `resizable` table, the first change of a width saves the widths of the columns on the page. From then on, a column without a saved or own `width`, such as one that is switched on later or one that `from` had left out, starts at 160 px (or its `minWidth`, if larger). The table scrolls when the columns need more room than it has, and spreads spare room over them when they need less.
 
-A width changes by exactly the step of the key or the drag. Once a column is made so narrow that the columns no longer fill the table, the room they leave stays empty after the last column (before the last columns, if those are pinned to the end), and it stays so on a wider screen. The layout keeps this as `gap`; "Reset columns" clears it.
+A width changes by exactly the step of the key or the drag. When the columns then no longer fill the table, the room they leave stays empty after the last column (before the last columns, if those are pinned to the end). That is what narrowing does; widening can leave room too, when it is done in a wider area than the widths were saved in, because the columns with checkboxes and row actions go back to their own widths. The layout keeps the room in px as `gap`. In a wider area, such as a larger window or after a column is hidden, the columns and the empty room grow together. Widening the columns until they fill the table removes it, and so does "Reset columns". If a server or a schema checks the layouts you store, let it accept `gap`.
 
 ## Client or server
 
