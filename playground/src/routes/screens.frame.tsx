@@ -1,5 +1,5 @@
 import { FileText, House } from 'lucide-react'
-import { Button, Dialog, Drawer, DropdownMenu } from '@aurimasniekis/ts-x-ui'
+import { Button, Dialog, Drawer, DropdownMenu, Tooltip } from '@aurimasniekis/ts-x-ui'
 import { AppShell, EditorLayout, Page, SplitLayout, WorkspaceLayout } from '@aurimasniekis/ts-x-ui/layouts'
 import type { Navigation } from '@aurimasniekis/ts-x-ui/navigation'
 import { toast } from '@aurimasniekis/ts-x-ui/notifications'
@@ -63,7 +63,10 @@ function Overlays({ row }: { row?: boolean }) {
           <DropdownMenu.Item>Edit</DropdownMenu.Item>
         </DropdownMenu.Content>
       </DropdownMenu>
-      <Button onClick={() => toast('Saved', { duration: Infinity })}>Toast</Button>
+      <Button onClick={() => toast('Saved', { duration: Infinity, closeButton: true })}>Toast</Button>
+      <Tooltip content="Saved on this page">
+        <Button>Tooltip</Button>
+      </Tooltip>
     </div>
   )
 }

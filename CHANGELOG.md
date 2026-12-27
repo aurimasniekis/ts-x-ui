@@ -19,6 +19,8 @@ below 1.0, a minor version can break things; such changes are marked.
 
 - The calendar views take less time with many all-day events, and `layoutBars`
   with many events in a row. Both place them as before.
+- With reduced motion, a transition takes no time, where it took 1 ms, so
+  `transitionend` does not fire for one. Animations still fire `animationend`.
 
 ### Fixed
 
@@ -28,6 +30,8 @@ below 1.0, a minor version can break things; such changes are marked.
   own zone for another one when it goes by two names, and name a zone by its
   current name. `Etc/UTC` counts as `UTC` in WebKit too.
 - `TimezoneSelect` finds a city typed with accents, such as São Paulo.
+- With reduced motion, opening or closing a dialog no longer moves centred content
+  sideways for a frame, where a scrollbar takes room.
 
 ## 0.3.0 (2026-12-27)
 
