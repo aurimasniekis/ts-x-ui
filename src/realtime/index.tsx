@@ -16,7 +16,8 @@ export type Affected = Record<string, readonly QueryKey[] | ((change: ChangeEven
 export function applyChanges(qc: QueryClient, changes: readonly ChangeEvent[], affected: Affected): void {
   const keys = new Map<string, QueryKey>()
   for (const c of changes)
-    for (const rule of [affected[c.type], affected['*']]) for (const k of (typeof rule === 'function' ? rule(c) : rule) ?? []) keys.set(JSON.stringify(k), k)
+    // Own keys only: the type comes from the server, and a plain object also has constructor.
+    for (const rule of [Object.hasOwn(affected, c.type) ? affected[c.type] : undefined, affected['*']]) for (const k of (typeof rule === 'function' ? rule(c) : rule) ?? []) keys.set(JSON.stringify(k), k)
   for (const queryKey of keys.values()) void qc.invalidateQueries({ queryKey })
 }
 
@@ -69,8 +70,10 @@ export function RealtimeProvider({ children, affected = {}, enabled = true, path
         batch.push(c)
         timer ??= setTimeout(() => {
           timer = undefined
-          applyChanges(qc, batch, latest.current.affected)
+          // Emptied first: whatever throws here must not stay and stop every later batch.
+          const due = batch
           batch = []
+          applyChanges(qc, due, latest.current.affected)
         }, batchMs)
       },
       onGap: () => void qc.invalidateQueries(),

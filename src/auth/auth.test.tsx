@@ -48,6 +48,17 @@ function setup(ui: React.ReactNode, routes: Record<string, (body: never) => Answ
 const problem = (status: number, code: string, detail: string): Answer => [status, { type: 'about:blank', title: code, status, code, detail }]
 
 describe('signing in', () => {
+  it.each(['__proto__', 'constructor'])('shows the sign-in page with the general text for ?sso_error=%s', async (code) => {
+    window.history.replaceState(null, '', `/sign-in?sso_error=${code}`)
+    try {
+      setup(<LoginPage />, {})
+      expect(await screen.findByText('Single sign-on failed. Try again.')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Sign in' })).toBeInTheDocument()
+    } finally {
+      window.history.replaceState(null, '', '/')
+    }
+  })
+
   it('asks for the second factor, takes a recovery code and continues', async () => {
     const { user, navigate, sent } = setup(<LoginPage next="/reports?x=1" />, {
       'POST /auth/login': (b: { password: string }) => (b.password === 'right' ? [200, { ...ada, limited: true, permissions: [], csrf_token: 'c-half' }] : problem(401, 'invalid_credentials', 'Username or password is wrong')),

@@ -55,6 +55,8 @@ export function SchemaWidgetsProvider({ widgets, children }: { widgets: SchemaWi
   return <WidgetsContext.Provider value={React.useMemo(() => ({ ...outer, ...widgets }), [outer, widgets])}>{children}</WidgetsContext.Provider>
 }
 
+/** What the object holds under this name itself. The names come from a server, and a plain object also has __proto__ and constructor. */
+const own = <T,>(map: Record<string, T> | undefined, key: string): T | undefined => (map && Object.hasOwn(map, key) ? map[key] : undefined)
 const text = (v: unknown) => (typeof v === 'string' ? v : '')
 const placeholder = (s: Schema) => s['x-placeholder'] ?? (s.examples?.[0] !== undefined && typeof s.examples[0] !== 'object' ? String(s.examples[0]) : undefined)
 const orNothing = (v: string) => v || undefined
@@ -73,7 +75,7 @@ const EnumWidget: SchemaWidget = ({ schema: s, value, onChange, required, disabl
     {(!required || value === undefined) && <option value="">{required ? 'Choose…' : '—'}</option>}
     {(s.enum ?? []).map((o) => (
       <option key={JSON.stringify(o)} value={JSON.stringify(o)}>
-        {s['x-labels']?.[String(o)] ?? String(o)}
+        {own(s['x-labels'], String(o)) ?? String(o)}
       </option>
     ))}
   </NativeSelect>
@@ -81,7 +83,7 @@ const EnumWidget: SchemaWidget = ({ schema: s, value, onChange, required, disabl
 const ChoicesWidget: SchemaWidget = ({ schema: s, label, value, onChange, disabled }) => {
   const options = s.items?.enum ?? []
   const chosen = Array.isArray(value) ? value.map((v) => JSON.stringify(v)) : []
-  return <CheckboxGroup label={label} disabled={disabled} className="flex flex-wrap gap-x-4 gap-y-2" value={chosen} onValueChange={(v) => onChange(v.map((x) => JSON.parse(x) as unknown))} options={options.map((o) => ({ value: JSON.stringify(o), label: s['x-labels']?.[String(o)] ?? s.items?.['x-labels']?.[String(o)] ?? String(o) }))} />
+  return <CheckboxGroup label={label} disabled={disabled} className="flex flex-wrap gap-x-4 gap-y-2" value={chosen} onValueChange={(v) => onChange(v.map((x) => JSON.parse(x) as unknown))} options={options.map((o) => ({ value: JSON.stringify(o), label: own(s['x-labels'], String(o)) ?? own(s.items?.['x-labels'], String(o)) ?? String(o) }))} />
 }
 
 /** An array of strings or numbers, one per line. */
@@ -173,7 +175,7 @@ export function SchemaForm({ schema, value, onChange, errors = {}, disabled = fa
   )
 }
 
-const byPath = <T,>(map: Record<string, T>, path: string): T | undefined => map[path] ?? map[path.replace(/(^|\.)\d+(?=\.|$)/g, '$1*')]
+const byPath = <T,>(map: Record<string, T>, path: string): T | undefined => own(map, path) ?? own(map, path.replace(/(^|\.)\d+(?=\.|$)/g, '$1*'))
 
 function ObjectFields({ schema, value, onChange, path, className }: { schema: Schema; value: unknown; onChange: (v: unknown) => void; path: string; className?: string }) {
   const env = React.useContext(Context)!
@@ -195,7 +197,9 @@ function ObjectFields({ schema, value, onChange, path, className }: { schema: Sc
         .sort((a, b) => rank(a) - rank(b))
         .map((key) => {
           const at = joinPath(path, key)
-          const p = { ...resolveSchema(s.properties![key]!, obj[key], env.root), ...byPath(env.hints, at) }
+          // A missing property is undefined, also one called constructor.
+          const item = own(obj, key)
+          const p = { ...resolveSchema(s.properties![key]!, item, env.root), ...byPath(env.hints, at) }
           if (p['x-hidden'] || (p.const !== undefined && p.type === undefined)) return null
           const span = Math.min(p['x-span'] ?? 1, columns)
           return (
@@ -204,7 +208,7 @@ function ObjectFields({ schema, value, onChange, path, className }: { schema: Sc
                 name={key}
                 schema={p}
                 required={required.has(key)}
-                value={obj[key]}
+                value={item}
                 path={at}
                 onChange={(v) => {
                   const next = { ...latest.current }
@@ -230,10 +234,11 @@ const star = (
 function Property({ name, schema: s, required, value, onChange, path }: { name: string; schema: Schema; required: boolean; value: unknown; onChange: (v: unknown) => void; path: string }) {
   const env = React.useContext(Context)!
   const label = schemaLabel(name, s)
-  const error = env.errors[path]
+  const error = own(env.errors, path)
   const disabled = env.disabled || !!s.readOnly
-  const own = byPath(env.fields, path)
-  const wanted = [s['x-widget'], s.format, kindOf(s)].find((n) => n && env.widgets[n])
+  const render = byPath(env.fields, path)
+  // A name that is there but holds nothing, as `{ date: undefined }`, is passed over.
+  const wanted = [s['x-widget'], s.format, kindOf(s)].find((n) => n && own(env.widgets, n))
   const Widget = wanted ? env.widgets[wanted]! : undefined
   const kind = kindOf(s)
   const shared = { name, schema: s, required, value, onChange, path, label, disabled }
@@ -259,7 +264,7 @@ function Property({ name, schema: s, required, value, onChange, path }: { name: 
         {(field) => <Widget {...shared} field={field} />}
       </Field>
     )
-  if (own) return <>{own({ ...shared, error, children: body })}</>
+  if (render) return <>{render({ ...shared, error, children: body })}</>
   return <>{body}</>
 }
 

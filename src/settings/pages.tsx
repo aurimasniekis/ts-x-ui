@@ -187,7 +187,7 @@ const states: Record<string, { label: string; tone: 'success' | 'warning' | 'dan
 
 /** HealthStatus shows the state of the server or of one check. A failing check that is not required is a warning. */
 export function HealthStatus({ status, required = true }: { status: string; required?: boolean }) {
-  const s = states[status] ?? { label: status, tone: 'neutral' as const }
+  const s = Object.hasOwn(states, status) ? states[status]! : { label: status, tone: 'neutral' as const }
   return <Badge tone={s.tone === 'danger' && !required ? 'warning' : s.tone}>{s.label}</Badge>
 }
 
