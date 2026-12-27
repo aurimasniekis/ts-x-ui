@@ -9,8 +9,10 @@ below 1.0, a minor version can break things; such changes are marked.
   sideways between short and long pages where scrollbars take room, also when a
   dialog, drawer or menu opens. Toasts stay in place too. The styles set
   `overflow-y: scroll` on `<body>`; an `overflow` of your own on `<body>` wins
-  over it. **Do not set `overflow` on `<html>`:** `<body>` would then scroll by
-  itself and what is sticky would not stay. Move such a line to `<body>`.
+  over it. **Do not set `overflow` on `<html>`**, not even
+  `overflow-x: hidden` or `overflow-y: scroll`: `<body>` then scrolls by itself,
+  what is sticky does not stay, there is a second scrollbar track and in
+  Chromium the wheel no longer scrolls the page. Move such a line to `<body>`.
   `<html data-scrollbar="auto">` gives back a scrollbar that only long pages
   have.
 - Fixed: a page with a `SplitLayout`, `WorkspaceLayout` or `EditorLayout` directly

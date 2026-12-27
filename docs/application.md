@@ -231,9 +231,11 @@ shell. While a dialog, drawer or menu locks scrolling, a margin takes the place
 of the scrollbar. Scrollbars that float over the page, as on phones, take no
 room, so nothing looks different there.
 
-- Set `overflow` for the page on `<body>`, not on `<html>`. With an `overflow` on
-  `<html>`, as in `html { overflow-x: hidden }`, `<body>` scrolls by itself: what
-  is sticky does not stay, and there can be a second scrollbar track.
+- Set `overflow` for the page on `<body>`, not on `<html>`. With any `overflow`
+  on `<html>`, as in `html { overflow-x: hidden }`, `<body>` scrolls by itself:
+  what is sticky does not stay, there is a second scrollbar track and in
+  Chromium the wheel no longer scrolls the page. If it has to stay on `<html>`,
+  use `data-scrollbar="auto"`.
 - An `overflow` of your own on `<body>` wins. An application that scrolls inside
   its own boxes, with `body { overflow: hidden }`, has no track.
 - A fixed element of your own at the right edge can stay in place while the page

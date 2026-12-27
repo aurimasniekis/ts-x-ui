@@ -118,9 +118,12 @@ for (const width of [1280, 390]) {
     await page.addStyleTag({ content: 'body { overflow-x: hidden }' })
     const stuck = page.locator(width > 390 ? '[data-part=sidebar]' : '[data-shell] > [data-part=header]')
     await page.evaluate(() => window.scrollTo(0, 400))
-    await page.mouse.move(width / 2, 400)
-    await page.mouse.wheel(0, 200)
-    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(600)
+    // The wheel does nothing in the test's WebKit, with or without the line.
+    if (browserName !== 'webkit') {
+      await page.mouse.move(width / 2, 400)
+      await page.mouse.wheel(0, 200)
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(600)
+    }
     expect((await stuck.boundingBox())!.y).toBe(0)
   })
 }
@@ -153,4 +156,10 @@ test('an application can turn it off', async ({ page, browserName }) => {
   expect(await room(page)).toBeGreaterThan(0)
   await page.evaluate(() => document.documentElement.setAttribute('data-scrollbar', 'auto'))
   expect(await room(page)).toBe(0)
+  // Also the way out for an application that has to set overflow on html.
+  await open(page, '/screens/frame?show=long&header=1', browserName)
+  await page.evaluate(() => document.documentElement.setAttribute('data-scrollbar', 'auto'))
+  await page.addStyleTag({ content: 'html { overflow-x: hidden }' })
+  await page.evaluate(() => window.scrollTo(0, 400))
+  expect((await page.locator('[data-part=sidebar]').boundingBox())!.y).toBe(0)
 })
