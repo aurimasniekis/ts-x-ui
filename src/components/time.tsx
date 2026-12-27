@@ -2,7 +2,8 @@ import * as React from 'react'
 import { cn } from '../core/cn.js'
 import { formatDuration, relativeTime } from '../core/format.js'
 import { useComponentProps, useThemeClasses } from '../theme/parts.js'
-import { useTimeFormat } from './time-zone.js'
+import { foreignZone } from '../core/time-zone.js'
+import { useTimeFormat, useTimeZone } from './time-zone.js'
 import { Tooltip } from './tooltip.js'
 
 /** One timer for every relative time on the page. */
@@ -64,7 +65,8 @@ export function Timestamp(given: TimestampProps) {
   const f = useTimeFormat(timeZone)
   const full = f.formatDateTime(value)
   const classes = cn(themed, className) || undefined
-  if (value === null || value === undefined || full === '–')
+  // A day has no time to write, and nothing exact to add.
+  if (value === null || value === undefined || full === '–' || (children == null && format === 'time' && f.formatTime(value) === '–'))
     return (
       <span {...(props as React.ComponentProps<'span'>)} className={classes}>
         –
@@ -81,6 +83,28 @@ export function Timestamp(given: TimestampProps) {
   return exact === full ? time : <Tooltip content={exact}>{time}</Tooltip>
 }
 
+export interface TimeZoneNoteProps extends React.ComponentProps<'p'> {
+  /** IANA name; wins over the zone around. */
+  timeZone?: string
+}
+
+/**
+ * TimeZoneNote says "Times in Europe/Vilnius" as plain text when the zone of
+ * the TimeZoneProvider is not the browser's, and is nothing otherwise. A tooltip
+ * needs a mouse, so put it once on a page that shows times.
+ */
+export function TimeZoneNote(given: TimeZoneNoteProps) {
+  const { timeZone, className, ...props } = useComponentProps('TimeZoneNote', given)
+  const themed = useThemeClasses('TimeZoneNote')
+  const foreign = foreignZone(useTimeZone(timeZone))
+  if (!foreign) return null
+  return (
+    <p {...props} className={cn('text-meta font-normal text-muted', themed, className)}>
+      Times in {foreign}
+    </p>
+  )
+}
+
 /** Duration is the time from `start` to `end`; without an end it counts up. */
 export function Duration({ start, end, className }: { start: string | null | undefined; end?: string | null; className?: string }) {
   const from = start ? Date.parse(start) : NaN
@@ -91,5 +115,6 @@ export function Duration({ start, end, className }: { start: string | null | und
 declare module '../theme/registry.js' {
   interface ComponentThemes {
     Timestamp: ComponentTheme<TimestampProps, 'root'>
+    TimeZoneNote: ComponentTheme<TimeZoneNoteProps, 'root'>
   }
 }

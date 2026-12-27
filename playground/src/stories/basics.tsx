@@ -213,6 +213,21 @@ export default [
     },
   }),
   story({
+    id: 'time-zone-note',
+    group: 'Display',
+    title: 'Time zone note',
+    description: 'TimeZoneNote says which zone the times of a page are in, as text that needs no mouse or keyboard to open. Once per page; in the zone of the browser it shows nothing.',
+    controls: { timeZone: variants(['Europe/Vilnius', 'America/New_York', 'UTC', '']) },
+    render: ({ timeZone }) => (
+      <UI.TimeZoneProvider timeZone={timeZone}>
+        <Stack>
+          <UI.TimeZoneNote />
+          <UI.KVList items={[{ label: 'Departs', value: <UI.Timestamp value="2026-01-06T12:15:00Z" /> }]} />
+        </Stack>
+      </UI.TimeZoneProvider>
+    ),
+  }),
+  story({
     id: 'feedback',
     group: 'Feedback',
     title: 'States',

@@ -21,8 +21,8 @@ export function zoneTicks(from: number, to: number, step: number, space: number,
     const p = zoned(t, timeZone)
     return utcOf(dateKey(p.y, p.m, p.d)) + ((p.h * 60 + p.min) * 60 + p.s) * 1000 - Math.floor(t / 1000) * 1000
   }
-  // A look each day finds the offsets on both sides of a change.
-  const offsets = new Set([offset(to)])
+  // A look each day finds the offsets on both sides of a change, also of one that ends where the axis starts.
+  const offsets = new Set([offset(from - 1), offset(to)])
   for (let t = from; t < to; t += DAY) offsets.add(offset(t))
   // A tick is where the clocks show a multiple of the step. A repeated time has two, a skipped one none.
   const all: number[] = []

@@ -65,11 +65,23 @@ zone:
 <Timestamp value={order.sent_at} format="time" />      // 09:30:05
 ```
 
-The tooltip needs a mouse. Where people must know the zone, write it as text
-near the times, or use `formatExact` in a detail view.
+The tooltip needs a mouse. So put a `TimeZoneNote` once on a page that shows
+times. It writes "Times in Europe/Vilnius" as plain text when the zone around it
+is not the browser's, and nothing otherwise. The library puts it nowhere by
+itself; it names one zone, so keep it outside of a provider for another place.
+
+```tsx
+<TimeZoneNote />
+```
+
+In a detail view `formatExact` writes the zone with one time.
 
 A day without a time, written `2026-11-15`, is not an instant: in a zone it stays
-that day.
+that day, and it has no time of day, so `format="time"` writes a dash.
+
+A date and time written without `Z` or an offset, such as
+`2026-11-15T09:30:00`, is read in the zone of the browser, not in the zone of
+the page. Send instants with one.
 
 **Your own text** takes the formats from the hook:
 

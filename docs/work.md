@@ -106,8 +106,12 @@ const events = useQuery(eventsBetween(calendar.range))
 <Calendar {...options} calendar={calendar} events={events.data ?? none} onSelectEvent={open} onSelectSlot={create} />
 ```
 
+The calendar is in its `timeZone`, else in the
+[zone of the page](application.md#time-zone), else in the browser's.
+
 `useCalendar` holds the view and the date; both can be controlled, to keep them
-in the address. `Calendar` is a toolbar with one of the views. For another
+in the address. Without a date it shows today. When the server's zone arrives
+later, today is taken again in that zone, unless the calendar has been moved. `Calendar` is a toolbar with one of the views. For another
 arrangement use `CalendarToolbar`, `WeekView` (also for one day), `MonthView`,
 `AgendaView` and `MiniMonth` yourself.
 
