@@ -275,7 +275,7 @@ describe('RealtimeProvider inside AuthProvider', () => {
   })
 
   it('drops the data of the first user when another one signs in in the dialog, also where nothing renders again', async () => {
-    await start()
+    await start(undefined, () => Promise.resolve(session[1] as Me))
     session = [200, visitor]
     end()
     await pass(10_000)
