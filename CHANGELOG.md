@@ -9,6 +9,19 @@ below 1.0, a minor version can break things; such changes are marked.
 
 - The calendar views take less time with many all-day events, and `layoutBars`
   with many events in a row. Both place them as before.
+- `TimezoneSelect` and `timeZones()` list renamed zones under their current
+  names in every browser, such as `Asia/Kolkata` where Chromium has
+  `Asia/Calcutta`, and give that name when one is chosen. A value under the old
+  name shows as chosen and stays as it is until another zone is chosen. With a
+  list of your own, pass your value: `timeZones(value)`.
+
+### Fixed
+
+- A time zone is found by its current and its old name, such as Kathmandu and
+  Katmandu or Kyiv and Kiev, whichever the browser lists.
+- `TimeZoneNote`, `Timestamp` and `DateTimeInput` no longer take the browser's
+  own zone for another one when it goes by two names, and name a zone by its
+  current name.
 
 ## 0.3.0 (2026-12-27)
 

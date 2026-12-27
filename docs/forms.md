@@ -114,6 +114,43 @@ erases it. The input never claims to know the stored value.
 and `slotProps` change the look; `useCombobox` is the behaviour alone.
 `MultiSelect` takes the same options for several values.
 
+## Time zone names
+
+`TimezoneSelect` and `TimezoneField` list the zones the browser knows, under
+their current names. Browsers do not agree on these: Chromium has
+`Asia/Katmandu`, Firefox and WebKit have `Asia/Kathmandu`. Either name finds
+the zone, once. These are the renamed zones that a browser lists:
+
+| Old name | Current name |
+| --- | --- |
+| `Africa/Asmera` | `Africa/Asmara` |
+| `America/Buenos_Aires`, `Catamarca`, `Cordoba`, `Jujuy`, `Mendoza` | `America/Argentina/…` |
+| `America/Coral_Harbour` | `America/Atikokan` |
+| `America/Godthab` | `America/Nuuk` |
+| `America/Indianapolis` | `America/Indiana/Indianapolis` |
+| `America/Louisville` | `America/Kentucky/Louisville` |
+| `Asia/Calcutta` | `Asia/Kolkata` |
+| `Asia/Katmandu` | `Asia/Kathmandu` |
+| `Asia/Rangoon` | `Asia/Yangon` |
+| `Asia/Saigon` | `Asia/Ho_Chi_Minh` |
+| `Atlantic/Faeroe` | `Atlantic/Faroe` |
+| `Europe/Kiev` | `Europe/Kyiv` |
+| `Pacific/Enderbury` | `Pacific/Kanton` |
+| `Pacific/Ponape` | `Pacific/Pohnpei` |
+| `Pacific/Truk` | `Pacific/Chuuk` |
+
+- **The value of a zone you choose is its current name**, the same from every
+  browser. A current time zone database always knows it, while some systems
+  install the old names only as an extra, such as Debian's and Ubuntu's
+  `tzdata-legacy`. A browser too old to know a new name gives the old one.
+- **The value you have stays as it is**, under either name, until another zone
+  is chosen. Saving a form without a change does not rename it.
+- **Compare zones, not their names, on the server**: a stored value can have the
+  old name. A server whose database is older than a rename knows only the old
+  name: update its database.
+- `timeZones(value)` gives the same list for a `Combobox` or `MultiSelect` of
+  your own. Without the value, an old name does not show as chosen.
+
 ## Dates and times
 
 | Input | Value | Zone |
