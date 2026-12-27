@@ -146,8 +146,10 @@ those on now are shown first.
 touch screen) where the next one of its lane leaves the room. Else it ends where
 that one begins, down to a 3 px edge, which pushes the start of what follows by
 3 px at most. At the end of the range an event moves left for its width, into
-free room only. Events closer than that to each other cannot all be seen. Every one
-is still reached by keyboard, and its tooltip says what it is.
+free room only; several in the last few pixels are 1 px each. So thin an event
+cannot all be told apart, but every one is still reached by keyboard. Its text is
+in a tooltip: under the pointer, and on an event that the keyboard brings the
+focus to, until Escape.
 
 Watch your scale. [WCAG 2.5.8](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html)
 asks for pointer targets of 24 × 24 px. Events that touch do not meet its
@@ -158,10 +160,23 @@ Where shorter ones matter, offer the same on that page another way, such as a
 control that zooms, or a list such as `AgendaView` that opens the same event.
 
 **Name and class.** The name and tooltip of an event are made of its title, times,
-location and calendar. `label` replaces all of it: start it with the title and
-keep the other words that the box shows, in their order, so that people who speak
-to their device can say what they see. `className` styles the box of one event;
-`classNames.event` styles every one, and wins.
+location, calendar and status, as "Run, 09:00 – 10:30, Hall, Work, cancelled".
+`eventLabel` changes them. Its `own` is that text: keep it whole and add to it,
+so that people who speak to their device can still say what they see, and none
+loses the status.
+
+```tsx
+<TimelineView
+  label="Rooms"
+  rows={rooms}
+  events={bookings}
+  range={calendar.range}
+  eventLabel={(event, own) => (event.free ? `${own}, free to move` : own)}
+/>
+```
+
+`className` styles the box of one event; `classNames.event` styles every one, and
+wins.
 
 ## Activity feed
 

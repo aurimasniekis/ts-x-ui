@@ -21,13 +21,6 @@ export interface TimelineEvent extends CalendarEvent {
   row: string
   /** An address of the application. It makes the event a link: people can open it in a new tab and copy its address. */
   to?: string
-  /**
-   * The whole accessible name and tooltip, instead of the one made of the title,
-   * times and the rest. Write what the box shows into it, in the same order and
-   * starting with the title, so that people who speak to their device can say
-   * what they see.
-   */
-  label?: string
   /** Classes for the box of this event, such as for a kind of its own. */
   className?: string
 }
@@ -69,7 +62,8 @@ export const xOf = (t: number, range: TimeRange, hourWidth: number) => ((t - ran
 /**
  * The least an event is drawn at when the next one of its lane leaves it less
  * room: the width of its edge, so that it can be seen. The next one begins as
- * much later at most, and is never covered.
+ * much later at most, and its box never begins before this one ends. Screens
+ * draw whole pixels, so up to 1 px of an edge can still reach over the next.
  */
 export const SLIVER = 3
 
@@ -152,8 +146,8 @@ function showFirst(items: readonly Item[], lane: number[], { fit, first }: Shown
  * events share one when one ends no later than the other starts.
  *
  * An event is `minWidth` wide where its lane has the room, else it ends where
- * the next one begins. Nothing in a lane covers anything else. A lane with more
- * events than `SLIVER` px each can show still draws the last of them thinner.
+ * the next one begins. No box in a lane overlaps another. Where more events end
+ * a range than `SLIVER` px each can show, the last of them are 1 px each.
  */
 export function placeRow(items: readonly Item[], range: TimeRange, hourWidth: number, minWidth: number, shown?: Shown): TimelineRowLayout {
   const { from, to } = range
@@ -182,6 +176,18 @@ export function placeRow(items: readonly Item[], range: TimeRange, hourWidth: nu
     seen.set(item.id, nth + 1)
     return (lanes[lane[index]!] = { item, index, key: nth ? `${item.id}\n${nth}` : item.id, left, right, lane: lane[index]!, cutStart: item.startAt < from, cutEnd: item.endAt > to })
   })
+  // At the end of the range several can be left with almost no width. Each gets 1 px, and those before make room.
+  /** Where the next event of each lane begins, and whether it was moved for its 1 px. */
+  const next: { left: number; moved: boolean }[] = []
+  for (let i = spans.length - 1; i >= 0; i--) {
+    const s = spans[i]!
+    const after = next[s.lane]
+    s.right = Math.min(s.right, after?.left ?? width)
+    const thin = s.right - s.left
+    const moved = thin < 1 && (thin <= 0 || s.left >= width - SLIVER || !!after?.moved)
+    if (moved) s.left = Math.max(0, s.right - 1)
+    next[s.lane] = { left: s.left, moved }
+  }
   return { ...trackOf(spans), lanes: count }
 }
 

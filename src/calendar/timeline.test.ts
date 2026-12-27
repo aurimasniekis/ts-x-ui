@@ -231,6 +231,18 @@ describe('placement of many and of awkward events', () => {
     expect(placeRow(itemsOf(events, 'UTC'), day('2026-01-06'), hourWidth, minWidth).lanes).toBe(1)
   })
 
+  // Six of ten minutes before midnight, at 5 px an hour: less than 1 px each, and no room after them.
+  it('leaves none without width at the end of the range, and none over another', () => {
+    const events = Array.from({ length: 6 }, (_, i) => event(`${i}`, 23 + i / 6, 23 + (i + 1) / 6))
+    const { spans, lanes } = placeRow(itemsOf(events, 'UTC'), day('2026-01-06'), 5, 24)
+    expect(lanes).toBe(1)
+    for (const [n, s] of spans.entries()) {
+      expect(s.right - s.left).toBeGreaterThanOrEqual(1)
+      expect(s.left).toBeGreaterThanOrEqual(spans[n - 1]?.right ?? 0)
+      expect(s.right).toBeLessThanOrEqual(24 * 5)
+    }
+  })
+
   it('does not let events with the same id cover each other', () => {
     const row = place([event('a', 1, 3), event('a', 2, 4)])
     expect(row.spans.map((s) => s.lane)).toEqual([0, 1])

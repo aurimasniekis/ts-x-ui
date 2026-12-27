@@ -460,21 +460,112 @@ describe('customizing', () => {
 })
 
 describe('names and classes of an event', () => {
-  it('takes a label as the whole name and tooltip, and a class', () => {
-    view({ events: [event('a', 1, 1, { label: 'a at 1, 01:00 – 02:00, with a guest', className: 'kind-x' })] })
-    expect(get('a at 1')).toHaveAccessibleName('a at 1, 01:00 – 02:00, with a guest')
-    expect(get('a at 1')).toHaveAttribute('title', 'a at 1, 01:00 – 02:00, with a guest')
+  it('takes eventLabel for the name and tooltip, with the usual one to add to, and a class', () => {
+    view({ events: [event('a', 1, 1, { status: 'cancelled', className: 'kind-x' })], eventLabel: (e, own) => `${own}, for ${e.row}` })
+    const name = 'a at 1, 01:00 – 02:00, cancelled, for a'
+    expect(get('a at 1')).toHaveAccessibleName(name)
+    expect(get('a at 1')).toHaveAttribute('title', name)
     expect(get('a at 1')).toHaveClass('kind-x', 'absolute')
   })
 })
 
+describe('the text of an event', () => {
+  // jsdom does not tell how the focus arrived.
+  const arrives = (byKeyboard: boolean) => {
+    const real = Element.prototype.matches
+    vi.spyOn(Element.prototype, 'matches').mockImplementation(function (this: Element, selector) {
+      return selector === ':focus-visible' ? byKeyboard : real.call(this, selector)
+    })
+  }
+  afterEach(() => void vi.restoreAllMocks())
+  // Hidden too: with nothing laid out, its event counts as scrolled out of view.
+  const tooltip = () => screen.queryByRole('tooltip', { hidden: true })
+
+  it('is shown when the keyboard brings the focus, until Escape or the focus leaves', async () => {
+    arrives(true)
+    view()
+    await act(async () => get('a at 1').focus())
+    expect(tooltip()).toHaveTextContent('a at 1, 01:00 – 02:00')
+    await act(async () => void fireEvent.keyDown(get('a at 1'), { key: 'Escape' }))
+    expect(tooltip()).toBeNull()
+    expect(get('a at 1')).toHaveFocus()
+    await act(async () => get('a at 3').focus())
+    expect(tooltip()).toHaveTextContent('a at 3')
+    await act(async () => get('a at 3').blur())
+    expect(tooltip()).toBeNull()
+  })
+  it('is left to the browser after a click', async () => {
+    arrives(false)
+    view()
+    await act(async () => get('a at 1').focus())
+    expect(tooltip()).toBeNull()
+  })
+})
+
+describe('thin events and narrow views', () => {
+  it('draws the edge of an event under 6 px no wider than the event', () => {
+    // 4 px of room before the next one.
+    view({ events: [event('a', 1, 0.01, { title: 'thin' }), event('a', 1 + 4 / 120, 1)] })
+    expect(parseFloat(get('thin').style.width)).toBeCloseTo(4)
+    expect(get('thin').style.borderLeftWidth).toBe('3px')
+    expect(get('thin').style.borderRightWidth).toBe('0px')
+  })
+  it('widens narrow heads by the button for more, only when a row has one', () => {
+    Object.defineProperty(Element.prototype, 'clientWidth', { configurable: true, get: () => 390 })
+    const head = () => document.querySelector<HTMLElement>('[data-part=rowHead]')!.style.width
+    const { again } = view({ rowHeight: 34 })
+    expect(head()).toBe('96px')
+    again({ events: [event('a', 1), event('a', 1.5)] })
+    expect(head()).toBe('124px')
+  })
+})
+
 describe('rows of one height', () => {
+  const two = [event('a', 0, 0.75, { title: 'first' }), event('a', 0.25, 4, { title: 'on' })]
+  const height = () => screen.getAllByRole('listitem')[0]!.style.height
+  const later = () => act(async () => void vi.advanceTimersByTime(30 * 60_000))
+
   it('shows an event that is on now before others, also when that changes', () => {
-    view({ events: [event('a', 0, 0.75, { title: 'first' }), event('a', 0.25, 4, { title: 'on' })], rowHeight: 34 })
+    view({ events: two, rowHeight: 34 })
     expect([has('first'), has('on')]).toEqual([true, false])
     act(() => vi.advanceTimersByTime(30 * 60_000))
     expect([has('first'), has('on')]).toEqual([false, true])
     expect(screen.getByRole('button', { name: '+1 more in Room a' })).toBeInTheDocument()
   })
-
+  it('does not grow with time for an event that had the focus', async () => {
+    view({ events: two, rowHeight: 34 })
+    await act(async () => get('first').focus())
+    await act(async () => get('first').blur())
+    await later()
+    expect(height()).toBe('34px')
+    expect(has('first')).toBe(false)
+    expect(get('on')).toHaveAttribute('tabindex', '0')
+  })
+  it('grows with time for the event that has the focus, until the focus leaves', async () => {
+    view({ events: two, rowHeight: 34 })
+    await act(async () => get('first').focus())
+    await later()
+    expect(height()).not.toBe('34px')
+    expect(get('first')).toHaveFocus()
+    await act(async () => get('first').blur())
+    expect(height()).toBe('34px')
+  })
+  it('closes by "Less" also when pressing it takes the focus from the event', async () => {
+    view({ events: two, rowHeight: 34 })
+    await act(async () => get('first').focus())
+    await later()
+    const less = screen.getByRole('button', { name: 'Less of Room a' })
+    fireEvent.mouseDown(less)
+    await act(async () => less.focus())
+    fireEvent.click(less)
+    expect(height()).toBe('34px')
+  })
+  it('puts a shown event in the Tab order when none is in view', () => {
+    // Now the second is shown and the first, earlier by start, is not.
+    vi.setSystemTime(START + HOUR)
+    view({ events: two, rowHeight: 34 })
+    scrollTo(2000)
+    expect(get('on')).toHaveAttribute('tabindex', '0')
+    expect(has('first')).toBe(false)
+  })
 })

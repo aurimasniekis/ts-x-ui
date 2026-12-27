@@ -114,6 +114,32 @@ for (const [name, width, touch] of [['wide', 1280, false], ['narrow', 360, true]
   })
 }
 
+test('the keyboard gets the text of an event, also after a scroll, and a pointer none of it', async ({ page }) => {
+  await page.goto('/components/timeline-many')
+  const grid = machines(page)
+  const tip = page.locator('[data-radix-popper-content-wrapper]')
+  await grid.focus()
+  await page.keyboard.press('Tab')
+  const name = () => page.evaluate(() => document.activeElement!.getAttribute('aria-label')!)
+  await expect(tip).toContainText(await name())
+  await expect(tip).toBeVisible()
+  // The view scrolls to a row far below, and the text goes with it.
+  await page.keyboard.press('Control+End')
+  await expect(tip).toContainText(await name())
+  await expect(tip).toBeVisible()
+  await noViolations(page)
+  await page.keyboard.press('Escape')
+  await expect(tip).toHaveCount(0)
+  await expect(grid.locator('[data-part=event]:focus')).toHaveCount(1)
+  await page.keyboard.press('ArrowLeft')
+  await expect(tip).toBeVisible()
+  await grid.locator('[data-part=event]:focus').click()
+  await grid.focus()
+  await expect(tip).toHaveCount(0)
+  await grid.locator('[data-part=event]').first().click()
+  await expect(tip).toHaveCount(0)
+})
+
 test('an event opens in a new tab with a middle click, and here with a plain one', async ({ page, context }) => {
   await page.goto('/components/timeline')
   const event = rooms(page).getByRole('link', { name: /^Lunch/ })

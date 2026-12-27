@@ -1,5 +1,7 @@
 import * as React from 'react'
 import { flushSync } from 'react-dom'
+import { Tooltip as T } from 'radix-ui'
+import { TooltipBox } from '../components/tooltip-box.js'
 import { cn } from '../core/cn.js'
 import { useMediaQuery } from '../core/platform.js'
 import { composeRefs, useEvent } from '../hooks/index.js'
@@ -77,6 +79,12 @@ export interface TimelineViewProps extends Pick<CalendarOptions, 'timeZone' | 'h
   /** Replaces what is inside an event's box. */
   renderEvent?: (event: TimelineEvent, own: React.ReactNode) => React.ReactNode
   /**
+   * The accessible name and tooltip of an event. `own` is the usual one: title,
+   * times, location, calendar and status. Keep it whole and add to it, so that
+   * people who speak to their device can still say what they see.
+   */
+  eventLabel?: (event: TimelineEvent, own: string) => string
+  /**
    * Replaces what is inside the head of a row. It adds no height: a row is as
    * high as its lanes, or `rowHeight`, and what does not fit is cut off.
    */
@@ -114,7 +122,11 @@ interface Shared {
   onBlur: (e: React.FocusEvent<HTMLElement>) => void
   onHeadFocus: (e: React.FocusEvent<HTMLElement>, row: string) => void
   onHeadBlur: (e: React.FocusEvent<HTMLElement>) => void
+  onPressMore: (open: boolean) => void
+  /** A click on the button of a row that is open or not. */
   onMore: (row: string, open: boolean) => void
+  /** Closes the text of the event with the focus. */
+  onDismiss: () => void
   /** The one event in the Tab order. */
   stop: React.RefObject<HTMLElement | null>
 }
@@ -137,7 +149,7 @@ interface GridProps extends Omit<TimelineViewProps, keyof Customizable<never> | 
   part: PartRenderer<TimelineViewPart>
 }
 
-function Grid({ part, ref, maxHeight = '44rem', rows, events, range: given, rowHeight, showTime, onSelectEvent, selected, busy, renderEvent = plain, renderRowHead = plain, ...o }: GridProps) {
+function Grid({ part, ref, maxHeight = '44rem', rows, events, range: given, rowHeight, showTime, onSelectEvent, selected, busy, renderEvent = plain, renderRowHead = plain, eventLabel, ...o }: GridProps) {
   const root = React.useRef<HTMLDivElement>(null)
   const setRoot = React.useMemo(() => composeRefs(ref, root), [ref])
   const about = React.useId()
@@ -168,6 +180,10 @@ function Grid({ part, ref, maxHeight = '44rem', rows, events, range: given, rowH
   }, [placed, live, items, range, hourWidth, size.least, fit])
 
   const [active, setActive] = React.useState<Place>()
+  /** Whether that event still has the focus. */
+  const [held, setHeld] = React.useState(false)
+  /** The event that the keyboard brought the focus to, and whose text is shown. */
+  const [tip, setTip] = React.useState<Place>()
   const [opened, setOpened] = React.useState(NONE)
   /** The row whose head has the focus. */
   const [headRow, setHeadRow] = React.useState<string>()
@@ -177,7 +193,7 @@ function Grid({ part, ref, maxHeight = '44rem', rows, events, range: given, rowH
     return placed && { row, placed }
   }, [active, rows, layouts])
 
-  const openRow = current && rows[current.row]!.id
+  const openRow = held && current ? rows[current.row]!.id : undefined
   const openLane = current?.placed.lane ?? 0
   const sizes = React.useMemo(() => {
     const need = (r: TimelineRow, lines: number) => 12 + lines * 18 + (r.subtitle ? 16 : 0)
@@ -186,7 +202,7 @@ function Grid({ part, ref, maxHeight = '44rem', rows, events, range: given, rowH
       const grown = Math.max(Math.max(1, lanes) * size.lane + PAD, need(row, narrow ? 2 : 1))
       if (fixed === undefined) return { height: grown, lane: size.lane, lanes: Infinity, more: 0, open: false }
       const more = lanes > fit ? spans.filter((s) => s.lane >= fit).length : 0
-      // After a refetch the event with the focus can be among those that are not shown.
+      // A refetch or the clock can put the event with the focus among those that are not shown.
       const open = more > 0 && (opened.has(row.id) || (row.id === openRow && openLane >= fit))
       if (open) return { height: Math.max(grown, fixed), lane: size.lane, lanes: Infinity, more, open }
       return { height: fixed, lane: (fixed - PAD) / Math.max(1, Math.min(lanes, fit)), lanes: fit, more, open }
@@ -204,8 +220,8 @@ function Grid({ part, ref, maxHeight = '44rem', rows, events, range: given, rowH
     height: view.height - HEADER + STEP,
   }
   const { first, end } = rowsInView(tops, see.top, see.height)
-  // One event is in the Tab order: the last one that had the focus, else the first in view, else the nearest one.
-  const stopAt = current ?? firstStop(layouts, sizes, rowsInView(tops, see.top, see.height, 0), see)
+  // One event is in the Tab order: the last one that had the focus while it is shown, else the first in view, else the nearest one.
+  const stopAt = current && current.placed.lane < sizes[current.row]!.lanes ? current : firstStop(layouts, sizes, rowsInView(tops, see.top, see.height, 0), see)
   // Rows with the focus stay drawn while they are scrolled away.
   const away = [stopAt?.row ?? -1, headRow === undefined ? -1 : rows.findIndex((r) => r.id === headRow)].filter((i) => i >= 0 && (i < first || i >= end))
   const drawn = [...new Set([...Array.from({ length: end - first }, (_, n) => first + n), ...away])].sort((a, b) => a - b)
@@ -285,6 +301,8 @@ function Grid({ part, ref, maxHeight = '44rem', rows, events, range: given, rowH
     if (focused.current && (!document.activeElement || document.activeElement === document.body)) root.current?.focus({ preventScroll: true })
     focused.current = undefined
     setActive(undefined)
+    setHeld(false)
+    setTip(undefined)
   }, [lost, root])
 
   // So does the head of a row that is removed, by a filter for example.
@@ -370,14 +388,21 @@ function Grid({ part, ref, maxHeight = '44rem', rows, events, range: given, rowH
     focused.current = e.currentTarget
     time.current = undefined
     if (active?.row !== place.row || active.key !== place.key) setActive(place)
+    setHeld(true)
+    // Not after a click or a tap: a pointer has the tooltip of the browser.
+    setTip(e.currentTarget.matches(':focus-visible') ? place : undefined)
   })
   const onBlur = useEvent((e: React.FocusEvent<HTMLElement>) => {
     const el = e.currentTarget
     // Some browsers also tell when the element is taken away. That is not leaving it.
     queueMicrotask(() => {
-      if (el.isConnected && focused.current === el && document.activeElement !== el) focused.current = undefined
+      if (!el.isConnected || focused.current !== el || document.activeElement === el) return
+      focused.current = undefined
+      setHeld(false)
+      setTip(undefined)
     })
   })
+  const onDismiss = useEvent(() => setTip(undefined))
   /** What had the focus last in the head of a row, also in a menu it opened elsewhere in the page. */
   const headFocused = React.useRef<HTMLElement>(undefined)
   const onHeadFocus = useEvent((e: React.FocusEvent<HTMLElement>, row: string) => {
@@ -402,7 +427,14 @@ function Grid({ part, ref, maxHeight = '44rem', rows, events, range: given, rowH
     }
     onSelectEvent?.(event)
   })
-  const onMore = useEvent((row: string, open: boolean) => {
+  /** Whether the row was open when its button was pressed. Taking the focus from an event can close it before the click. */
+  const pressed = React.useRef<boolean>(undefined)
+  const onPressMore = useEvent((open: boolean) => {
+    pressed.current = open
+  })
+  const onMore = useEvent((row: string, shown: boolean) => {
+    const open = !(pressed.current ?? shown)
+    pressed.current = undefined
     // An event with the focus would open the row again.
     if (!open && active?.row === row) setActive(undefined)
     setOpened((all) => {
@@ -428,13 +460,16 @@ function Grid({ part, ref, maxHeight = '44rem', rows, events, range: given, rowH
     const several = severalDays(range, timeZone)
     return (item: Item) => {
       let label = made.get(item)
-      if (label === undefined) made.set(item, (label = (item.event as TimelineEvent).label || timelineLabel(item, prefs, several, timesOf(item))))
+      if (label === undefined) {
+        const own = timelineLabel(item, prefs, several, timesOf(item))
+        made.set(item, (label = eventLabel ? eventLabel(item.event as TimelineEvent, own) : own))
+      }
       return label
     }
-  }, [range, timeZone, prefs, timesOf])
+  }, [range, timeZone, prefs, timesOf, eventLabel])
   const shared = React.useMemo<Shared>(
-    () => ({ part, labelOf, timesOf, renderEvent, renderRowHead, onClick, onKeyDown, onFocus, onBlur, onHeadFocus, onHeadBlur, onMore, stop }),
-    [part, labelOf, timesOf, renderEvent, renderRowHead, onClick, onKeyDown, onFocus, onBlur, onHeadFocus, onHeadBlur, onMore],
+    () => ({ part, labelOf, timesOf, renderEvent, renderRowHead, onClick, onKeyDown, onFocus, onBlur, onHeadFocus, onHeadBlur, onPressMore, onMore, onDismiss, stop }),
+    [part, labelOf, timesOf, renderEvent, renderRowHead, onClick, onKeyDown, onFocus, onBlur, onHeadFocus, onHeadBlur, onPressMore, onMore, onDismiss],
   )
 
   const ticks = React.useMemo(() => timelineTicks(range, hourWidth, prefs), [range, hourWidth, prefs])
@@ -503,7 +538,7 @@ function Grid({ part, ref, maxHeight = '44rem', rows, events, range: given, rowH
             {drawn.map((i) => {
               const row = rows[i]!
               const pinned = stopAt?.row === i ? stopAt.placed : undefined
-              return <Row key={row.id} row={row} index={i} count={rows.length} layout={layouts[i]!} size={sizes[i]!} top={tops[i]!} left={see.left} width={see.width} head={head} pinned={pinned} selected={selected} shared={shared} />
+              return <Row key={row.id} row={row} index={i} count={rows.length} layout={layouts[i]!} size={sizes[i]!} top={tops[i]!} left={see.left} width={see.width} head={head} pinned={pinned} tip={tip?.row === row.id ? tip.key : undefined} selected={selected} shared={shared} />
             })}
           </div>
         )}
@@ -616,12 +651,14 @@ interface RowProps {
   head: number
   /** Drawn also while it is not in view, and in the Tab order. */
   pinned?: PlacedEvent
+  /** The key of the event whose text is shown. */
+  tip?: string
   selected?: string
   shared: Shared
 }
 
-const Row = React.memo(function Row({ row, index, count: all, layout, size, top, left, width, head, pinned, selected, shared }: RowProps) {
-  const { part, renderRowHead, onHeadFocus, onHeadBlur, onMore } = shared
+const Row = React.memo(function Row({ row, index, count: all, layout, size, top, left, width, head, pinned, tip, selected, shared }: RowProps) {
+  const { part, renderRowHead, onHeadFocus, onHeadBlur, onPressMore, onMore } = shared
   const { height, more, open } = size
   const events = inView(layout, left, width).filter((s) => s.lane < size.lanes)
   // At its place in the order, so that React does not move the element with the focus.
@@ -658,7 +695,8 @@ const Row = React.memo(function Row({ row, index, count: all, layout, size, top,
             type: 'button',
             'aria-expanded': open,
             'aria-label': open ? `Less of ${row.title}` : `+${more} more in ${row.title}`,
-            onClick: () => onMore(row.id, !open),
+            onMouseDown: () => onPressMore(open),
+            onClick: () => onMore(row.id, open),
             className: 'tabular relative inline-flex h-6 min-w-6 shrink-0 items-center justify-center rounded-sm bg-surface-hover px-1 text-[11.5px] text-secondary -outline-offset-1 hover:text-primary pointer-coarse:h-11 pointer-coarse:min-w-11',
           },
           open ? 'Less' : `+${more}`,
@@ -667,7 +705,7 @@ const Row = React.memo(function Row({ row, index, count: all, layout, size, top,
     <div key="track" role="group" aria-label={`${row.title}, ${count(layout.spans.length, 'event')}`} className={cn('relative min-w-0 flex-1', line)}>
       {layout.spans.length === 0 && row.empty !== undefined && part('empty', 'div', { className: 'sticky inline-flex h-full max-w-full items-center px-3 text-[12.5px] text-muted', style: { left: head } }, row.empty)}
       {events.map((s) => (
-        <Event key={s.key} row={row.id} placed={s} top={PAD / 2 + s.lane * size.lane + GAP / 2} height={size.lane - GAP} head={head} stop={s === pinned} selected={s.item.id === selected} shared={shared} />
+        <Event key={s.key} row={row.id} placed={s} top={PAD / 2 + s.lane * size.lane + GAP / 2} height={size.lane - GAP} head={head} stop={s === pinned} tip={s.key === tip} selected={s.item.id === selected} shared={shared} />
       ))}
     </div>,
   )
@@ -680,19 +718,20 @@ interface EventProps {
   height: number
   head: number
   stop: boolean
+  tip: boolean
   selected: boolean
   shared: Shared
 }
 
-const Event = React.memo(function Event({ row, placed, top, height, head, stop, selected, shared }: EventProps) {
-  const { part, labelOf, timesOf, renderEvent, onClick, onKeyDown, onFocus, onBlur } = shared
+const Event = React.memo(function Event({ row, placed, top, height, head, stop, tip, selected, shared }: EventProps) {
+  const { part, labelOf, timesOf, renderEvent, onClick, onKeyDown, onFocus, onBlur, onDismiss } = shared
   const { item, left, right, cutStart, cutEnd } = placed
   const event = item.event as TimelineEvent
   const width = right - left
   const label = labelOf(item)
   const at = { row, key: placed.key }
   const link = event.to !== undefined
-  return part(
+  const box = part(
     'event',
     link ? NavLink : 'button',
     {
@@ -715,6 +754,25 @@ const Event = React.memo(function Event({ row, placed, top, height, head, stop, 
     <span key="in" className={cn('block max-w-full min-w-0', width > SHORT && 'sticky')} style={width > SHORT ? { left: head + 8 } : undefined}>
       {renderEvent(event, <Text item={item} width={width} height={height} times={timesOf(item)} />)}
     </span>,
+  )
+  return (
+    <>
+      {box}
+      {/* Beside the event and not around it, so that the element with the focus stays. */}
+      {tip && (
+        <T.Provider>
+          <T.Root open>
+            <T.Trigger asChild>
+              <span aria-hidden="true" className="pointer-events-none absolute" style={{ left, top, width, height }} />
+            </T.Trigger>
+            {/* Also where the pointer is coarse: only a keyboard opens it. */}
+            <TooltipBox side="top" hideWhenDetached className="pointer-coarse:flex" onEscapeKeyDown={onDismiss}>
+              {label}
+            </TooltipBox>
+          </T.Root>
+        </T.Provider>
+      )}
+    </>
   )
 })
 

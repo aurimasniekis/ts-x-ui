@@ -24,7 +24,7 @@ export function bookings(): TimelineEvent[] {
     book('harbour', 12.5, 2, 'Design review', 'Work'),
     book('harbour', 13, 1, 'Supplier call', 'Work', { status: 'proposed' }),
     // Short ones, one after the other: they share a lane, each as wide as its time.
-    book('lighthouse', 9, 0.1, 'Keys', 'Work', { label: 'Keys, 09:00 – 09:06, at the front desk' }),
+    book('lighthouse', 9, 0.1, 'Keys', 'Work'),
     book('lighthouse', 9.1, 0.1, 'Door check', 'Work'),
     book('lighthouse', 9.2, 0.75, 'Briefing', 'Work', { className: 'font-semibold' }),
     book('lighthouse', 11, 0.25, 'Stand-up', 'Work'),
