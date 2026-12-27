@@ -163,3 +163,66 @@ test('an application can turn it off', async ({ page, browserName }) => {
   await page.evaluate(() => window.scrollTo(0, 400))
   expect((await page.locator('[data-part=sidebar]').boundingBox())!.y).toBe(0)
 })
+
+/** Starts recording where the centred content is, in every animation frame, until it is stopped. */
+const recordFrames = (page: Page) =>
+  page.evaluate(() => {
+    const xs: number[] = []
+    let on = true
+    const frame = () => {
+      xs.push(document.querySelector('[data-testid=centred]')?.getBoundingClientRect().x ?? NaN)
+      if (on) requestAnimationFrame(frame)
+    }
+    requestAnimationFrame(frame)
+    Object.assign(window, {
+      stopRecording: () => {
+        on = false
+        return xs
+      },
+    })
+  })
+
+const stopRecording = (page: Page) => page.evaluate(() => (window as unknown as { stopRecording(): number[] }).stopRecording())
+
+test('with reduced motion, centred content keeps its place in every frame while a dialog opens and closes', async ({ page, browserName }) => {
+  // Every engine moved centred content for a frame while a scrollbar took room.
+  for (const show of ['short', 'long']) {
+    await open(page, `/screens/frame?show=${show}`, browserName)
+    expect(await room(page), 'the scrollbar takes room').toBeGreaterThan(0)
+    await recordFrames(page)
+    await page.getByRole('button', { name: 'Dialog', exact: true }).click()
+    await expect(page.getByRole('dialog')).toBeVisible()
+    await expect(page.locator('body')).toHaveAttribute('data-scroll-locked')
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('dialog')).toBeHidden()
+    await expect(page.locator('body')).not.toHaveAttribute('data-scroll-locked')
+    // A few frames after the dialog has gone.
+    await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
+    const xs = await stopRecording(page)
+    expect(xs.length, 'frames recorded').toBeGreaterThan(5)
+    expect(xs.filter((x) => x !== xs[0]), `frames in which the centred content of the ${show} page moved`).toEqual([])
+  }
+})
+
+test('with reduced motion, every overlay opens, closes and leaves the page as it was', async ({ page, browserName }) => {
+  await open(page, '/screens/frame?show=long', browserName)
+  const before = await measure(page)
+  for (const [name, role] of [['Dialog', 'dialog'], ['Drawer', 'dialog'], ['Menu', 'menu']] as const) {
+    await page.getByRole('button', { name, exact: true }).click()
+    await expect(page.getByRole(role)).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole(role)).toBeHidden()
+  }
+  await page.getByRole('button', { name: 'Tooltip', exact: true }).hover()
+  await expect(page.getByRole('tooltip')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('tooltip')).toBeHidden()
+  await page.getByRole('button', { name: 'Toast', exact: true }).click()
+  const toast = page.locator('[data-sonner-toast]')
+  await expect(toast).toBeVisible()
+  await toast.locator('[data-close-button]').click()
+  await expect(toast).toBeHidden()
+  await expect(page.locator('body')).not.toHaveAttribute('data-scroll-locked')
+  expect(await room(page), 'the scrollbar is back').toBeGreaterThan(0)
+  expect(await measure(page)).toEqual(before)
+})
