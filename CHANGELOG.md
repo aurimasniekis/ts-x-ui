@@ -5,6 +5,26 @@ below 1.0, a minor version can break things; such changes are marked.
 
 ## Unreleased
 
+- Fixed: when another user was signed in after a refetch of the session, parts
+  of what the first user had loaded could stay. `AuthProvider` now drops it
+  however the new user is found out.
+- Fixed: an open dialog or a half-filled form of the first user could stay under
+  the second. **`AuthGuard` now builds its page anew for another user.**
+- Fixed: a password question that was still open when another user signed in
+  is now cancelled, and its change is not repeated. `Reauth` has a `cancel()`
+  for this.
+- Fixed: a question of `useConfirm` and toasts stayed for the next user. The
+  question is now answered with no and the toasts are taken away.
+- Fixed: a refetch of the session that found nobody, for example after going
+  offline and online, led to the sign-in page and lost what was typed. The page
+  of an `AuthGuard` now stays behind "Your session has ended". **A session
+  that an application ends itself, not through `useAuth().signOut()`, now
+  opens that dialog too.** To keep going to the sign-in page, set
+  `expiredDialog={null}`: an ended session then leads there, also after a
+  refused request.
+- **The "session has ended" dialog is now shown only over a page of
+  `AuthGuard`.** Elsewhere, as on a public page, the user becomes signed out.
+  An application with a guard of its own no longer gets the dialog.
 - Fixed: the breadcrumbs of a page and the back link of `Page.Header` no
   longer mark the parent page as the current page. Only the crumb of the page
   itself has `aria-current`.

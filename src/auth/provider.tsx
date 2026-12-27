@@ -7,7 +7,8 @@ import { ErrorState } from '../components/feedback.js'
 import { Center } from '../components/layout.js'
 import { Spinner } from '../components/spinner.js'
 import { ServerTimeZone } from '../components/time-zone.js'
-import { announce } from '../core/announce.js'
+import { announce, dismiss } from '../core/announce.js'
+import { withdrawQuestions } from '../core/withdraw.js'
 import { useNavigation } from '../navigation/adapter.js'
 import { AppInfoProvider, useAppInfo } from '../navigation/app-info.js'
 import { AccessProvider, usePermissions, type Access, type Requirement } from '../permissions/index.js'
@@ -15,6 +16,7 @@ import { clearUserData, goxAuth, serverInfoQuery, sessionQuery, signInHref, step
 import { AuthContext, useAuth, type Auth, type AuthStatus } from './context.js'
 import { ReauthDialog, SessionExpiredDialog } from './dialogs.js'
 import { sessionFollowers } from './follow.js'
+import { PageSessionContext } from './page.js'
 import { createReauth } from './reauth.js'
 
 export interface AuthProviderProps {
@@ -44,12 +46,63 @@ export function AuthProvider({ children, adapter: own, features, loginPath = '/s
   const qc = useQueryClient()
   const { navigate } = useNavigation()
   const session = useQuery(sessionQuery(adapter))
-  const me = session.data
+  const [left, setLeft] = React.useState(false)
+  // How many guards show their page. Without one, or without a dialog, there is nothing to hold.
+  const [guards, setGuards] = React.useState(0)
+  const show = React.useCallback(() => {
+    setGuards((n) => n + 1)
+    return () => setGuards((n) => n - 1)
+  }, [])
+  const holds = expiredDialog !== null && guards > 0
+  // A refetch may find nobody: the session ran out, or somebody signed out elsewhere. A guard's
+  // page stays as it was, behind the dialog, until somebody signs in or this user signs out.
+  const [kept, setKept] = React.useState<Me>()
+  const found = session.data
+  const complete = found !== undefined && stepFor(found) === 'done'
+  const last = left || !holds ? undefined : complete ? found : found?.authenticated ? undefined : kept
+  if (last !== kept) setKept(last)
+  const held = !complete && last !== undefined
+  const me = held ? last : found
   const signedIn = me?.authenticated === true && !me.limited
   const info = useQuery({ ...serverInfoQuery(adapter), enabled: signedIn && !!adapter.info })
   const [expired, setExpired] = React.useState(false)
-  const [left, setLeft] = React.useState(false)
   const reauth = React.useMemo(() => createReauth(adapter.reauthKind), [adapter])
+  const ended = (held || (expired && holds)) && signedIn
+  // Whose data is loaded.
+  const owner = React.useRef<string>(undefined)
+
+  // However the session arrives, an answer or a fetch of the application's, somebody else may be in it.
+  React.useEffect(() => {
+    const key = sessionQuery(adapter).queryKey
+    let seen = qc.getQueryData(key)
+    const follow = (next: Me) => {
+      const before = owner.current
+      const nobody = seen !== undefined && !seen.authenticated
+      const done = stepFor(next) === 'done'
+      seen = next
+      if (done) owner.current = next.user?.id
+      if (next.authenticated) setLeft(false)
+      if (!before || !next.user) return
+      if (next.user.id !== before) {
+        // Nothing of the user before may stay, also not on screen or in a question still open.
+        reauth.cancel()
+        withdrawQuestions()
+        dismiss()
+        if (done) {
+          setExpired(false)
+          void qc.resetQueries({ predicate: (q) => q.queryKey[0] !== 'session' && q.queryKey[0] !== 'setup' })
+        } else clearUserData(qc)
+      } else if (done && nobody) {
+        setExpired(false)
+        // What was refused in between is asked again.
+        void qc.invalidateQueries({ predicate: (q) => q.queryKey[0] !== 'session' })
+      }
+    }
+    if (seen) follow(seen)
+    return qc.getQueryCache().subscribe((e) => {
+      if (e.type === 'updated' && e.action.type === 'success' && e.query.queryKey[0] === 'session') follow(e.query.state.data as Me)
+    })
+  }, [qc, adapter, reauth])
 
   // Any request may be the one that finds out that the session is over.
   React.useEffect(() => {
@@ -62,19 +115,33 @@ export function AuthProvider({ children, adapter: own, features, loginPath = '/s
     return () => stop.forEach((s) => s())
   }, [qc, adapter, signedIn])
 
+  // A request was refused where no dialog is shown: ask who is there, so that the guard or
+  // the page goes on from the answer.
+  React.useEffect(() => {
+    if (!expired || holds || !signedIn) return
+    // When the question fails, expired stays: it is not asked again and again.
+    void qc.invalidateQueries({ queryKey: ['session'] }, { cancelRefetch: false, throwOnError: true }).then(
+      () => setExpired(false),
+      () => {},
+    )
+  }, [expired, holds, signedIn, qc])
+
+  // Nobody is signed in and no page is held: what was asked has nobody to answer it.
+  const gone = found !== undefined && !found.authenticated && !held
+  React.useEffect(() => {
+    if (!gone || left || !owner.current) return
+    reauth.cancel()
+    withdrawQuestions()
+  }, [gone, left, reauth])
+
   const store = React.useCallback(
     (next: Me) => {
-      const before = qc.getQueryData(sessionQuery(adapter).queryKey)
-      // Somebody else signed in: nothing of the user before may stay, also not on screen.
-      if (before?.user && next.user && before.user.id !== next.user.id) {
-        if (stepFor(next) === 'done') void qc.resetQueries({ predicate: (q) => q.queryKey[0] !== 'session' && q.queryKey[0] !== 'setup' })
-        else clearUserData(qc)
-      }
+      // An answer still on its way was asked before this one, and may say nobody.
+      if (next.authenticated) void qc.cancelQueries({ queryKey: ['session'] })
       storeSession(qc, next)
-      if (next.authenticated) setLeft(false)
       if (next.authenticated && !next.limited) setExpired(false)
     },
-    [qc, adapter],
+    [qc],
   )
 
   // For the change feed, whose stream may be the first to notice.
@@ -82,7 +149,8 @@ export function AuthProvider({ children, adapter: own, features, loginPath = '/s
     const shown = () => qc.getQueryData(sessionQuery(adapter).queryKey)
     const follower = {
       check: async () => {
-        const before = shown()?.user?.id
+        const was = shown()
+        const before = owner.current
         let now: Me
         try {
           now = await adapter.me()
@@ -91,8 +159,8 @@ export function AuthProvider({ children, adapter: own, features, loginPath = '/s
           throw e
         }
         if (stepFor(now) !== 'done') return false
-        // Unless this tab changed users while the answer was on its way.
-        if (before && now.user && now.user.id !== before && shown()?.user?.id === before) store(now)
+        // Unless the session here changed while the answer was on its way.
+        if (before && now.user && shown() === was && (now.user.id !== before || was?.user?.id !== before)) store(now)
         return true
       },
       end: () => {
@@ -106,7 +174,7 @@ export function AuthProvider({ children, adapter: own, features, loginPath = '/s
 
   // Somebody may have signed in in another tab while the dialog was open.
   React.useEffect(() => {
-    if (!expired || !signedIn) return
+    if (!ended) return
     let asking = false
     let over = false
     const look = () => {
@@ -131,7 +199,7 @@ export function AuthProvider({ children, adapter: own, features, loginPath = '/s
       window.removeEventListener('focus', look)
       document.removeEventListener('visibilitychange', look)
     }
-  }, [expired, signedIn, adapter, store, qc])
+  }, [ended, adapter, store, qc])
 
   const signOut = React.useCallback(async () => {
     try {
@@ -142,6 +210,7 @@ export function AuthProvider({ children, adapter: own, features, loginPath = '/s
         return
       }
     }
+    reauth.cancel()
     setLeft(true)
     setExpired(false)
     const now = qc.getQueryData(sessionQuery(adapter).queryKey)
@@ -150,7 +219,9 @@ export function AuthProvider({ children, adapter: own, features, loginPath = '/s
     clearUserData(qc)
     // Visitors have a CSRF token too, and a sign-in needs it.
     await qc.invalidateQueries({ queryKey: ['session'] })
-  }, [adapter, qc, navigate, loginPath])
+  }, [adapter, qc, navigate, loginPath, reauth])
+
+  const page = React.useMemo(() => ({ held, show }), [held, show])
 
   const { refetch } = session
   const status: AuthStatus = !me ? (session.isError ? 'error' : 'loading') : signedIn ? 'signed-in' : me.authenticated ? 'second-factor' : 'signed-out'
@@ -165,12 +236,12 @@ export function AuthProvider({ children, adapter: own, features, loginPath = '/s
       retry: () => void refetch(),
       store,
       signOut,
-      expired: expired && signedIn,
+      expired: ended,
       signInHref: (next) => signInHref(left ? undefined : (next ?? window.location.pathname + window.location.search + window.location.hash), loginPath),
       loginPath,
       reauth,
     }),
-    [adapter, status, me, info.data, info.isPending, session.error, refetch, store, signOut, expired, signedIn, left, loginPath, reauth],
+    [adapter, status, me, info.data, info.isPending, session.error, refetch, store, signOut, ended, left, loginPath, reauth],
   )
   // An installation may have a name of its own.
   const given = useAppInfo()
@@ -179,6 +250,7 @@ export function AuthProvider({ children, adapter: own, features, loginPath = '/s
   const access = React.useMemo<Access | undefined>(() => (signedIn ? { grants: me?.permissions ?? [], features: { ...info.data?.features, ...features } } : undefined), [signedIn, me, info.data, features])
   return (
     <AuthContext.Provider value={value}>
+      <PageSessionContext.Provider value={page}>
       <AccessProvider value={access}>
         <MutationGuardContext.Provider value={reauth.guard}>
           <AppInfoProvider app={app}>
@@ -190,6 +262,7 @@ export function AuthProvider({ children, adapter: own, features, loginPath = '/s
           </AppInfoProvider>
         </MutationGuardContext.Provider>
       </AccessProvider>
+      </PageSessionContext.Provider>
     </AuthContext.Provider>
   )
 }
@@ -209,6 +282,9 @@ export function AuthGuard({ children, fallback, forbidden, ...requirement }: Aut
   const { meets } = usePermissions()
   const away = auth.status === 'signed-out' || auth.status === 'second-factor'
   const href = away ? auth.signInHref() : undefined
+  const { show } = React.useContext(PageSessionContext)
+  const shown = auth.status === 'signed-in'
+  React.useEffect(() => (shown ? show() : undefined), [shown, show])
   React.useEffect(() => {
     if (href) navigate(href, { replace: true })
   }, [href, navigate])
@@ -229,5 +305,6 @@ export function AuthGuard({ children, fallback, forbidden, ...requirement }: Aut
       </>
     )
   if (!meets(requirement)) return <>{forbidden ?? <ErrorState title="You may not see this page" />}</>
-  return <>{children}</>
+  // Another user starts afresh: no open dialog, no draft of the one before.
+  return <React.Fragment key={auth.me?.user?.id}>{children}</React.Fragment>
 }

@@ -16,15 +16,21 @@ export interface Reauth {
   store: Store<ReauthRequest | null>
   /** Runs a request. When the server wants a recent sign-in, asks for the password and, if that is not enough, for the second factor, then repeats it. */
   guard: MutationGuard
+  /** Gives up what is being asked, and repeats nothing that was started until now: somebody else is here. */
+  cancel: () => void
 }
 
 /** createReauth makes the guard of a provider. `kindOf` says why a request was refused. */
 export function createReauth(kindOf: (error: unknown) => ReauthKind | undefined): Reauth {
   const store = new Store<ReauthRequest | null>(null)
+  let turn = 0
   const ask = (kind: ReauthKind) =>
     new Promise<boolean>((resolve) => {
       const before = store.state
+      let settled = false
       const settle = (ok: boolean) => {
+        if (settled) return // cancelled, and then answered after all
+        settled = true
         store.setState(() => null)
         before?.settle(ok) // asked twice at the same time: one answer serves both
         resolve(ok)
@@ -33,13 +39,19 @@ export function createReauth(kindOf: (error: unknown) => ReauthKind | undefined)
     })
   return {
     store,
+    cancel: () => {
+      turn++
+      store.state?.settle(false)
+    },
     guard: async (run) => {
+      const mine = turn
       for (let asked = 0; ; asked++) {
         try {
           return await run()
         } catch (e) {
           const kind = kindOf(e)
-          if (!kind || asked === 2 || !(await ask(kind))) throw e
+          // Asked again after the answer: it may have been cancelled meanwhile.
+          if (!kind || asked === 2 || mine !== turn || !(await ask(kind)) || mine !== turn) throw e
         }
       }
     },

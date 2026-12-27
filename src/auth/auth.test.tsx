@@ -178,7 +178,7 @@ describe('a recent sign-in', () => {
 
   it('asks to sign in again when the session ended, in place', async () => {
     let over = true
-    const { user, navigate } = setup(<Danger />, {
+    const { user, navigate } = setup(<AuthGuard><Danger /></AuthGuard>, {
       ...routes(),
       'POST /danger': () => (over ? problem(401, 'unauthenticated', 'Sign in') : [200, { ok: true }]),
       'POST /auth/login': () => {
