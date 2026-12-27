@@ -11,12 +11,15 @@ below 1.0, a minor version can break things; such changes are marked.
   machines, with time from left to right. Only the rows, events and hours in view
   are in the page, for thousands of events, and the keyboard reaches all of them.
   An event with `to` is a link. Overlapping events make a row grow, or with
-  `rowHeight` share it. A row without events can say so with `empty`.
+  `rowHeight` share it. A row without events can say so with `empty`. When
+  `range` changes, the time at the left edge stays there if the new range has it.
 
 ### Fixed
 
 - With TanStack Router, an `aria-current` you set on a `NavLink` stays on a link
   to the current page, as it does without a router.
+- In high contrast (forced colours), `WeekView` shows the line for now and the
+  selected event again, and events of `WeekView` and `MonthView` have edges.
 
 ### Changed
 

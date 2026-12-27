@@ -160,6 +160,21 @@ describe('the keyboard', () => {
     expect(el).toHaveFocus()
     expect(screen.getAllByRole('listitem')[0]).toHaveAttribute('aria-posinset', '2')
   })
+  it.each([
+    ['the button for more', /^\+1 more in Room 3$/, {}],
+    ['a link of renderRowHead', /^About Room 3$/, { renderRowHead: (r: TimelineRow) => <a href="#about">About {r.title}</a> }],
+  ] as [string, RegExp, Partial<TimelineViewProps>][])('keeps %s with the focus while its row is scrolled away', async (_, name, props) => {
+    view({ rows: many, events: [...crowd, event('3', 0.1, 1)], rowHeight: 40, ...props })
+    const el = screen.getByRole(props.renderRowHead ? 'link' : 'button', { name })
+    act(() => el.focus())
+    scrollTo(0, 3000)
+    expect(el).toHaveFocus()
+    expect(screen.getAllByRole('listitem')[0]).toHaveAttribute('aria-posinset', '3')
+    // Once the focus is elsewhere, the row goes.
+    await act(async () => el.blur())
+    scrollTo(0, 3100)
+    expect(el).not.toBeInTheDocument()
+  })
   it('always leaves an event to tab to, also where none is in view', () => {
     view({ rows: many, events: [event('1', 1)] })
     scrollTo(1500, 3000)
@@ -301,13 +316,54 @@ describe('the position', () => {
     again({ range: next })
     expect(region().scrollLeft).toBe(0)
   })
-  it('starts at a given time, and again for another object with the same', () => {
+  it('starts at a given time, and goes to another one', () => {
     const { again } = view({ showTime: new Date(START + 12 * HOUR) })
-    const at = region().scrollLeft
-    expect(at).toBe(left(12))
-    scrollTo(300)
-    again({ showTime: new Date(START + 12 * HOUR) })
+    expect(region().scrollLeft).toBe(left(12))
+    again({ showTime: new Date(START + 6 * HOUR) })
+    expect(region().scrollLeft).toBe(left(6))
+  })
+  const moved = (by: number, end = by) => ({ from: new Date(START + by), to: new Date(START + 48 * HOUR + end) })
+  it.each([
+    ['moves by a minute', moved(HOUR / 60), 3000 - 2],
+    ['gets a later end', moved(0, HOUR), 3000],
+  ])('keeps the time at the left edge when the range %s', (_, to, at) => {
+    const { again } = view({ range: moved(0) })
+    scrollTo(3000)
+    again({ range: to })
     expect(region().scrollLeft).toBe(at)
+  })
+  it('keeps the time at the left edge from a day to its week', () => {
+    const day = (d: number) => new Date(START + d * 24 * HOUR)
+    // A Thursday of a later week, at 10:00.
+    const { again } = view({ range: { from: day(9), to: day(10) } })
+    scrollTo(10 * 120)
+    again({ range: { from: day(6), to: day(13) }, hourWidth: 40 })
+    expect(region().scrollLeft).toBe((3 * 24 + 10) * 40)
+  })
+  it('starts another day at its beginning', () => {
+    const { again } = view()
+    scrollTo(1200)
+    again({ range: next })
+    expect(region().scrollLeft).toBe(0)
+  })
+  it('does not drift with a range that moves often, in a browser that keeps whole pixels', () => {
+    const { again } = view({ range: moved(0), hourWidth: 40 })
+    let x = 0
+    Object.defineProperty(region(), 'scrollLeft', { configurable: true, get: () => x, set: (v: number) => (x = Math.floor(v)) })
+    scrollTo(1000)
+    // A minute is two thirds of a pixel.
+    for (let n = 1; n <= 60; n++) again({ range: moved((n * HOUR) / 60) })
+    expect(x).toBe(1000 - 40)
+  })
+  it('does not scroll again for showTime written inline', () => {
+    const { again } = view({ showTime: new Date(START + 12 * HOUR) })
+    scrollTo(300)
+    again({ showTime: new Date(START + 12 * HOUR), events: [...some] })
+    expect(region().scrollLeft).toBe(300)
+    again({ showTime: new Date(START + 12 * HOUR), range: { from: range.from, to: next.to } })
+    expect(region().scrollLeft).toBe(300)
+    again({ showTime: new Date(START + 13 * HOUR) })
+    expect(region().scrollLeft).toBe(left(13))
   })
   it('stays where people scrolled while other props change', () => {
     const showTime = new Date(START + 12 * HOUR)

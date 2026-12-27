@@ -7,7 +7,7 @@ import { NavLink } from '../navigation/adapter.js'
 import { splitParts, useComponentProps, useParts, type Customizable, type PartRenderer } from '../theme/parts.js'
 import { DAY_MINUTES, rangeTitle, shortDate, timelineLabel, timelineTimes, zoneLabel, type CalendarOptions, type Item, type Prefs } from './model.js'
 import { eventClass, eventStyle, EventTitle, useNow, usePrefs } from './parts.js'
-import { inView, MIN_HOUR_WIDTH, placeRows, rowItems, rowsInView, rowTops, severalDays, tickStep, timelineDays, timelineTicks, xOf, type PlacedEvent, type TimelineEvent, type TimelineRowLayout, type TimeRange } from './timeline.js'
+import { HOUR_MS, inView, MIN_HOUR_WIDTH, placeRows, rowItems, rowsInView, rowTops, severalDays, tickStep, timelineDays, timelineTicks, xOf, type PlacedEvent, type TimelineEvent, type TimelineRowLayout, type TimeRange } from './timeline.js'
 import { keyAt, MINUTE } from './time.js'
 
 /** Sizes in pixels. Rows are placed before they are drawn, so every height is known here. */
@@ -28,6 +28,7 @@ const SHORT = 48
 const STEP = 100
 
 export interface TimelineRow {
+  /** Unique among the rows: events name their row by it. */
   id: string
   title: string
   subtitle?: React.ReactNode
@@ -44,7 +45,10 @@ export interface TimelineViewProps extends Pick<CalendarOptions, 'timeZone' | 'h
   rows: readonly TimelineRow[]
   /** Keep the array stable between renders. */
   events: readonly TimelineEvent[]
-  /** From the first instant until before the second, such as `range` of useCalendar. */
+  /**
+   * From the first instant until before the second, such as `range` of useCalendar.
+   * When it changes, the time at the left edge stays there if the new range has it.
+   */
   range: { from: Date; to: Date }
   /** Pixels for an hour (default 120). Small values show days instead of hours. */
   hourWidth?: number
@@ -57,7 +61,8 @@ export interface TimelineViewProps extends Pick<CalendarOptions, 'timeZone' | 'h
   rowHeight?: number
   /**
    * The time to start at (default now, or the start of a range without it).
-   * Another `Date` object scrolls there again, also for the same time: keep it stable between renders.
+   * Another time scrolls there. The same time again does not, also as another
+   * `Date`, so a button for one fixed time works only once.
    */
   showTime?: Date
   /** A plain click or Enter. An event with `to` then stays on the page; in a new tab it still opens as a link. */
@@ -101,6 +106,8 @@ interface Shared {
   onKeyDown: (e: React.KeyboardEvent<HTMLElement>, at: Place) => void
   onFocus: (e: React.FocusEvent<HTMLElement>, at: Place) => void
   onBlur: (e: React.FocusEvent<HTMLElement>) => void
+  onHeadFocus: (e: React.FocusEvent<HTMLElement>, row: string) => void
+  onHeadBlur: (e: React.FocusEvent<HTMLElement>) => void
   onMore: (row: string, open: boolean) => void
   /** The one event in the Tab order. */
   stop: React.RefObject<HTMLElement | null>
@@ -145,6 +152,8 @@ function Grid({ part, ref, maxHeight = '44rem', rows, events, range: given, rowH
 
   const [active, setActive] = React.useState<Place>()
   const [opened, setOpened] = React.useState(NONE)
+  /** The row whose head has the focus. */
+  const [headRow, setHeadRow] = React.useState<string>()
   const current = React.useMemo(() => {
     const row = active ? rows.findIndex((r) => r.id === active.row) : -1
     const placed = row < 0 ? undefined : layouts[row]!.spans.find((s) => s.key === active!.key)
@@ -182,32 +191,42 @@ function Grid({ part, ref, maxHeight = '44rem', rows, events, range: given, rowH
   const { first, end } = rowsInView(tops, see.top, see.height)
   // One event is in the Tab order: the last one that had the focus, else the first in view, else the nearest one.
   const stopAt = current ?? firstStop(layouts, sizes, rowsInView(tops, see.top, see.height, 0), see)
-  const drawn = Array.from({ length: end - first }, (_, n) => first + n)
-  if (stopAt && stopAt.row < first) drawn.unshift(stopAt.row)
-  if (stopAt && stopAt.row >= end) drawn.push(stopAt.row)
+  // Rows with the focus stay drawn while they are scrolled away.
+  const away = [stopAt?.row ?? -1, headRow === undefined ? -1 : rows.findIndex((r) => r.id === headRow)].filter((i) => i >= 0 && (i < first || i >= end))
+  const drawn = [...new Set([...Array.from({ length: end - first }, (_, n) => first + n), ...away])].sort((a, b) => a - b)
 
   // ---- Scrolling ----
 
-  const shown = React.useRef<{ from: number; to: number; hourWidth: number; showTime?: Date }>(undefined)
+  // By its time: written inline it is another object at every render.
+  const show = showTime?.getTime()
+  const shown = React.useRef<{ from: number; to: number; hourWidth: number; show?: number }>(undefined)
+  /** The time last kept at the left edge, and where that left it. */
+  const kept = React.useRef<{ left: number; time: number }>(undefined)
   React.useLayoutEffect(() => {
     const el = root.current
     const old = shown.current
-    shown.current = { from, to, hourWidth, showTime }
+    shown.current = { from, to, hourWidth, show }
     if (!el) return
     const room = Math.max(0, el.clientWidth - head)
     const inside = (t: number) => t >= from && t < to
+    const asked = show !== undefined && !Object.is(show, old?.show)
     let left: number
-    if (!old || old.from !== from || old.to !== to || (showTime && showTime !== old.showTime)) {
-      const start = [showTime?.getTime() ?? NaN, Date.now()].find(inside) ?? from
-      // A little of what was before stays in view.
-      left = xOf(start, { from, to }, hourWidth) - room / 8
+    let keep: number | undefined
+    if (!old || asked || old.from !== from || old.to !== to) {
+      // The browser rounds positions. Without the time kept before, a range that moves often would drift.
+      const before = !old || asked ? NaN : kept.current?.left === at.current.left ? kept.current.time : old.from + (at.current.left / old.hourWidth) * HOUR_MS
+      if (inside(before)) keep = before
+      const start = keep ?? [show ?? NaN, Date.now()].find(inside) ?? from
+      // At a new start a little of what was before stays in view.
+      left = xOf(start, { from, to }, hourWidth) - (keep === undefined ? room / 8 : 0)
     } else if (old.hourWidth !== hourWidth) {
       // A zoom keeps the time in the middle.
       left = ((at.current.left + room / 2) / old.hourWidth) * hourWidth - room / 2
     } else return
     el.scrollLeft = Math.max(0, left)
     read()
-  }, [from, to, hourWidth, showTime, head, root, at, read])
+    kept.current = keep === undefined ? undefined : { left: at.current.left, time: keep }
+  }, [from, to, hourWidth, show, head, root, at, read])
 
   // Rows that grow, come or go above the view do not move what is in it.
   const before = React.useRef({ rows, tops })
@@ -331,6 +350,19 @@ function Grid({ part, ref, maxHeight = '44rem', rows, events, range: given, rowH
       if (el.isConnected && focused.current === el && document.activeElement !== el) focused.current = undefined
     })
   })
+  /** What had the focus last in the head of a row, also in a menu it opened elsewhere in the page. */
+  const headFocused = React.useRef<HTMLElement>(undefined)
+  const onHeadFocus = useEvent((e: React.FocusEvent<HTMLElement>, row: string) => {
+    headFocused.current = e.target
+    setHeadRow(row)
+  })
+  const onHeadBlur = useEvent((e: React.FocusEvent<HTMLElement>) => {
+    const el = e.target
+    queueMicrotask(() => {
+      // Still the focused element when only the window lost the focus.
+      if (headFocused.current === el && el.isConnected && document.activeElement !== el) setHeadRow(undefined)
+    })
+  })
   const onClick = useEvent((e: React.MouseEvent<HTMLElement>, event: TimelineEvent) => {
     if (event.to !== undefined) {
       const { target } = e.currentTarget as HTMLAnchorElement
@@ -362,8 +394,8 @@ function Grid({ part, ref, maxHeight = '44rem', rows, events, range: given, rowH
     }
   }, [range, timeZone, prefs])
   const shared = React.useMemo<Shared>(
-    () => ({ part, prefs, labelOf, renderEvent, renderRowHead, onClick, onKeyDown, onFocus, onBlur, onMore, stop }),
-    [part, prefs, labelOf, renderEvent, renderRowHead, onClick, onKeyDown, onFocus, onBlur, onMore],
+    () => ({ part, prefs, labelOf, renderEvent, renderRowHead, onClick, onKeyDown, onFocus, onBlur, onHeadFocus, onHeadBlur, onMore, stop }),
+    [part, prefs, labelOf, renderEvent, renderRowHead, onClick, onKeyDown, onFocus, onBlur, onHeadFocus, onHeadBlur, onMore],
   )
 
   const ticks = React.useMemo(() => timelineTicks(range, hourWidth, prefs), [range, hourWidth, prefs])
@@ -415,7 +447,7 @@ function Grid({ part, ref, maxHeight = '44rem', rows, events, range: given, rowH
             </span>
           ))}
           <Now range={range} hourWidth={hourWidth}>
-            {(left) => <span className="absolute bottom-0 size-2 -translate-x-1/2 rounded-full bg-danger" style={{ left }} />}
+            {(left) => <span className="absolute bottom-0 size-2 -translate-x-1/2 rounded-full bg-danger forced-colors:border-4 forced-colors:border-[Highlight]" style={{ left }} />}
           </Now>
         </div>,
       )}
@@ -426,8 +458,9 @@ function Grid({ part, ref, maxHeight = '44rem', rows, events, range: given, rowH
             <span key={t.at} className="absolute inset-y-0 border-l border-subtle" style={{ left: t.left }} />
           ))}
         </div>
+        {/* The list has no name of its own: the region has it, and it would be read twice. */}
         {listed && (
-          <div role="list" aria-label={o.label}>
+          <div role="list">
             {drawn.map((i) => {
               const row = rows[i]!
               const pinned = stopAt?.row === i ? stopAt.placed : undefined
@@ -437,7 +470,7 @@ function Grid({ part, ref, maxHeight = '44rem', rows, events, range: given, rowH
         )}
         <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 z-[2]" style={{ left: head }}>
           <Now range={range} hourWidth={hourWidth}>
-            {(left) => part('now', 'div', { className: 'absolute inset-y-0 w-0.5 -translate-x-1/2 bg-danger', style: { left } })}
+            {(left) => part('now', 'div', { className: 'absolute inset-y-0 w-0.5 -translate-x-1/2 bg-danger forced-colors:border-l-2 forced-colors:border-[Highlight]', style: { left } })}
           </Now>
         </div>
       </div>
@@ -549,7 +582,7 @@ interface RowProps {
 }
 
 const Row = React.memo(function Row({ row, index, count: all, layout, size, top, left, width, head, pinned, selected, shared }: RowProps) {
-  const { part, renderRowHead, onMore } = shared
+  const { part, renderRowHead, onHeadFocus, onHeadBlur, onMore } = shared
   const { height, more, open } = size
   const events = inView(layout, left, width).filter((s) => s.lane < size.lanes)
   // At its place in the order, so that React does not move the element with the focus.
@@ -575,7 +608,7 @@ const Row = React.memo(function Row({ row, index, count: all, layout, size, top,
     part(
       'rowHead',
       'div',
-      { key: 'head', className: cn('sticky left-0 z-[3] flex shrink-0 gap-1 overflow-hidden border-r border-subtle bg-surface', line, head === HEAD ? 'px-3' : 'px-2', height > 66 ? 'items-start pt-1.5' : 'items-center'), style: { width: head } },
+      { key: 'head', onFocus: (e: React.FocusEvent<HTMLElement>) => onHeadFocus(e, row.id), onBlur: onHeadBlur, className: cn('sticky left-0 z-[3] flex shrink-0 gap-1 overflow-hidden border-r border-subtle bg-surface', line, head === HEAD ? 'px-3' : 'px-2', height > 66 ? 'items-start pt-1.5' : 'items-center'), style: { width: head } },
       renderRowHead(row, own),
       more > 0 &&
         part(

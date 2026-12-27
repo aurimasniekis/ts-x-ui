@@ -138,8 +138,8 @@ export function WeekView(given: WeekViewProps) {
               })}
               {day === today && (
                 <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 z-[15] flex items-center" style={{ top: px(minuteOfDay(now, tz)) - 4 }}>
-                  <span className="-ml-1 size-2 rounded-full bg-danger" />
-                  <span className="h-0.5 flex-1 bg-danger" />
+                  <span className="-ml-1 size-2 rounded-full bg-danger forced-colors:border-4 forced-colors:border-[Highlight]" />
+                  <span className="h-0.5 flex-1 bg-danger forced-colors:border-t-2 forced-colors:border-[Highlight]" />
                 </div>
               )}
             </div>
