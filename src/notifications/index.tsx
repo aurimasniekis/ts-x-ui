@@ -69,5 +69,10 @@ export function useConfirm(): Confirm {
   const c = React.useContext(Context)
   if (!c) throw new Error('ts-x-ui: useConfirm needs a <ConfirmProvider> around the application')
   const around = useZoneAround()
-  return React.useCallback((o) => c(o, around), [c, around])
+  // The function stays the same when the zone changes, so an effect that asks does not run again.
+  const latest = React.useRef(around)
+  React.useLayoutEffect(() => {
+    latest.current = around
+  })
+  return React.useCallback((o) => c(o, latest.current), [c])
 }

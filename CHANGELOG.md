@@ -36,8 +36,8 @@ below 1.0, a minor version can break things; such changes are marked.
   longer repeats the date: its default labels show the date at the start of a
   day and the time elsewhere. **This also changes charts without a zone.**
   Their ticks are placed on the clocks of the browser's zone too, so on an axis
-  with a change of the clocks some can sit elsewhere than before: at midnight,
-  where one was at 01:00 or 23:00.
+  with a change of the clocks some can sit elsewhere than before: for example at
+  midnight, where one was at 01:00 or 23:00.
   `formatTimeTick` writes what it wrote before.
 - Fixed: a long zone name wraps in a chart's tooltip and no longer pushes it off
   a narrow screen.
@@ -78,6 +78,19 @@ below 1.0, a minor version can break things; such changes are marked.
 - Fixed: a click in the calendar on the hour that summer time skips gave a slot
   that ended before it started. A slot is now always `slotMinutes` long.
 - A day without a time (`2026-11-15`) stays that day in a zone.
+- `TimeZoneNote` says "Times in <zone>" as plain text when the zone of the page
+  is not the browser's, for those who cannot open a tooltip. An application puts
+  it on a page itself.
+- Fixed: a day without a time has no time of day. `formatTime` and
+  `Timestamp` with `format="time"` write a dash, also without a zone, and no
+  longer the hour of midnight UTC.
+- Fixed: the lines copied from `LogViewer` name a zone that is not the
+  browser's.
+- Fixed: the function from `useConfirm` stays the same when the zone changes.
+- Fixed: a calendar that was not moved shows the right day when the server's
+  zone arrives after it, also near midnight.
+- Fixed: a `TimeChart` axis that starts at the first moment of a day whose
+  midnight the clocks skip has a tick and the date there.
 - `CronInput` with an unknown `timeZone` uses the browser's zone instead of
   failing.
 

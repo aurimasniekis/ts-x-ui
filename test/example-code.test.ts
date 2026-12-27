@@ -24,6 +24,7 @@ const defaults: Record<string, Record<string, unknown>> = {
   card: { variant: 'surface', title: 'T', footer: true },
   badge: { dot: true },
   'time-zone': { timeZone: 'Europe/Vilnius', chart: true },
+  'time-zone-note': { timeZone: 'Europe/Vilnius' },
   feedback: { tone: 'info', progress: 40 },
   inputs: { error: true, disabled: false, size: 'md' },
   overlays: { size: 'md' },

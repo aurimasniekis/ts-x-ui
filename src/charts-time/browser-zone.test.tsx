@@ -39,6 +39,12 @@ describe("TimeChart in the browser's own zone", () => {
     expect(labels.filter((l) => !l.includes(':'))).toEqual(['5 Sept', '6 Sept', '7 Sept', '8 Sept', '9 Sept'])
   })
 
+  it('dates the first moment of a day whose midnight is skipped, at the start of the axis', async () => {
+    const from = '2026-09-06T01:00:00-03:00'
+    const { at, labels } = await draw(from, '2026-09-06T13:00:00-03:00')
+    expect([at[0], labels[0]]).toEqual([ms(from), '6 Sept'])
+  })
+
   it.each([
     ['minutes', '2026-01-05T10:07:00-03:00', '2026-01-05T10:52:00-03:00'],
     ['hours', '2026-01-05T10:07:00-03:00', '2026-01-08T10:07:00-03:00'],

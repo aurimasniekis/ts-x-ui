@@ -1,4 +1,4 @@
-import type * as React from 'react'
+import * as React from 'react'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -9,7 +9,7 @@ import { AuthProvider, goxAuth, SessionsList, SingleSignOn } from '../auth/index
 import { AgendaView, MiniMonth, MonthView, useCalendar, WeekView, type CalendarEvent } from '../calendar/index.js'
 import { CredentialList, restCredentials } from '../credentials/index.js'
 import { ActivityFeed } from '../feed/index.js'
-import { TimeZoneProvider, Timestamp, type TimestampProps } from '../index.js'
+import { TimeZoneNote, TimeZoneProvider, Timestamp, type TimestampProps } from '../index.js'
 import { CronInput } from '../inputs/index.js'
 import { browserNavigation, NavigationProvider } from '../navigation/adapter.js'
 import { ConfirmProvider, toast, Toaster, useConfirm } from '../notifications/index.js'
@@ -112,10 +112,83 @@ describe('Timestamp', () => {
     expect(times()).toEqual(['29 Mar 2026', '29 Mar 2026'])
   })
 
-  it('writes a dash for no time', () => {
-    render(vilnius(<Timestamp value={null} />))
+  it.each([null, undefined, '', 'soon', new Date('soon'), Number.NaN])('writes a dash for no time: %s', (value) => {
+    render(vilnius(<Timestamp value={value} />))
     expect(document.body).toHaveTextContent('–')
     expect(document.querySelector('time')).toBeNull()
+  })
+
+  it.each(['Europe/Vilnius', undefined])('writes a dash for the time of day of a day, in %s', (timeZone) => {
+    render(<Timestamp value="2026-03-29" format="time" timeZone={timeZone} />)
+    expect(document.body.textContent).toBe('–')
+    expect(document.querySelector('time')).toBeNull()
+  })
+
+  it('keeps children that write a day in another way', () => {
+    render(
+      vilnius(
+        <Timestamp value="2026-03-29" format="time">
+          all day
+        </Timestamp>,
+      ),
+    )
+    expect(times()).toEqual(['all day'])
+  })
+})
+
+describe('TimeZoneNote', () => {
+  it('names the zone around it, as text that needs no tooltip', () => {
+    render(vilnius(<TimeZoneNote className="mt-2" data-testid="note" />))
+    expect(screen.getByTestId('note')).toHaveTextContent(/^Times in Europe\/Vilnius$/)
+    expect(screen.getByTestId('note')).toHaveClass('mt-2', 'text-muted')
+  })
+
+  it('takes its own zone before the one around it', () => {
+    render(vilnius(<TimeZoneNote timeZone="UTC" />))
+    expect(document.body.textContent).toBe('Times in UTC')
+  })
+
+  it.each([undefined, '', 'Mars/Olympus', 'America/New_York', 'US/Eastern'])('is nothing in the zone of the browser: %s', (timeZone) => {
+    const { container } = render(
+      <TimeZoneProvider timeZone={timeZone}>
+        <TimeZoneNote />
+      </TimeZoneProvider>,
+    )
+    expect(container).toBeEmptyDOMElement()
+  })
+
+  it('appears when the zone arrives', () => {
+    const at = (timeZone?: string) => (
+      <TimeZoneProvider timeZone={timeZone}>
+        <TimeZoneNote />
+      </TimeZoneProvider>
+    )
+    const { container, rerender } = render(at())
+    expect(container).toBeEmptyDOMElement()
+    rerender(at('Europe/Vilnius'))
+    expect(container).toHaveTextContent('Times in Europe/Vilnius')
+  })
+})
+
+describe('the lines copied from LogViewer', () => {
+  const lines = [{ time: at, text: 'started' }]
+  const copy = async (ui: React.ReactNode) => {
+    const user = userEvent.setup()
+    render(ui)
+    await user.click(screen.getByRole('button', { name: 'Copy lines' }))
+    return navigator.clipboard.readText()
+  }
+
+  it('name a zone that is not the browser’s', async () => {
+    expect(await copy(vilnius(<LogViewer label="Output" lines={lines} />))).toMatch(/^29 Mar 2026, 02:30:00 (EET|GMT\+2) \(Europe\/Vilnius\) started$/)
+  })
+
+  it('name none in the zone of the browser', async () => {
+    expect(await copy(<LogViewer label="Output" lines={lines} />)).toBe('28 Mar 2026, 20:30:00 started')
+  })
+
+  it('keep a format of the application', async () => {
+    expect(await copy(vilnius(<LogViewer label="Output" lines={lines} formatTime={() => 'then'} />))).toBe('then started')
   })
 })
 
@@ -237,6 +310,12 @@ describe('the next runs of CronInput', () => {
     expect(runs()[0]).toBe('2026-03-28T03:30:00.000Z')
   })
 
+  it('name its own zone in the tooltip', async () => {
+    render(input('Asia/Tokyo'))
+    await userEvent.hover(document.querySelector('time')!)
+    expect((await screen.findByRole('tooltip')).textContent).toMatch(/\(Asia\/Tokyo\)$/)
+  })
+
   it.each([undefined, 'UTC'])('are in the zone of the browser for a zone nobody knows, inside %s', (around) => {
     vi.setSystemTime('2026-03-27T12:00:00Z')
     render(<TimeZoneProvider timeZone={around}>{input('Mars/Olympus')}</TimeZoneProvider>)
@@ -283,6 +362,57 @@ describe('the calendar', () => {
   })
 })
 
+describe('useCalendar, when the zone arrives after it', () => {
+  // Monday the 30th in Vilnius, still Sunday the 29th in New York.
+  beforeEach(() => void vi.setSystemTime('2026-03-29T22:30:00Z'))
+  afterEach(() => vi.useRealTimers())
+
+  function Shown({ onDateChange, ...options }: Parameters<typeof useCalendar>[0] & object) {
+    const c = useCalendar({ defaultMode: 'day', onDateChange, ...options })
+    return (
+      <>
+        <p data-testid="shown">{c.date}</p>
+        <button onClick={c.next}>Later</button>
+        <button onClick={c.previous}>Earlier</button>
+        <button onClick={c.today}>Today</button>
+      </>
+    )
+  }
+  const page = (timeZone?: string, options: Parameters<typeof Shown>[0] = {}) => (
+    <TimeZoneProvider timeZone={timeZone}>
+      <Shown {...options} />
+    </TimeZoneProvider>
+  )
+  const shown = () => screen.getByTestId('shown').textContent
+  const press = (name: string) => userEvent.click(screen.getByRole('button', { name }))
+
+  it('shows the day it is there, also after Today on the same day', async () => {
+    const moved = vi.fn()
+    const { rerender } = render(page(undefined, { onDateChange: moved }))
+    expect(shown()).toBe('2026-03-29')
+    await press('Today')
+    rerender(page('Europe/Vilnius', { onDateChange: moved }))
+    expect(shown()).toBe('2026-03-30')
+    expect(moved).not.toHaveBeenCalled()
+  })
+
+  it('stays where it was moved, also back to the first day', async () => {
+    const moved = vi.fn()
+    const { rerender } = render(page(undefined, { onDateChange: moved }))
+    await press('Later')
+    await press('Earlier')
+    rerender(page('Europe/Vilnius', { onDateChange: moved }))
+    expect(shown()).toBe('2026-03-29')
+    expect(moved.mock.calls).toEqual([['2026-03-30'], ['2026-03-29']])
+  })
+
+  it.each(['date', 'defaultDate'] as const)('keeps the %s it was given', (prop) => {
+    const { rerender } = render(page(undefined, { [prop]: '2026-01-05' }))
+    rerender(page('Europe/Vilnius', { [prop]: '2026-01-05' }))
+    expect(shown()).toBe('2026-01-05')
+  })
+})
+
 describe('what is drawn outside the providers', () => {
   function Ask() {
     const confirm = useConfirm()
@@ -291,6 +421,27 @@ describe('what is drawn outside the providers', () => {
 
   it('keeps the zone of the component that asks in the dialog of useConfirm', async () => {
     render(<ConfirmProvider>{vilnius(<Ask />)}</ConfirmProvider>)
+    await userEvent.click(screen.getByRole('button', { name: 'Ask' }))
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent('29 Mar 2026, 02:30:00')
+  })
+
+  it('asks with the same function after the zone changes, and shows the new zone', async () => {
+    const asked = vi.fn()
+    function AskOnce() {
+      const confirm = useConfirm()
+      React.useEffect(() => asked(confirm), [confirm])
+      return <button onClick={() => void confirm({ title: 'Send it?', description: <Timestamp value={at} /> })}>Ask</button>
+    }
+    const page = (timeZone?: string) => (
+      <ConfirmProvider>
+        <TimeZoneProvider timeZone={timeZone}>
+          <AskOnce />
+        </TimeZoneProvider>
+      </ConfirmProvider>
+    )
+    const { rerender } = render(page())
+    rerender(page('Europe/Vilnius'))
+    expect(asked).toHaveBeenCalledTimes(1)
     await userEvent.click(screen.getByRole('button', { name: 'Ask' }))
     expect(await screen.findByRole('alertdialog')).toHaveTextContent('29 Mar 2026, 02:30:00')
   })
