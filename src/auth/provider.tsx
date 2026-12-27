@@ -1,10 +1,10 @@
 import * as React from 'react'
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
-import { ApiError } from '../api/client.js'
+import { ApiError, userChanged } from '../api/client.js'
 import { useClient } from '../api/context.js'
 import { MutationGuardContext } from '../api/mutation.js'
 import { SessionUserContext } from '../api/session-user.js'
-import { announceUserChanged, USER_CHANGED_TOAST, userChanged } from '../api/user-changed.js'
+import { announceUserChanged, USER_CHANGED_TOAST } from '../api/user-changed.js'
 import { ErrorState } from '../components/feedback.js'
 import { Center } from '../components/layout.js'
 import { Spinner } from '../components/spinner.js'
@@ -205,12 +205,12 @@ export function AuthProvider({ children, adapter: own, features, loginPath = '/s
   React.useEffect(() => {
     const shown = () => qc.getQueryData(sessionQuery(adapter).queryKey)
     const follower = {
-      check: async () => {
+      check: async (signal?: AbortSignal) => {
         const was = shown()
         const before = owner.current
         let now: Me
         try {
-          now = await adapter.me()
+          now = await adapter.me(signal)
         } catch (e) {
           if (adapter.isExpired(e) || (e instanceof ApiError && e.status === 401)) return false
           throw e

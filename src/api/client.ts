@@ -12,7 +12,6 @@
  * the one it was made for is signed in: it fails with `user_changed`. Wrap
  * `fetch` for anything more, such as tracing.
  */
-import { userChanged } from './user-changed.js'
 
 export interface FieldError {
   field: string
@@ -63,6 +62,12 @@ export function errorMessage(e: unknown): string {
   return e.message + wait + (e.requestId && e.status >= 500 ? ` (request ${e.requestId})` : '')
 }
 
+
+/**
+ * A change that was made for one user is not made once somebody else is signed
+ * in. Not part of the package's API.
+ */
+export const userChanged = () => new ApiError(409, 'user_changed', 'Somebody else is signed in now, so the change was not made.')
 
 export type QueryValue = string | number | boolean | null | undefined
 export interface RequestOptions {
