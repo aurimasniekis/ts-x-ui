@@ -17,7 +17,25 @@ signed in it fails with the code `user_changed`. This needs the user's ID in
 `setCSRFToken(token, userId)`, which `goxAuth` gives; see
 [the limits](auth.md#a-change-and-who-asked-for-it). Set `parseError`,
 `headers` or `csrfPath` for another server. Nothing is retried behind your back
-except that token; TanStack Query decides about the rest.
+except for that token and for a renewed session; TanStack Query decides about
+the rest.
+
+A new password and some other changes renew the session. A request that was sent
+before that and refused after it with `unauthenticated` does not count as an
+ended session, whichever tab renewed it. The client asks at `csrfPath` who is
+signed in, and when it is still the same user
+
+- a read is sent once more;
+- a change or an upload with an `Idempotency-Key` is sent once more. Set
+  `idempotencyKey`, or the header for an upload, only for a server that answers
+  a repeated key without making the change again;
+- any other change fails with the code `session_renewed`, because a server can
+  refuse a change that it has already made in part. The message asks to check and
+  try again. Fetch the data again in `onError` if the page should show what
+  happened.
+
+A change needs the user's ID for this, as above. Without it, or with
+`csrfPath: false`, the refusal counts as an ended session.
 
 `useAppMutation` adds a success toast, an error toast, invalidation and the
 question for the password when the server asks for it. `QueryBoundary` shows the

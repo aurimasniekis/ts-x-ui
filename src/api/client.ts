@@ -82,7 +82,7 @@ export interface RequestOptions {
   headers?: Record<string, string>
   ifMatch?: string
   signal?: AbortSignal
-  /** Sent as Idempotency-Key, so that a repeated request is answered once. */
+  /** Sent as Idempotency-Key, so that a repeated request is answered once. With it the client may repeat a change, so give it only to a server that does this. */
   idempotencyKey?: string
 }
 
