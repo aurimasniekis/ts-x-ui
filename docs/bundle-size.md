@@ -9,9 +9,9 @@ and include React (about 60 kB), Query and the other libraries used.
 | Button only | 15 | 0 | 5 | – |
 | Minimal application | 127.9 | 0 | 48 | – |
 | Authenticated application | 198.5 | 0 | 192 | – |
-| CRUD application | 288 | 247.5 | 358 | – |
+| CRUD application | 288.4 | 247.5 | 359 | – |
 | Dashboard application | 228.4 | 0 | 229 | – |
-| Everything | 614.4 | 180.1 | 578 | – |
+| Everything | 614.8 | 180.1 | 580 | – |
 
 "Button only" keeps React's DOM renderer out; it is the cost of the component
 itself. "CRUD application" loads the code editor of `SchemaForm` later, when a

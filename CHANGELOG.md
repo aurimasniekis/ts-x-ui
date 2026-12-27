@@ -39,6 +39,10 @@ below 1.0, a minor version can break things; such changes are marked.
   were typed in a browser outside the zone of the page: they were read in the
   browser's zone and now show another clock time. Give the input `timeZone=""` to
   keep the browser's zone. Without a zone the same instants are stored as before.
+- Fixed: a `DateTimeInput` that is disabled while it has the focus shows the
+  stored time, not a typed one that summer time skips.
+- `DateTimeInput` shows seconds, and fractions of them, when its `step` asks for
+  them. Before, they stayed stored but disappeared from the field.
 - Fixed: typing over a filled `DateTimeInput` on the day summer time starts could
   store a time hours off, such as 04:05 for `2045`. A time in the skipped hour now
   stays as it is typed, and the field shows the moved one when it is left or Enter
@@ -46,8 +50,11 @@ below 1.0, a minor version can break things; such changes are marked.
 - `DateTimeInput` keeps the focus and what is half typed when the zone arrives
   late. A time already typed stays as it is, in the browser's zone, which is then
   named below. For this the input always has an element around it; without a zone
-  to name it is `display: contents` and changes no layout, but a CSS selector for
-  a direct child no longer finds the input.
+  to name it is `display: contents`. **This changes the layout where the input is
+  placed directly in a parent that styles its children**, such as with
+  `space-y-*` or `*:flex-1`: an element without a box takes no margin and does not
+  grow, and a CSS selector for a direct child no longer finds the input. Put a
+  `div` around it that takes the style.
 - `toZoneInput` and `fromZoneInput` are the two directions for an input of your
   own. `toLocalInput` stays in the browser's zone.
 - The presets of `DateRangeInput` take today from the zone; `range` of a preset

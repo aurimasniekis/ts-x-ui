@@ -88,6 +88,8 @@ for (const hours of [24, 12] as const)
       test.skip(hours === 24 && process.platform !== 'linux', 'only Linux takes the language from the environment')
 
       test('every hour typed over a filled field on the day summer time starts', async ({ page }) => {
+        // 24 times typed one after another take most of the usual limit on a busy machine.
+        test.slow()
         const { field, stored } = await open(page, place)
         for (let h = 0; h < 24; h++) {
           await start(field, `${place.day}T11:00`)

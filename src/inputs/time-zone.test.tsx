@@ -90,6 +90,29 @@ describe('DateTimeInput in a zone that is not the browser’s', () => {
     expect(seen).toHaveBeenCalledOnce()
   })
 
+  it.each([
+    ['itself', (disabled: boolean) => <Kept start="2026-03-29T08:00:00Z" disabled={disabled} />],
+    [
+      'with a fieldset around it',
+      (disabled: boolean) => (
+        <fieldset disabled={disabled}>
+          <Kept start="2026-03-29T08:00:00Z" />
+        </fieldset>
+      ),
+    ],
+  ])('shows the moved time when it is disabled %s while it has the focus', (_, field) => {
+    const input = (disabled: boolean) => vilnius(field(disabled))
+    const { rerender } = render(input(false))
+    act(() => at().focus())
+    type('2026-03-29T03:30')
+    expect(at()).toHaveValue('2026-03-29T03:30')
+    // As a form that saves by itself does: no blur is heard.
+    rerender(input(true))
+    expect(at()).toHaveValue('2026-03-29T04:30')
+    rerender(input(false))
+    expect(at()).toHaveValue('2026-03-29T04:30')
+  })
+
   it('saves with Enter what it shows then', async () => {
     const save = vi.fn()
     function Form() {
@@ -301,6 +324,48 @@ describe('DateTimeInput in the zone of the browser', () => {
     expect(at()).toHaveAttribute('min', '2026-07-01T06:00')
     type('2026-07-01T09:30')
     expect(seen).toHaveBeenCalledWith(new Date(2026, 6, 1, 9, 30).toISOString())
+  })
+})
+
+describe('DateTimeInput with a step', () => {
+  const field = (step: number | string | undefined, value: string) => {
+    const { unmount } = render(vilnius(<DateTimeInput aria-label="At" step={step} value={value} min={value} max={value} onValueChange={() => {}} />))
+    const seen = [at().value, at().min, at().max]
+    unmount()
+    return seen
+  }
+
+  it.each([
+    [1, '2026-07-01T07:30:15.250Z', '10:30:15'],
+    ['1', '2026-07-01T07:30:15Z', '10:30:15'],
+    [15, '2026-07-01T07:30:45Z', '10:30:45'],
+    [90, '2026-07-01T07:30:30Z', '10:30:30'],
+    ['any', '2026-07-01T07:30:15.500Z', '10:30:15.5'],
+    [0.001, '2026-07-01T07:30:00.050Z', '10:30:00.05'],
+    // Zeros are left out, as the browser does.
+    [1, '2026-07-01T07:30:00Z', '10:30'],
+    // No step, whole minutes and nonsense show none.
+    [undefined, '2026-07-01T07:30:15Z', '10:30'],
+    [900, '2026-07-01T07:30:15Z', '10:30'],
+    [-1, '2026-07-01T07:30:15Z', '10:30'],
+  ])('%s shows %s as %s, in the value and the limits', (step, value, time) => {
+    const text = `2026-07-01T${time}`
+    expect(field(step, value)).toEqual([text, text, text])
+  })
+
+  it('shows them in the zone of the browser too', () => {
+    render(<DateTimeInput aria-label="At" step={1} value="2026-07-01T12:00:15Z" onValueChange={() => {}} />)
+    expect(at()).toHaveValue('2026-07-01T08:00:15')
+  })
+
+  it('keeps typed seconds in the field after it is left, also in a skipped time', () => {
+    const seen = vi.fn()
+    render(vilnius(<Kept step={1} seen={seen} />))
+    act(() => at().focus())
+    type('2026-03-29T03:30:15')
+    act(() => at().blur())
+    expect(seen).toHaveBeenLastCalledWith('2026-03-29T01:30:15.000Z')
+    expect(at()).toHaveValue('2026-03-29T04:30:15')
   })
 })
 
