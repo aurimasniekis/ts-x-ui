@@ -113,6 +113,12 @@ below 1.0, a minor version can break things; such changes are marked.
 - `CronInput` with an unknown `timeZone` uses the browser's zone instead of
   failing.
 
+## Unreleased
+
+`DashboardLayout` has a `toolbar` slot, between the header and the metrics. A toolbar placed after `Page.Header` in `header` touched the metrics; move it to the slot.
+
+`DetailLayout` spaces its sections: the main column has the form gap, as its aside has. A page that wrapped its sections in one element for that gap can drop the wrapper. A section with a margin of its own now gets that margin on top of the gap.
+
 ## 0.1.0 (2026-12-26)
 
 First version: theme engine with presets, components, inputs, forms, tables, charts,

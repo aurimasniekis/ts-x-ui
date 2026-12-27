@@ -175,18 +175,22 @@ export function DetailLayout({ header, children, aside, wide = true, className }
     <Page wide={wide} className={className}>
       {header}
       <div className={cn('grid grid-cols-1 gap-(--space-section)', aside && 'xl:grid-cols-[minmax(0,1fr)_20rem]')}>
-        <div className="min-w-0">{children}</div>
+        <div className="flex min-w-0 flex-col gap-(--space-form)">{children}</div>
         {aside && <aside className="flex min-w-0 flex-col gap-(--space-form)">{aside}</aside>}
       </div>
     </Page>
   )
 }
 
-/** Metrics on top, then a grid of cards. Children choose their width with col-span classes. */
-export function DashboardLayout({ header, metrics, children, className }: { header: React.ReactNode; metrics?: React.ReactNode; children: React.ReactNode; className?: string }) {
+/**
+ * Metrics on top, then a grid of cards. Children choose their width with col-span classes. A toolbar goes in its own slot, not beside the header:
+ * the space under a header is inside it, so anything placed after it touches the metrics.
+ */
+export function DashboardLayout({ header, toolbar, metrics, children, className }: { header: React.ReactNode; toolbar?: React.ReactNode; metrics?: React.ReactNode; children: React.ReactNode; className?: string }) {
   return (
     <Page wide className={className}>
       {header}
+      {toolbar && <div className="mb-(--space-form) flex flex-wrap items-center gap-2">{toolbar}</div>}
       {metrics && <div className="mb-(--space-form) grid gap-(--space-form) [grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr))]">{metrics}</div>}
       <div className="grid grid-cols-1 gap-(--space-form) lg:grid-cols-2">{children}</div>
     </Page>
