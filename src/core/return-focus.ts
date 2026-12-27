@@ -128,7 +128,10 @@ function alike(a: Element, rowA: Element, b: Element, rowB: Element): boolean {
 
 /**
  * Focuses what takes over when the row is gone: the control at the same position
- * in the next row, or the one before. Never one that does something else.
+ * in the next row, or the one before. A label that says the same once the row's own
+ * text is taken out is taken to do the same. Where the action's word is in that text
+ * too, another action can match ("Pause job" beside "Delete job" both become "job"):
+ * the focus moves there, and nothing runs.
  */
 function nearby({ element, href, row }: Place): HTMLElement | null {
   // Without its row, or at another address, there is no telling what would help.

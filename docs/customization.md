@@ -108,11 +108,18 @@ a click, the wheel, a finger or another focus ends that. A screen reader's own
 keys and a script that scrolls are not seen: the focus can then move, and take
 the reader's position with it.
 
+When the row also shows the action's word, a label can match a control of
+another row: "Pause job alpha" in a row that shows "Pause" and "Delete job beta"
+in a row that shows "Delete" both come down to "job". The focus then moves to
+the other action, but nothing runs.
+
 Limits:
 
 - Two questions one after the other, such as the password and then the code,
   lose the place after the second.
 - A button that is disabled while its request runs does not get the focus back.
+- After browser Back, "Stay" in `UnsavedChangesGuard` does not get the focus
+  back: the address has already changed when the dialog opens.
 
 To send it elsewhere, take over:
 
