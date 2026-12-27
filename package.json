@@ -382,5 +382,10 @@
     "@dnd-kit/utilities": {
       "optional": true
     }
+  },
+  "pnpm": {
+    "overrides": {
+      "workbox-build>glob": "14.0.9"
+    }
   }
 }
