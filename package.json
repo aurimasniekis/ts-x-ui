@@ -1,6 +1,6 @@
 {
   "name": "@aurimasniekis/ts-x-ui",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "React components, theming and application modules for small self-hosted web applications built on the TanStack libraries.",
   "license": "MIT",
   "author": "Aurimas Niekis",

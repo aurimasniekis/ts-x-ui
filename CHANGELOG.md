@@ -3,7 +3,7 @@
 This project follows [Semantic Versioning](https://semver.org). While it is
 below 1.0, a minor version can break things; such changes are marked.
 
-## Unreleased
+## 0.2.0 (2026-12-27)
 
 ### Breaking
 
