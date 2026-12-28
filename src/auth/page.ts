@@ -2,8 +2,10 @@ import * as React from 'react'
 
 /** What AuthProvider and the pages inside tell each other. Not part of the package's API. */
 export interface PageSession {
-  /** The server says nobody is signed in, and the page of the user before is still shown. */
+  /** The session is not complete, and the page of the user before is still shown. */
   held: boolean
+  /** The held user gave the password, and the second factor is still to come. */
+  half: boolean
   /** An AuthGuard shows its page, until the returned function is called. Only such a page is held. */
   show: () => () => void
   /**
@@ -13,4 +15,4 @@ export interface PageSession {
   cover: (notDone: string) => () => void
 }
 
-export const PageSessionContext = React.createContext<PageSession>({ held: false, show: () => () => {}, cover: () => () => {} })
+export const PageSessionContext = React.createContext<PageSession>({ held: false, half: false, show: () => () => {}, cover: () => () => {} })
