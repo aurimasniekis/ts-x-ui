@@ -62,15 +62,30 @@ test('two changes of density in a row keep the place and the focused row', async
   await kept(page, 28, 100, 102)
 })
 
-test('from comfortable to compact at the very end, the last rows stay in view', async ({ page }) => {
-  await page.goto('/screens/virtual-table')
-  await setDensity(page, 'comfortable')
-  await scrolled(page, 48, 199, 199)
-  await setDensity(page, 'compact')
-  await expect.poll(() => rowHeight(page, 199)).toBe(28)
-  await expect(page.locator('tr[data-index="199"] :focus')).toBeAttached()
-  await expect.poll(() => hidden(page)).toBeLessThanOrEqual(1)
-})
+// Both ways: with reduced motion every element has a transition of 1 ms, and without it the engines
+// move the box in another order.
+for (const reducedMotion of ['reduce', 'no-preference'] as const) {
+  test.describe(`at the very end, motion: ${reducedMotion}`, () => {
+    test.use({ contextOptions: { reducedMotion } })
+
+    for (const [from, to, fromHeight, toHeight, query] of [
+      ['comfortable', 'compact', 48, 28, ''],
+      ['compact', 'comfortable', 28, 48, ''],
+      ['compact', 'comfortable', 28, 48, '?footer=1'],
+    ] as const) {
+      test(`from ${from} to ${to}${query && ' with a footer'}, the last row stays in view`, async ({ page }) => {
+        await page.goto(`/screens/virtual-table${query}`)
+        await setDensity(page, from)
+        await scrolled(page, fromHeight, 199, 199)
+        await setDensity(page, to)
+        await expect.poll(() => rowHeight(page, 199)).toBe(toHeight)
+        await frame(page)
+        await expect(page.locator('tr[data-index="199"] :focus')).toBeAttached()
+        await expect.poll(() => hidden(page)).toBeLessThanOrEqual(1)
+      })
+    }
+  })
+}
 
 test('a sticky footer does not cover the focused row when rows get higher', async ({ page }) => {
   await page.goto('/screens/virtual-table?footer=1')
@@ -181,4 +196,20 @@ test('a focused row at the end of the view stays in view when rows get higher', 
   await expect.poll(() => rowHeight(page, 109)).toBe(48)
   await expect(page.locator('tr[data-index="109"] :focus')).toBeAttached()
   await expect.poll(() => hidden(page)).toBeLessThanOrEqual(1)
+})
+
+test('a scrolled table that is taken off the page and put back shows its place again', async ({ page }) => {
+  await page.goto('/screens/virtual-table')
+  await scrolled(page, 36)
+  const before = await place(page)
+  await page.getByRole('region', { name: 'Runs, scrollable' }).evaluate(async (el) => {
+    const table = el.parentElement!.parentElement!
+    const [parent, next] = [table.parentElement!, table.nextSibling]
+    const frames = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+    table.remove()
+    await frames()
+    parent.insertBefore(table, next)
+    await frames()
+  })
+  await expect.poll(() => place(page)).toEqual(before)
 })

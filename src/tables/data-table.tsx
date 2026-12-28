@@ -382,12 +382,19 @@ function Grid<T extends RowData>({ p, t, part, below, actionsOf }: GridProps<T>)
   React.useEffect(() => {
     const el = scroll.current
     if (!el || typeof ResizeObserver === 'undefined') return
-    const check = () => setScrolls(el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1)
+    let gone = false
+    const check = () => {
+      // A box that was taken off the page comes back at the top, with no scroll event: the rows drawn
+      // would be the ones of the old place.
+      if (gone && el.clientHeight) el.scrollTop = virtual.scrollOffset ?? 0
+      gone = !el.clientHeight
+      setScrolls(el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1)
+    }
     const ro = new ResizeObserver(check)
     ro.observe(el)
     if (el.firstElementChild) ro.observe(el.firstElementChild)
     return () => ro.disconnect()
-  }, [])
+  }, [virtual])
 
   /** The up and down arrows move between rows, to the same control. */
   const onKeyDown = (e: React.KeyboardEvent) => {
@@ -590,7 +597,9 @@ function Grid<T extends RowData>({ p, t, part, below, actionsOf }: GridProps<T>)
               const picked = t.selection.isSelected(r.id)
               const open = r.getIsExpanded()
               const name = rowName(t, p, r.original)
-              const cellBase = cn(cellPadding, 'h-(--table-row-height) py-(--table-cell-y) text-secondary group-last/row:border-b-0')
+              // No transition, as on the header's cells: with reduced motion a row of a new density would still
+              // have its old height when the box is scrolled.
+              const cellBase = cn(cellPadding, 'transition-none h-(--table-row-height) py-(--table-cell-y) text-secondary group-last/row:border-b-0')
               return (
                 <React.Fragment key={r.id}>
                   {part(
@@ -665,7 +674,7 @@ function Grid<T extends RowData>({ p, t, part, below, actionsOf }: GridProps<T>)
                   {before > 0 && <td colSpan={before} className="border-t border-default bg-table-header" />}
                   {withSpare(
                     visible.map((c) =>
-                      part('footerCell', 'td', { key: c.id, className: cn('h-(--table-row-height) border-t border-default bg-table-header px-(--table-cell-x) font-medium text-primary tabular', cellClass(c)) }, aggregate(c, t.matching())),
+                      part('footerCell', 'td', { key: c.id, className: cn('transition-none h-(--table-row-height) border-t border-default bg-table-header px-(--table-cell-x) font-medium text-primary tabular', cellClass(c)) }, aggregate(c, t.matching())),
                     ),
                     <td key="#spare" aria-hidden="true" className="border-t border-default bg-table-header" />,
                   )}
