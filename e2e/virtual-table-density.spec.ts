@@ -22,7 +22,11 @@ async function kept(page: Page, height: number, first: number, focused: number) 
   await expect.poll(() => hidden(page)).toBeLessThanOrEqual(1)
 }
 
-const setDensity = (page: Page, density: string) => page.evaluate((d) => void (document.documentElement.dataset.density = d), density)
+/** As ThemeProvider writes it, once the table is there. */
+async function setDensity(page: Page, density: string) {
+  await expect(page.getByRole('table', { name: 'Runs' })).toBeVisible()
+  await page.evaluate((d) => void (document.documentElement.dataset.density = d), density)
+}
 
 /** Scrolls to about row 100 and focuses row 102. */
 async function scrolled(page: Page, height: number) {

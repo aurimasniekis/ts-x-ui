@@ -305,7 +305,8 @@ function Grid<T extends RowData>({ p, t, part, below, actionsOf }: GridProps<T>)
   const densityRow = React.useRef<HTMLDivElement>(null)
   const [densityHeight, setDensityHeight] = React.useState<number>()
   const newHeight = React.useRef<(height: number) => void>(undefined)
-  const scrollTo = React.useRef<number>(undefined)
+  // The place to show once the rows have this height.
+  const moveTo = React.useRef<{ height: number; top: number }>(undefined)
   React.useEffect(() => {
     const el = densityRow.current
     if (!el || typeof ResizeObserver === 'undefined') return
@@ -345,14 +346,17 @@ function Grid<T extends RowData>({ p, t, part, below, actionsOf }: GridProps<T>)
     const focused = row && virtual.getVirtualItems().find((i) => i.index === Number(row.dataset.index))
     const view = el.clientHeight - el.querySelector('thead')!.offsetHeight
     if (focused && focused.end > top && focused.start < top + view) next = Math.max(Math.min(next, start(focused.index)), start(focused.index) + height - view)
-    virtual.scrollOffset = scrollTo.current = next
+    moveTo.current = { height, top: next }
   }
-  // After the render, when the spacers are as high as the box needs to scroll there.
+  // Only in the render that has the new height: one with the old rows, such as for a scroll, would draw
+  // rows far from the focused one. The box is scrolled after it, when the spacers are high enough.
+  const move = moveTo.current?.height === densityHeight ? moveTo.current : undefined
+  if (move) virtual.scrollOffset = move.top
   React.useLayoutEffect(() => {
-    if (scrollTo.current === undefined) return
-    scroll.current!.scrollTop = scrollTo.current
-    scrollTo.current = undefined
-  }, [densityHeight])
+    if (!move) return
+    scroll.current!.scrollTop = move.top
+    moveTo.current = undefined
+  })
   const items = virtual.getVirtualItems()
   const shown = virtualHeight ? items.flatMap((i) => (t.rows[i.index] ? [{ row: t.rows[i.index]!, index: i.index }] : [])) : t.rows.map((row, index) => ({ row, index }))
   const above = items[0]?.start ?? 0
