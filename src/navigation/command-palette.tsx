@@ -1,13 +1,15 @@
 import * as React from 'react'
+import { flushSync } from 'react-dom'
 import { Command } from 'cmdk'
 import { Dialog as D } from 'radix-ui'
 import { CornerDownLeft, Search } from 'lucide-react'
 import { renderIcon } from '../components/feedback.js'
 import { Kbd, KbdCombo } from '../components/kbd.js'
+import { returnFocusProps } from '../components/overlay-root.js'
 import { cn } from '../core/cn.js'
 import { useOverlayEscape } from '../core/overlay-stack.js'
 import { useIsMobile, useLayoutMode } from '../core/platform.js'
-import { currentPlace, dialogPlaces, type Place } from '../core/return-focus.js'
+import { currentPlace, returnFocus, type Place } from '../core/return-focus.js'
 import { usePermissions } from '../permissions/index.js'
 import { usePortalContainer } from '../theme/context.js'
 import { useNavigation } from './adapter.js'
@@ -41,7 +43,7 @@ export function CommandPalette({ placeholder = 'Jump to a page or run a commandâ
   const [query, setQuery] = React.useState('')
   // Toasts stay at the bottom: on a phone the field and Cancel are at the top.
   useOverlayEscape(open, closePalette, false)
-  // For a dialog that a command opens: it goes back to where the palette was opened from.
+  // It goes back to where it was opened from, and so does a dialog that a command opens.
   const [place, setPlace] = React.useState<Place>()
   const [was, setWas] = React.useState(false)
   if (open !== was) {
@@ -58,7 +60,10 @@ export function CommandPalette({ placeholder = 'Jump to a page or run a commandâ
   const groups = React.useMemo(() => groupEntries([...collectPaletteEntries(env, providers), ...asyncEntries].filter((e) => typed || !e.searchOnly)), [env, providers, asyncEntries, typed])
 
   const run = (e: PaletteEntry) => {
-    closePalette()
+    // Closed before the command runs: an open palette pulls back the focus that the command moves.
+    flushSync(closePalette)
+    // A dialog that the command opens has to find the focus where the palette was opened from.
+    if (place && document.activeElement === document.body) returnFocus(place)
     e.perform({ navigate })
   }
 
@@ -68,9 +73,7 @@ export function CommandPalette({ placeholder = 'Jump to a page or run a commandâ
         <D.Overlay className="fixed inset-0 z-[60] bg-scrim data-[state=closed]:animate-fade-out data-[state=open]:animate-fade-in max-md:hidden" />
         <D.Content
           aria-describedby={undefined}
-          onFocus={(e) => {
-            if (place) dialogPlaces.set(e.currentTarget, place)
-          }}
+          {...returnFocusProps({ place }, {})}
           onEscapeKeyDown={(e) => e.preventDefault()}
           className={cn(
             'fixed z-[60] flex flex-col overflow-hidden outline-none',

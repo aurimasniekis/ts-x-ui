@@ -50,8 +50,12 @@ export function useOverlayRoot({ open, defaultOpen, onOpenChange }: Omit<Overlay
 type ContentProps = Pick<React.ComponentProps<'div'>, 'onFocus'> & { onCloseAutoFocus?: (e: Event) => void }
 
 /** The props that give the focus back when a dialog's surface goes. */
-export function useReturnFocus({ onFocus, onCloseAutoFocus }: ContentProps): Required<ContentProps> {
-  const { place, trigger } = React.useContext(OverlayContext)
+export function useReturnFocus(props: ContentProps): Required<ContentProps> {
+  return returnFocusProps(React.useContext(OverlayContext), props)
+}
+
+/** The same for a surface that is not in an `OverlayContext`, such as the command palette's. */
+export function returnFocusProps({ place, trigger }: Pick<OverlayState, 'place' | 'trigger'>, { onFocus, onCloseAutoFocus }: ContentProps): Required<ContentProps> {
   return {
     onFocus: (e) => {
       onFocus?.(e)

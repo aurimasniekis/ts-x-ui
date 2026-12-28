@@ -87,6 +87,14 @@ describe('Toaster', () => {
     expect(await placeOf('After')).toBe('bottom')
   })
 
+  it('keeps clear of the safe area at the top, on a desktop and on a phone', async () => {
+    render(<Places open />)
+    say('Saved')
+    const list = (await screen.findByText('Saved')).closest<HTMLElement>('[data-sonner-toaster]')!
+    expect(list.style.getPropertyValue('--offset-top')).toBe('calc(20px + env(safe-area-inset-top))')
+    expect(list.style.getPropertyValue('--mobile-offset-top')).toBe('calc(8px + env(safe-area-inset-top))')
+  })
+
   it('stays at the bottom for an overlay that asks for that', async () => {
     render(<Places open atTop={false} />)
     say('Saved')
