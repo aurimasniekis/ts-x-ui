@@ -309,18 +309,24 @@ function Grid({ part, ref, maxHeight = '44rem', rows, events, range: given, rowH
     const el = root.current
     if (!el) return
     const h = hand.current
-    // Only tells the reader's own scrolling, by wheel, finger or keys, from a script, which has none.
+    // Only tells the reader's own scrolling, by wheel, finger or arrow keys, from a script, which has none.
     let over: ReturnType<typeof setTimeout>
     const onInput = () => {
       h.input = true
       clearTimeout(over)
       over = setTimeout(() => (h.input = false), INPUT)
     }
-    const inputs = ['wheel', 'touchstart', 'touchmove', 'keydown'] as const
+    // Enter and Space open an event beside the view, which is no scroll of the reader's.
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !e.altKey && !e.ctrlKey && !e.metaKey) onInput()
+    }
+    const inputs = ['wheel', 'touchstart', 'touchmove'] as const
     for (const type of inputs) el.addEventListener(type, onInput, { passive: true })
+    el.addEventListener('keydown', onKey, { passive: true })
     el.addEventListener('scroll', onScrolled, { passive: true })
     return () => {
       for (const type of inputs) el.removeEventListener(type, onInput)
+      el.removeEventListener('keydown', onKey)
       el.removeEventListener('scroll', onScrolled)
       clearTimeout(over)
       clearTimeout(h.ends)

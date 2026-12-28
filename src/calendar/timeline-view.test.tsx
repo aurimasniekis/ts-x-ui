@@ -542,6 +542,15 @@ describe('the position', () => {
       expect(region().scrollLeft).toBe(98_999)
     })
 
+    it('but not against Enter on an event, which opens it and is no scroll', () => {
+      view()
+      scrollTo(300)
+      focus('a at 3')
+      fireEvent.keyDown(get('a at 3'), { key: 'Enter' })
+      resize(700)
+      expect(region().scrollLeft).toBe(300 + 824 / 8 - 524 / 8)
+    })
+
     it('but not against a scroll that goes on', () => {
       view()
       let x = 0
