@@ -204,6 +204,50 @@ function watch(place: Place): void {
   for (const type of moves) document.addEventListener(type, end, { capture: true, passive: true })
 }
 
+/**
+ * Like `returnFocus`, also for a control that is still disabled, such as a button
+ * whose request is being finished: it gets the focus once it is enabled again,
+ * unless somebody has moved on by then.
+ */
+export function returnFocusWhenEnabled(place: Place): void {
+  const { element } = place
+  if (!element.matches(':disabled')) return void returnFocus(place)
+  const moves = ['focusin', 'pointerdown', 'keydown', 'wheel', 'touchmove']
+  const observer = new MutationObserver(() => {
+    if (element.matches(':disabled')) return
+    end()
+    if (!focused()) returnFocus(place)
+  })
+  const end = () => {
+    observer.disconnect()
+    clearTimeout(timer)
+    for (const type of moves) document.removeEventListener(type, end, true)
+  }
+  const timer = setTimeout(end, WATCH_MS)
+  observer.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['disabled'] })
+  for (const type of moves) document.addEventListener(type, end, { capture: true, passive: true })
+}
+
+/**
+ * Tells `keep` which control was focused or pressed last, outside `surface`.
+ * A button loses the focus when it is disabled for its request, and Safari does not
+ * focus one that is pressed, so asking when a dialog opens can be too late.
+ */
+export function lastPlace(surface: string, keep: (place: Place | undefined) => void): () => void {
+  const note = (e: Event) => {
+    const at = e.target instanceof Element ? e.target.closest<HTMLElement>(FOCUSABLE) : null
+    if (at?.closest(surface)) return
+    // Safari gives the focus to the main area when a button in it is pressed.
+    if (e.type === 'focusin' && at?.matches('main, [role=main]')) return
+    keep(at && !at.matches('main, [role=main]') ? placeAt(at) : undefined)
+  }
+  const types = ['focusin', 'pointerdown']
+  for (const type of types) document.addEventListener(type, note, true)
+  return () => {
+    for (const type of types) document.removeEventListener(type, note, true)
+  }
+}
+
 /** Focuses the place, or what is nearest to it. False when there was nothing to focus. */
 export function returnFocus(place: Place): boolean {
   const { element, surface, before, href } = place

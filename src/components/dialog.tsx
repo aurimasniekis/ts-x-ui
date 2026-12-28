@@ -55,7 +55,11 @@ export function DialogContent(given: DialogContentProps) {
   return (
     <Apart>
       <D.Portal container={container}>
-        {part('overlay', D.Overlay, { className: 'fixed inset-0 z-50 bg-scrim data-[state=closed]:animate-fade-out data-[state=open]:animate-fade-in' })}
+        {part('overlay', D.Overlay, {
+          className: 'fixed inset-0 z-50 bg-scrim data-[state=closed]:animate-fade-out data-[state=open]:animate-fade-in',
+          // A click beside a dialog that stays would leave the focus on the page body.
+          onMouseDown: dismissible ? undefined : (e: React.MouseEvent) => e.preventDefault(),
+        })}
         {part(
           'root',
           D.Content,

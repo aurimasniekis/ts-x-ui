@@ -1,6 +1,6 @@
 import * as React from 'react'
 import { QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query'
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiProvider, createClient, createQueryClient, errorMessage, useAppMutation, useClient } from '../api/index.js'
@@ -27,18 +27,26 @@ function server() {
     /** Whether a sign-in also wants a second factor, and whether it is still missing. */
     twoFactor: false,
     limited: false,
+    /** A session that names no user, which `Me` allows. */
+    nameless: false,
+    /** Refusals of the password, first one first. */
+    logins: [] as Answer[],
     /** Refusals of the second factor, first one first. */
     codes: [] as Answer[],
     proofs: [] as string[],
     /** Answers to changes of a signed-in user, first one first. */
     answers: [] as Answer[],
     changes: [] as string[],
+    /** Holds the answer to this request back; it was decided when the request arrived. */
+    slow: undefined as { to: string; until: Promise<void> } | undefined,
     end: () => void (s.user = undefined),
     answer(method: string, path: string, body?: string): Answer {
-      const me = () => ({ authenticated: !!s.user, limited: s.limited, user: s.user ? { id: s.user, username: s.user, name: s.user } : null, roles: [], permissions: [{ object: '*', action: '*' }], two_factor_enabled: false, has_password: true, csrf_token: s.user ? `t-${s.user}` : 'visitor', providers: [] })
+      const me = () => ({ authenticated: !!s.user, limited: s.limited, user: s.user && !s.nameless ? { id: s.user, username: s.user, name: s.user } : null, roles: [], permissions: [{ object: '*', action: '*' }], two_factor_enabled: false, has_password: true, csrf_token: s.user ? `t-${s.user}` : 'visitor', providers: [] })
       if (path === '/auth/me') return [200, me()]
       if (path === '/features') return [200, { name: 'App', version: '1', features: {} }]
       if (path === '/auth/login') {
+        const refusal = s.logins.shift()
+        if (refusal) return refusal
         s.user = s.next
         s.limited = s.twoFactor
         return [200, me()]
@@ -72,7 +80,9 @@ function setup(ui: React.ReactNode, o: Pick<AuthProviderProps, 'expiredDialog'> 
   const s = server()
   const client = createClient({
     fetch: async (input, init) => {
-      const [status, body] = s.answer(init?.method ?? 'GET', String(input).replace('/api/v1', ''), init?.body as string | undefined)
+      const path = String(input).replace('/api/v1', '')
+      const [status, body] = s.answer(init?.method ?? 'GET', path, init?.body as string | undefined)
+      if (s.slow?.to === `${init?.method ?? 'GET'} ${path}`) await s.slow.until
       return new Response(body === undefined ? null : JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', ETag: '"1"' } })
     },
   })
@@ -870,5 +880,315 @@ describe('signing in again with a second factor', () => {
     expect(screen.getByRole('dialog', dialogName)).toBeInTheDocument()
     expect(title()).toHaveValue('Groceries')
     expect(t.navigate).not.toHaveBeenCalled()
+  })
+})
+
+describe('around the session dialog', () => {
+  const sleep = () => act(() => new Promise((r) => setTimeout(r, 50)))
+  const gone = () => waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+
+  /** A list on screen, and how often it was asked for. */
+  function List() {
+    const client = useClient()
+    useQuery({ queryKey: ['list'], queryFn: () => client.request('/list') })
+    return <NoteForm />
+  }
+  async function ended(ui: React.ReactNode = <List />, o?: Parameters<typeof setup>[1]) {
+    const t = setup(ui, o)
+    const asked = vi.spyOn(t.s, 'answer')
+    const lists = () => asked.mock.calls.filter((c) => c[1] === '/list').length
+    await t.user.type(await screen.findByLabelText('Title'), 'Groceries')
+    t.s.end()
+    await t.user.click(screen.getByRole('button', { name: 'Save' }))
+    await t.dialog()
+    return { ...t, lists }
+  }
+
+  it('asks nothing for a change that was sent at the code and answered after it', async () => {
+    let send = () => {}
+    function Automatic() {
+      const client = useClient()
+      const save = useAppMutation({ mutationFn: () => client.request('/notes', { method: 'PUT' }) })
+      send = () => save.mutate()
+      return <NoteForm />
+    }
+    const t = await ended(<Automatic />)
+    await t.password()
+    await screen.findByLabelText('Authentication code')
+    let answer = () => {}
+    t.s.slow = { to: 'PUT /notes', until: new Promise<void>((r) => (answer = r)) }
+    await act(async () => send())
+    await waitFor(() => expect(t.s.changes).toContain('PUT /notes'))
+    await t.user.keyboard('123456{Enter}')
+    await gone()
+    await act(async () => answer())
+    await waitFor(() => expect(t.toasts()).toContain('the second factor is pending'))
+    expect(screen.queryByRole('dialog', { name: 'Confirm it is you' })).not.toBeInTheDocument()
+  })
+
+  it.each(['with the password', 'with a code', 'in another tab', 'after a refetch found nobody'])('asks for a list once after signing in %s', async (how) => {
+    const t = how === 'after a refetch found nobody' ? await (async () => {
+      const t = await ended()
+      await act(() => t.qc.refetchQueries({ queryKey: ['session'] }))
+      return t
+    })() : await ended()
+    await sleep()
+    const before = t.lists()
+    if (how === 'with a code') {
+      await t.password()
+      await t.user.type(await screen.findByLabelText('Authentication code'), '123456{Enter}')
+    } else if (how === 'in another tab') {
+      t.s.user = 'ada'
+      window.dispatchEvent(new Event('focus'))
+    } else await t.signIn()
+    await gone()
+    await sleep()
+    expect(t.lists() - before).toBe(1)
+  })
+
+  /** A dialog of the application's own that puts in a form of its own for every step. */
+  function NewFormPerStep() {
+    const [at, setAt] = React.useState('password')
+    const Part = () => {
+      const form = useLoginForm()
+      React.useEffect(() => setAt(form.step), [form.step])
+      return <LoginForm form={form} />
+    }
+    const Stable = React.useRef(Part).current
+    return useAuth().expired ? (
+      <div role="dialog" aria-label="Your session has ended">
+        <Stable key={at} />
+      </div>
+    ) : null
+  }
+
+  it('starts a new useLoginForm at the code when only that is owed', async () => {
+    const t = await ended(<List />, { expiredDialog: <NewFormPerStep /> })
+    t.s.next = 'ada'
+    t.s.twoFactor = true
+    // By the element: the dialog's form is replaced as it goes.
+    await t.user.type(screen.getByLabelText('Username'), 'ada')
+    await t.user.type(screen.getByLabelText('Password'), 'pw{Enter}')
+    await sleep()
+    expect(screen.queryByLabelText('Password')).not.toBeInTheDocument()
+    await t.user.type(screen.getByLabelText('Authentication code'), '123456{Enter}')
+    await gone()
+  })
+
+  it.each(['with the password', 'with a code'])('gives the focus back to the button that was busy, after signing in %s', async (how) => {
+    const t = await ended()
+    if (how === 'with a code') {
+      await t.password()
+      await t.user.type(await screen.findByLabelText('Authentication code'), '123456{Enter}')
+    } else await t.signIn()
+    await gone()
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save' })).toHaveFocus())
+  })
+
+  it('goes on to the code in a dialog of its own without fresh, after the password in another tab', async () => {
+    function NotFresh() {
+      return <LoginForm form={useLoginForm()} />
+    }
+    function Own() {
+      return useAuth().expired ? (
+        <div role="dialog" aria-label="Your session has ended">
+          <NotFresh />
+        </div>
+      ) : null
+    }
+    const t = await ended(<List />, { expiredDialog: <Own /> })
+    Object.assign(t.s, { user: 'ada', limited: true, twoFactor: true })
+    window.dispatchEvent(new Event('focus'))
+    expect(await screen.findByLabelText('Authentication code')).toBeInTheDocument()
+  })
+
+  it('keeps the focus in the dialog on a click beside it', async () => {
+    const t = await ended()
+    const user = screen.getByLabelText('Username')
+    expect(user).toHaveFocus()
+    await t.user.click(document.querySelector<HTMLElement>('[data-part=overlay]')!)
+    expect(user).toHaveFocus()
+  })
+
+  /** A dialog of the application's own, with a form that sends a change once signed in. */
+  function ownDialog(send: () => void) {
+    function Form() {
+      return <LoginForm form={useLoginForm({ onDone: send })} />
+    }
+    return function Own() {
+      return useAuth().expired ? (
+        <div role="dialog" aria-label="Your session has ended">
+          <Form />
+        </div>
+      ) : null
+    }
+  }
+
+  /** A page that saves by itself, and how to make it. */
+  function saver() {
+    const handle = { send: () => {} }
+    function Saver() {
+      const client = useClient()
+      const save = useAppMutation({ mutationFn: () => client.request('/notes', { method: 'PUT' }) })
+      handle.send = () => save.mutate()
+      return null
+    }
+    return { handle, Saver }
+  }
+
+  it.each([
+    ['a password, after a refetch found nobody', 'reauth_required', false],
+    ['a code, after the second factor', 'mfa_required', true],
+  ])('asks for %s when a change sent in onDone needs it', async (_, code, twoFactor) => {
+    const { handle, Saver } = saver()
+    const Own = ownDialog(() => handle.send())
+    // No list beside it: the server's answer is for the change.
+    const t = await ended(
+      <>
+        <NoteForm />
+        <Saver />
+      </>,
+      { expiredDialog: <Own /> },
+    )
+    await act(() => t.qc.refetchQueries({ queryKey: ['session'] }))
+    t.s.answers.push([401, { code, detail: 'sign in again for this' }])
+    if (twoFactor) {
+      await t.password()
+      await t.user.type(await screen.findByLabelText('Authentication code'), '123456{Enter}')
+    } else {
+      t.s.next = 'ada'
+      await t.user.type(screen.getByLabelText('Username'), 'ada')
+      await t.user.type(screen.getByLabelText('Password'), 'pw{Enter}')
+    }
+    expect(await screen.findByRole('dialog', { name: 'Confirm it is you' })).toBeInTheDocument()
+    expect(screen.queryByRole('dialog', { name: 'Your session has ended' })).not.toBeInTheDocument()
+  })
+
+  it('reads a refused list again when the session names no user', async () => {
+    const t = setup(<List />)
+    t.s.nameless = true
+    const asked = vi.spyOn(t.s, 'answer')
+    const lists = () => asked.mock.calls.filter((c) => c[1] === '/list').length
+    await screen.findByLabelText('Title')
+    t.s.end()
+    await act(() => t.qc.refetchQueries({ queryKey: ['session'] }))
+    await t.dialog()
+    await act(() => t.qc.refetchQueries({ queryKey: ['list'] }))
+    const before = lists()
+    await t.signIn()
+    await sleep()
+    expect(lists() - before).toBe(1)
+  })
+
+  it('gives the focus back to the field, not to a button that left it there', async () => {
+    const { handle, Saver } = saver()
+    const t = setup(
+      <>
+        <textarea aria-label="Notes" />
+        <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => handle.send()}>
+          Bold
+        </button>
+        <Saver />
+      </>,
+    )
+    const notes = await screen.findByLabelText('Notes')
+    await t.user.click(notes)
+    t.s.end()
+    await t.user.click(screen.getByRole('button', { name: 'Bold' }))
+    await t.signIn()
+    await waitFor(() => expect(notes).toHaveFocus())
+  })
+
+  it('gives the focus back to the field, not to a button that was only touched', async () => {
+    const { handle, Saver } = saver()
+    const t = setup(
+      <>
+        <textarea aria-label="Notes" />
+        <button type="button">Archive</button>
+        <Saver />
+      </>,
+    )
+    const notes = await screen.findByLabelText('Notes')
+    await t.user.click(notes)
+    // A finger that scrolls, started on the button: no press and no focus.
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'Archive' }))
+    t.s.end()
+    await act(async () => handle.send())
+    await t.signIn()
+    await waitFor(() => expect(notes).toHaveFocus())
+  })
+
+  it('gives the focus to the next row when the row of the button is gone', async () => {
+    const { handle, Saver } = saver()
+    let remove = () => {}
+    function Rows() {
+      const [rows, setRows] = React.useState(['first', 'second'])
+      remove = () => setRows(['second'])
+      return (
+        <ul>
+          {rows.map((row) => (
+            <li key={row}>
+              {row}
+              <button
+                type="button"
+                onClick={(e) => {
+                  // As when a button is busy, or in Safari, which does not focus a pressed one.
+                  e.currentTarget.blur()
+                  handle.send()
+                }}
+              >
+                Delete {row}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )
+    }
+    const t = setup(
+      <>
+        <Rows />
+        <Saver />
+      </>,
+    )
+    await screen.findByRole('list')
+    t.s.end()
+    await t.user.click(screen.getByRole('button', { name: 'Delete first' }))
+    await t.dialog()
+    act(() => remove())
+    await t.signIn()
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Delete second' })).toHaveFocus())
+  })
+
+  it.each(['after a wrong password here', 'after "Start over"'])('goes on to the code without the old error, %s and the password in another tab', async (how) => {
+    function Form() {
+      return <LoginForm form={useLoginForm()} />
+    }
+    function Own() {
+      return useAuth().expired ? (
+        <div role="dialog" aria-label="Your session has ended">
+          <Form />
+        </div>
+      ) : null
+    }
+    const t = await ended(<List />, { expiredDialog: <Own /> })
+    const elsewhere = () => {
+      Object.assign(t.s, { user: 'ada', limited: true, twoFactor: true })
+      window.dispatchEvent(new Event('focus'))
+    }
+    if (how === 'after "Start over"') {
+      await t.password()
+      await t.user.click(await screen.findByRole('button', { name: 'Start over' }))
+      expect(await screen.findByLabelText('Password')).toBeInTheDocument()
+      await sleep()
+    } else {
+      t.s.logins.push([401, { code: 'invalid_credentials', detail: 'wrong password' }])
+      await t.user.type(screen.getByLabelText('Username'), 'ada')
+      await t.user.type(screen.getByLabelText('Password'), 'no{Enter}')
+      expect(await screen.findByText('wrong password')).toBeInTheDocument()
+    }
+    elsewhere()
+    expect(await screen.findByLabelText('Authentication code')).toBeInTheDocument()
+    // In the dialog: the page shows its own refusals beside one of your own.
+    expect(within(screen.getByRole('dialog')).queryByRole('alert')).not.toBeInTheDocument()
   })
 })

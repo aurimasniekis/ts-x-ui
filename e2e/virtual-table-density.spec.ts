@@ -30,8 +30,11 @@ async function setDensity(page: Page, density: string) {
 
 /** Scrolls to about row 100 and focuses row 102, or to others. */
 async function scrolled(page: Page, height: number, first = 100, focused = 102) {
-  await expect.poll(() => rowHeight(page, 0)).toBe(height)
-  await page.getByRole('region', { name: 'Runs, scrollable' }).evaluate((el, top) => void (el.scrollTop = top), first * height)
+  const region = page.getByRole('region', { name: 'Runs, scrollable' })
+  // A row has the height of a new density before the table has heard of it, and a scroll in between
+  // is kept at the row it was at with the old one. So wait until all 200 rows are counted with it.
+  await expect.poll(async () => Math.abs((await region.evaluate((el) => (el.scrollHeight - el.querySelector('thead')!.offsetHeight) / 200)) - height)).toBeLessThan(2)
+  await region.evaluate((el, top) => void (el.scrollTop = top), first * height)
   const box = page.getByRole('checkbox', { name: `Select run-${focused}`, exact: true })
   await box.focus()
   await frame(page)
@@ -105,6 +108,12 @@ const place = (page: Page) =>
     const row = [...table.querySelectorAll('tbody tr[data-index]')].find((r) => r.getBoundingClientRect().bottom > top + 1)!
     return { row: row.querySelector('th')!.textContent, covered: Math.round(top - row.getBoundingClientRect().top) }
   })
+
+/** After a reload, place() throws until the table draws a row below its header, and expect.poll does not retry a throw. */
+async function drawn(page: Page) {
+  await expect(page.getByRole('table', { name: 'Runs' })).toBeVisible()
+  await expect.poll(() => firstRow(page)).not.toBeNaN()
+}
 
 /** Presses a button of the page without taking the focus from the table. */
 const press = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).evaluate((b: HTMLElement) => b.click())
@@ -258,6 +267,7 @@ test('a place that was restored after a reload stays when the table is taken off
   await scrolled(page, 36)
   const before = await place(page)
   await page.reload()
+  await drawn(page)
   const region = page.getByRole('region', { name: 'Runs, scrollable' })
   await expect.poll(() => place(page)).toEqual(before)
   await region.evaluate(async (el) => {

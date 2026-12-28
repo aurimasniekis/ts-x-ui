@@ -95,17 +95,23 @@ export function AuthProvider({ children, adapter: own, features, loginPath = '/s
   const half = held && found?.authenticated === true
   // For what is asked outside of rendering.
   const halfRef = React.useRef(false)
+  const heldRef = React.useRef(false)
   const knowsRef = React.useRef(false)
   React.useLayoutEffect(() => {
     halfRef.current = half
+    heldRef.current = held
     knowsRef.current = knows
-  }, [half, knows])
+  }, [half, held, knows])
   const me = held ? last : found
   const signedIn = me?.authenticated === true && !me.limited
   const info = useQuery({ ...serverInfoQuery(adapter), enabled: signedIn && !!adapter.info })
   const [expired, setExpired] = React.useState(false)
+  // The refs follow a render, and `onDone` of a sign-in can send a change before that one.
+  // The session in the cache is already complete then.
+  const signInDone = React.useCallback(() => stepFor(qc.getQueryData<Me>(sessionQuery(adapter).queryKey)) === 'done', [qc, adapter])
+  const stillHalf = React.useCallback(() => halfRef.current && !signInDone(), [signInDone])
   // While the dialog waits for the code, a refused change is its business, not a second question.
-  const reauth = React.useMemo(() => createReauth((e) => (halfRef.current ? undefined : adapter.reauthKind(e))), [adapter])
+  const reauth = React.useMemo(() => createReauth((e) => (stillHalf() ? undefined : adapter.reauthKind(e)), () => heldRef.current && !signInDone()), [adapter, stillHalf, signInDone])
   const ended = (held || (expired && holds)) && signedIn
   // Whose data is loaded.
   const owner = React.useRef<string>(undefined)
@@ -183,7 +189,7 @@ export function AuthProvider({ children, adapter: own, features, loginPath = '/s
 
   // Not a refusal after which the client has seen that the session holds.
   // Before the second factor the server refuses with what else asks for a code.
-  const lapsed = React.useCallback((error: unknown) => (adapter.isExpired(error) && !refusedInSession.has(error as object)) || (halfRef.current && adapter.reauthKind(error) === 'code'), [adapter])
+  const lapsed = React.useCallback((error: unknown) => (adapter.isExpired(error) && !refusedInSession.has(error as object)) || (stillHalf() && adapter.reauthKind(error) === 'code'), [adapter, stillHalf])
 
   // Any request may be the one that finds out that the session is over.
   React.useEffect(() => {
@@ -276,6 +282,17 @@ export function AuthProvider({ children, adapter: own, features, loginPath = '/s
     [qc],
   )
 
+  // After a sign-in in the dialog or in another tab, what was refused in between is read again.
+  // For a held page the session was incomplete, so following the session does that, and once
+  // is enough. It also clears the data for another account.
+  const readAgain = React.useCallback(
+    (now: Me) => {
+      // A session that names no user is not followed, so it is read here.
+      if (!(heldRef.current && owner.current) && now.user?.id === owner.current) void qc.invalidateQueries({ predicate: (q) => q.queryKey[0] !== 'session' })
+    },
+    [qc],
+  )
+
   // For the change feed, whose stream may be the first to notice.
   React.useEffect(() => {
     const shown = () => qc.getQueryData(sessionQuery(adapter).queryKey)
@@ -328,7 +345,7 @@ export function AuthProvider({ children, adapter: own, features, loginPath = '/s
             if (stepFor(now) === 'code' && now.user?.id === owner.current && knowsRef.current) return store(now)
             if (stepFor(now) !== 'done') return
             store(now)
-            void qc.invalidateQueries({ predicate: (q) => q.queryKey[0] !== 'session' })
+            readAgain(now)
           },
           () => {}, // the dialog stays
         )
@@ -341,7 +358,7 @@ export function AuthProvider({ children, adapter: own, features, loginPath = '/s
       window.removeEventListener('focus', look)
       document.removeEventListener('visibilitychange', look)
     }
-  }, [ended, adapter, store, qc])
+  }, [ended, adapter, store, readAgain])
 
   const signOut = React.useCallback(async () => {
     try {
@@ -371,7 +388,7 @@ export function AuthProvider({ children, adapter: own, features, loginPath = '/s
     await qc.invalidateQueries({ queryKey: ['session'] })
   }, [adapter, qc, navigate, loginPath, reauth, client])
 
-  const page = React.useMemo(() => ({ held, half, show, cover, steps: () => () => {} }), [held, half, show, cover])
+  const page = React.useMemo(() => ({ held, half, show, cover, readAgain, steps: () => () => {} }), [held, half, show, cover, readAgain])
   const inDialog = React.useMemo(() => ({ ...page, steps }), [page, steps])
 
   const { refetch } = session

@@ -1,11 +1,12 @@
 import * as React from 'react'
-import { useQueryClient } from '@tanstack/react-query'
 import { errorMessage } from '../api/client.js'
 import { Button } from '../components/button.js'
 import { Dialog, DialogContent, DialogFooter } from '../components/dialog.js'
 import { Field } from '../components/field.js'
 import { Input } from '../components/input.js'
 import { useWatchSend } from '../core/focus-after-send.js'
+import { OverlayContext } from '../components/overlay-root.js'
+import { lastPlace, returnFocus, returnFocusWhenEnabled, type Place } from '../core/return-focus.js'
 import { useStore } from '../core/store.js'
 import { secondFactorProof } from './adapter.js'
 import { PageSessionContext } from './page.js'
@@ -105,20 +106,39 @@ export function SessionExpiredDialog({ title = 'Your session has ended', descrip
   const name = displayName(me)
   const { cover } = React.useContext(PageSessionContext)
   React.useEffect(() => cover(notDone), [cover, notDone])
+  // What the page focused or pressed last, for when nothing has the focus as the dialog opens.
+  const last = React.useRef<Place>(undefined)
+  React.useEffect(() => (expired ? undefined : lastPlace('[data-txu-session]', (p) => (last.current = p))), [expired])
   return (
     <Dialog open={expired}>
-      <DialogContent title={title} description={description ?? `Sign in again${name ? ` as ${name}` : ''} to go on where you were.`} size="sm" dismissible={false}>
+      <ExpiredContent last={last} title={title} description={description ?? `Sign in again${name ? ` as ${name}` : ''} to go on where you were.`}>
         {expired && <ExpiredForm onLeave={() => void signOut()} />}
-      </DialogContent>
+      </ExpiredContent>
     </Dialog>
   )
 }
 
+/** The dialog's surface. Signing in gives the focus back to where it was. */
+function ExpiredContent({ last, ...props }: { last: React.RefObject<Place | undefined>; title: React.ReactNode; description: React.ReactNode; children: React.ReactNode }) {
+  // What had the focus as the dialog opened comes before what was only pressed.
+  const { place } = React.useContext(OverlayContext)
+  const giveBack = (e: Event) => {
+    const to = place ?? last.current
+    if (!to) return
+    const at = document.activeElement
+    if (at && at !== document.body && !(e.target as Element).contains(at)) return
+    // A control that is gone may have something that takes over, such as in the next row.
+    if (!to.element.isConnected) return void (returnFocus(to) && e.preventDefault())
+    e.preventDefault()
+    returnFocusWhenEnabled(to)
+  }
+  return <DialogContent {...props} size="sm" dismissible={false} data-txu-session="" onCloseAutoFocus={giveBack} />
+}
+
 function ExpiredForm({ onLeave }: { onLeave: () => void }) {
-  const qc = useQueryClient()
-  const form = useLoginForm({ next: here(), fresh: true, onDone: () => void qc.invalidateQueries({ predicate: (q) => q.queryKey[0] !== 'session' }) })
   // The password may have been given elsewhere, such as in another tab.
-  const { half } = React.useContext(PageSessionContext)
+  const { half, readAgain } = React.useContext(PageSessionContext)
+  const form = useLoginForm({ next: here(), fresh: true, onDone: readAgain })
   const askCode = React.useEffectEvent(() => form.step === 'password' && form.show('code'))
   React.useEffect(() => {
     if (half) askCode()
@@ -126,7 +146,7 @@ function ExpiredForm({ onLeave }: { onLeave: () => void }) {
   return (
     <div className="flex flex-col gap-3">
       <LoginForm form={form} />
-      <Button variant="ghost" size="sm" className="self-center" onClick={onLeave}>
+      <Button variant="ghost" size="sm" className="self-center pointer-coarse:h-11" onClick={onLeave}>
         Sign out instead
       </Button>
     </div>
