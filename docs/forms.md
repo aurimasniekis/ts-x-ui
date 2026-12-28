@@ -277,7 +277,7 @@ around them, such as the `DialogContent`, and call the check in each button that
 sends. The dialog stands inside a `<Dialog>`:
 
 ```tsx
-import { Button, DialogContent, Field, holdIncomplete } from '@aurimasniekis/ts-x-ui'
+import { Button, Dialog, DialogContent, Field, holdIncomplete } from '@aurimasniekis/ts-x-ui'
 import { DateInput } from '@aurimasniekis/ts-x-ui/inputs'
 
 function DueDialog({ save }: { save: (due?: string) => void }) {
