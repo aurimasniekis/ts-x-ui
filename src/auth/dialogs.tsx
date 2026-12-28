@@ -117,6 +117,12 @@ export function SessionExpiredDialog({ title = 'Your session has ended', descrip
 function ExpiredForm({ onLeave }: { onLeave: () => void }) {
   const qc = useQueryClient()
   const form = useLoginForm({ next: here(), fresh: true, onDone: () => void qc.invalidateQueries({ predicate: (q) => q.queryKey[0] !== 'session' }) })
+  // The password may have been given elsewhere, such as in another tab.
+  const { half } = React.useContext(PageSessionContext)
+  const askCode = React.useEffectEvent(() => form.step === 'password' && form.show('code'))
+  React.useEffect(() => {
+    if (half) askCode()
+  }, [half])
   return (
     <div className="flex flex-col gap-3">
       <LoginForm form={form} />
