@@ -138,9 +138,6 @@ by dragging is not included.
 names its `row`; with `to` it is a link. A row with `empty` says that while it
 has no events in the range.
 
-Made in the browser, the view measures itself before it draws its rows, so they
-are drawn once. An effect of yours that runs as it mounts may not find them yet.
-
 A complete example, the "Timeline of a week" of the playground:
 
 ```tsx

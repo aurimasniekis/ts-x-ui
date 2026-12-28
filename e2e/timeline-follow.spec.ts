@@ -41,6 +41,13 @@ async function open(page: Page) {
   await at(page, await opens(page, NOW))
 }
 
+test('opens where it starts with a field in a row that takes the focus', async ({ page }) => {
+  await page.goto('/screens/timeline?field')
+  await expect(page.getByRole('textbox', { name: 'Find a line' })).toBeFocused()
+  await at(page, await opens(page, NOW))
+  await expect(state(page)).toHaveText('yes, 0 changes')
+})
+
 test('keeps now as the clock goes on, and up and down is no move', async ({ page }) => {
   await open(page)
   await later(page, '2026-01-06T10:30:00Z')

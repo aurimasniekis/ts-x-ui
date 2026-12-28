@@ -68,11 +68,54 @@ describe('what is drawn', () => {
     expect(within(shown[1]!).getAllByRole('button').length).toBeLessThan(13)
     expect(region()).toHaveAccessibleDescription(/^120 rows, times in UTC/)
   })
-  it('draws each event once as it opens, where it starts', () => {
-    const renderEvent = vi.fn((_: unknown, own: React.ReactNode) => own)
+  it('draws at most twice as many events as it opens with, none from the left edge', () => {
+    const renderEvent = vi.fn((_: TimelineEvent, own: React.ReactNode) => own)
     view({ renderEvent, rows: many, events: crowd, showTime: new Date(START + 20 * HOUR) })
     expect(has('1 at 20')).toBe(true)
-    expect(renderEvent).toHaveBeenCalledTimes(screen.getAllByRole('button').length)
+    // The window of jsdom is larger than the view, so the first draw has more rows than stay.
+    expect(renderEvent.mock.calls.length).toBeLessThanOrEqual(2 * screen.getAllByRole('button').length)
+    expect(renderEvent.mock.calls.filter(([e]) => Number(e.start) < START + 10 * HOUR)).toHaveLength(0)
+  })
+  it('keeps the page as it is while what is in a row loads, in a transition', async () => {
+    let arrive = (_: string) => {}
+    const loading = new Promise<string>((done) => (arrive = done))
+    const Later = () => <>{React.use(loading)}</>
+    function Page() {
+      const [open, setOpen] = React.useState(false)
+      return (
+        <React.Suspense fallback={<p>Loading</p>}>
+          <button type="button" onClick={() => React.startTransition(() => setOpen(true))}>
+            Open
+          </button>
+          {open && <TimelineView label="Rooms" timeZone="UTC" rows={rows} events={some} range={range} renderEvent={() => <Later />} />}
+        </React.Suspense>
+      )
+    }
+    render(<Page />)
+    await act(async () => screen.getByRole('button', { name: 'Open' }).click())
+    expect(screen.queryByText('Loading')).toBeNull()
+    expect(screen.queryByRole('region')).toBeNull()
+    await act(async () => arrive('Ready'))
+    expect(get('a at 1')).toHaveTextContent('Ready')
+  })
+  it('has its rows for the refs and effects of the caller as it mounts', () => {
+    const seen: string[] = []
+    function Page() {
+      const found = React.useRef<HTMLSpanElement>(null)
+      const host = React.useRef<HTMLDivElement>(null)
+      React.useLayoutEffect(() => {
+        seen.push(found.current?.textContent ?? 'no ref')
+        host.current!.querySelector<HTMLElement>('button[tabindex="0"]')?.focus()
+      }, [])
+      return (
+        <div ref={host}>
+          <TimelineView label="Rooms" timeZone="UTC" rows={rows} events={some} range={range} renderRowHead={(r, own) => (r.id === 'a' ? <span ref={found}>{r.title}</span> : own)} />
+        </div>
+      )
+    }
+    render(<Page />)
+    expect(seen).toEqual(['Room a'])
+    expect(get('a at 1')).toHaveFocus()
   })
   it('has its rows on the server, and hydrates them', async () => {
     const failed = vi.fn()

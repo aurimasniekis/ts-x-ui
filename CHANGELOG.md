@@ -12,10 +12,9 @@ below 1.0, a minor version can break things; such changes are marked.
 
 ### Changed
 
-- `TimelineView` opens faster. Made in the browser, it now draws its rows once,
-  at the position it starts at, after it has measured itself; an effect of the
-  caller that runs as it mounts may not find them yet. The server renders them
-  as before. The times of its events are worked out once for each day.
+- `TimelineView` opens faster. Made in the browser, it now draws its first
+  events about where it starts, not at the left edge and for a 1280 px width.
+  The times of its events are worked out once for each day.
 - When `hourWidth` or the width of a `TimelineView` changes, the time an eighth
   from the left stays there, where the view opens. Before, a zoom kept the time
   in the middle and another width the time at the left edge. A view at the start
