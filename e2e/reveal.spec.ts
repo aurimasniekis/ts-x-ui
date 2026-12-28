@@ -8,7 +8,10 @@ const sizes = { desktop: { width: 1280, height: 700 }, phone }
 
 async function open(page: Page, button?: string) {
   await page.goto('/screens/reveal')
-  if (button) await page.getByRole('button', { name: button, exact: true }).click()
+  if (!button) return
+  await page.getByRole('button', { name: button, exact: true }).click()
+  // A dialog or drawer rises as it opens: a place measured before that ends is not where it stays.
+  if (button !== 'Page choice') await page.getByRole('dialog').evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)))
 }
 
 /** Scrolls the field to where its bottom edge is the bottom of what is seen, with the message below that. */

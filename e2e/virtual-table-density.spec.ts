@@ -30,8 +30,11 @@ async function setDensity(page: Page, density: string) {
 
 /** Scrolls to about row 100 and focuses row 102, or to others. */
 async function scrolled(page: Page, height: number, first = 100, focused = 102) {
-  await expect.poll(() => rowHeight(page, 0)).toBe(height)
-  await page.getByRole('region', { name: 'Runs, scrollable' }).evaluate((el, top) => void (el.scrollTop = top), first * height)
+  const region = page.getByRole('region', { name: 'Runs, scrollable' })
+  // A row has the height of a new density before the table has heard of it, and a scroll in between
+  // is kept at the row it was at with the old one. So wait until all 200 rows are counted with it.
+  await expect.poll(async () => Math.abs((await region.evaluate((el) => (el.scrollHeight - el.querySelector('thead')!.offsetHeight) / 200)) - height)).toBeLessThan(2)
+  await region.evaluate((el, top) => void (el.scrollTop = top), first * height)
   const box = page.getByRole('checkbox', { name: `Select run-${focused}`, exact: true })
   await box.focus()
   await frame(page)
