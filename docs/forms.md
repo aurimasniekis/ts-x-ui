@@ -272,18 +272,24 @@ next send goes without it. Call it also before
 `<form>` without `noValidate` is refused by the browser itself, with its own
 words.
 
-**In a dialog** the fields are often not in a `<form>`. Pass the element around
-them, and call the check in each button that saves:
+**In a dialog** the fields are often not in a `<form>`. Pass the element
+around them, such as the `DialogContent`, and call the check in each button that
+sends. The dialog stands inside a `<Dialog>`:
 
 ```tsx
+import { Button, DialogContent, Field, holdIncomplete } from '@aurimasniekis/ts-x-ui'
+import { DateInput } from '@aurimasniekis/ts-x-ui/inputs'
+
 function DueDialog({ save }: { save: (due?: string) => void }) {
   const [due, setDue] = useState<string>()
   const body = useRef<HTMLDivElement>(null)
 
   return (
-    <DialogContent>
+    <DialogContent title="Due date">
       <div ref={body}>
-        <DateInput label="Due" value={due} onValueChange={setDue} />
+        <Field label="Due">
+          <DateInput value={due} onValueChange={setDue} />
+        </Field>
       </div>
       <Button onClick={() => { if (!holdIncomplete(body.current!)) save(due) }}>
         Save
@@ -291,9 +297,14 @@ function DueDialog({ save }: { save: (due?: string) => void }) {
     </DialogContent>
   )
 }
+
+<Dialog>
+  <Dialog.Trigger>Set due date</Dialog.Trigger>
+  <DueDialog save={save} />
+</Dialog>
 ```
 
-Every action that sends the values needs the call, not only the save. A **Try it**
+Every action that sends the values needs the call, not only the save: a **Try it**
 button that sends them to a test endpoint calls it too.
 
 **Steps, tabs and hidden fields.** Only fields that are on the page are asked. A
