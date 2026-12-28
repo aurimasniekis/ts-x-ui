@@ -637,7 +637,8 @@ export function aggregate<T>(c: Column<T>, rows: T[]): React.ReactNode {
 function Spacer({ height, span }: { height: number; span: number }) {
   return (
     <tr aria-hidden="true">
-      <td colSpan={span} style={{ height, padding: 0 }} />
+      {/* No transition: with reduced motion it would get one of 1 ms, and the next scroll would be worked out from the old height. */}
+      <td colSpan={span} className="transition-none" style={{ height, padding: 0 }} />
     </tr>
   )
 }

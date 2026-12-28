@@ -55,7 +55,10 @@ export function fakeShell(): { source: TerminalSource; input: (data: string) => 
         if (c === '\r') {
           const cmd = line.trim()
           line = ''
-          write(cmd === 'clear' ? `${E}2J${E}H${prompt}` : `\r\n${cmd ? `${answers[cmd] ?? `sh: ${cmd}: not found`}\r\n` : ''}${prompt}`)
+          // `stty cols` changes the width, as a resized shell would.
+          const cols = Number(/^stty cols (\d+)$/.exec(cmd)?.[1])
+          if (cols) sink?.push([{ at: 0, type: 'resize', cols, rows: 14 }])
+          write(cmd === 'clear' ? `${E}2J${E}H${prompt}` : `\r\n${cmd && !cols ? `${answers[cmd] ?? `sh: ${cmd}: not found`}\r\n` : ''}${prompt}`)
         } else if (c === '\u007f') {
           if (line) write('\b \b')
           line = line.slice(0, -1)

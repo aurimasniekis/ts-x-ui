@@ -102,7 +102,10 @@ change the outermost provider.
 
 ## Motion and contrast
 
-Animations stop under `prefers-reduced-motion`. The library's tests hold the
+Animations stop under `prefers-reduced-motion`: every element gets a transition
+of 1 ms there, and `body` none. So a size or position that your code sets may
+not be in effect when it reads it right after; give such an element the class
+`transition-none`. The library's tests hold the
 default text colours at 4.5:1 on every surface; check your own colours in the
 theme editor.
 

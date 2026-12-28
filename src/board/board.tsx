@@ -198,7 +198,7 @@ function Drop({ id, disabled, part, children }: { id: string; disabled?: boolean
 function Sortable({ id, label, disabled, children }: { id: string; label: string; disabled?: boolean; children: React.ReactNode }) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition } = useSortable({ id, disabled })
   return (
-    <div ref={setNodeRef} style={{ transform: CSS.Translate.toString(transform), transition }} {...listeners} className={cn('relative rounded-lg [touch-action:manipulation]', !disabled && 'cursor-grab')}>
+    <div ref={setNodeRef} style={{ transform: CSS.Translate.toString(transform), transition }} {...listeners} className={cn('relative rounded-lg [touch-action:manipulation] motion-reduce:transition-none', !disabled && 'cursor-grab')}>
       {children}
       {!disabled && (
         <button ref={setActivatorNodeRef} type="button" {...attributes} className="sr-only rounded-md bg-elevated px-2 text-meta text-primary shadow-md focus-visible:not-sr-only focus-visible:absolute focus-visible:right-2 focus-visible:bottom-2 focus-visible:z-10 focus-visible:h-7">
