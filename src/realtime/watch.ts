@@ -38,6 +38,13 @@ export interface WatchOptions {
   onChange: (c: ChangeEvent) => void
   /** Changes were missed: everything shown may be stale. */
   onGap: () => void
+  /**
+   * A connection that had no change to continue from got its `position`. The
+   * changes before it are not sent, so what you fetched, or began to fetch,
+   * before this call may be out of date: fetch it again. Later connections
+   * continue with `after` and do not call this.
+   */
+  onStart?: () => void
   onState?: (s: WatchState) => void
   /**
    * Whether the session still holds, asked before every reconnect. false is asked
@@ -76,6 +83,8 @@ export function createWatch(o: WatchOptions) {
   function connect() {
     timer = undefined
     o.onState?.(attempt ? 'reconnecting' : 'connecting')
+    // With nothing to continue from, the server starts at its latest change.
+    let fresh = last === undefined
     const src = make(o.url(last))
     source = src
     const on = (type: string, fn: (data: string, id: string) => void) =>
@@ -90,6 +99,9 @@ export function createWatch(o: WatchOptions) {
     on('position', (data) => {
       last = (JSON.parse(data) as { seq: number }).seq
       online()
+      if (!fresh) return
+      fresh = false
+      o.onStart?.()
     })
     on('change', (data) => {
       const c = JSON.parse(data) as ChangeEvent

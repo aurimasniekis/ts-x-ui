@@ -85,7 +85,10 @@ describe('RealtimeProvider and the session', () => {
     )
     const view = render(tree(true))
     await pass(0)
+    // The first position fetches again. The tests count from before that fetch.
+    vi.mocked(load).mockClear()
     act(() => sources[0]!.emit('position', { seq: 4 }))
+    await pass(0)
     return { rerender: (enabled: boolean, key?: string) => view.rerender(tree(enabled, key)) }
   }
   const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
@@ -337,7 +340,10 @@ describe('RealtimeProvider inside AuthProvider', () => {
     )
     const view = render(tree('first'))
     await pass(100)
+    // The first position fetches again. The tests count from before that fetch.
+    loads = 0
     act(() => sources[0]!.emit('position', { seq: 4 }))
+    await pass(100)
     fireEvent.change(screen.getByLabelText('Draft'), { target: { value: 'half written' } })
     asked = 0
     return () => view.rerender(tree('second'))

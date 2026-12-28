@@ -72,11 +72,29 @@ server, 429 and 5xx mean that it is not known yet. Every other answer, such as
 sessions keeps its live updates.
 
 Once a stream has been open, a later start (`enabled` again, a newly mounted
-provider) asks before it connects. The first start of a page does not. A later
-start does not report what changed before it. A reconnect continues after the
-last change it saw, so nothing is missed. A
-stream that ends before it has sent its `position` starts anew, and what changed
-in between is not reported.
+provider) asks before it connects. The first start of a page does not. A
+reconnect continues after the last change it saw, so the server sends what
+changed in between.
+
+A change, or a `gap`, can arrive while a query is fetched for the first time,
+or while a query that is not on screen is fetched again, and that answer may be
+from before the change. Such a fetch is left to finish and then repeated, once
+however many changes came; a query that is not on screen is only marked as
+stale, and is fetched when it is next used. A first fetch that fails is not
+repeated. A running fetch of a query on screen that already has data is
+cancelled and started again, as `invalidateQueries` does.
+
+A stream that has no change to continue from, at the first start, at a later
+one, or after it ended before its `position`, does not report what changed
+before that position. So when the position arrives, what was fetched or began to
+be fetched before it is fetched again, once: queries on screen at once, others
+when they are next used. A first fetch that is still running is left to finish
+and then repeated. Queries that start after the position are not fetched twice.
+The `session` query is left alone, and so is a query that has only failed. On a
+usual page load this means a second request for most of what the page shows.
+A query with `staleTime: 'static'` is never fetched again: use it only for what
+no change affects, and it is spared the second request.
+`createWatch` tells you the same moment with `onStart`.
 
 Inside an `AuthProvider` the page follows the session. After the third "not
 signed in" the dialog "Your session has ended" opens over a page of `AuthGuard`, as it does
