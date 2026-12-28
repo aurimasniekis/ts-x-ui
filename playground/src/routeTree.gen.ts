@@ -26,6 +26,8 @@ import { Route as ScreensSessionRouteImport } from './routes/screens.session'
 import { Route as ScreensStorageRouteImport } from './routes/screens.storage'
 import { Route as ScreensTerminalFitRouteImport } from './routes/screens.terminal-fit'
 import { Route as ScreensTimelineRouteImport } from './routes/screens.timeline'
+import { Route as ScreensToastRouteImport } from './routes/screens.toast'
+import { Route as ScreensToastFocusRouteImport } from './routes/screens.toast-focus'
 import { Route as ScreensUsersRouteImport } from './routes/screens.users'
 import { Route as ScreensVirtualTableRouteImport } from './routes/screens.virtual-table'
 import { Route as ScreensZonesRouteImport } from './routes/screens.zones'
@@ -119,6 +121,16 @@ const ScreensTimelineRoute = ScreensTimelineRouteImport.update({
   path: '/screens/timeline',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ScreensToastRoute = ScreensToastRouteImport.update({
+  id: '/screens/toast',
+  path: '/screens/toast',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ScreensToastFocusRoute = ScreensToastFocusRouteImport.update({
+  id: '/screens/toast-focus',
+  path: '/screens/toast-focus',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ScreensUsersRoute = ScreensUsersRouteImport.update({
   id: '/screens/users',
   path: '/screens/users',
@@ -172,6 +184,8 @@ export interface FileRoutesByFullPath {
   '/screens/storage': typeof ScreensStorageRoute
   '/screens/terminal-fit': typeof ScreensTerminalFitRoute
   '/screens/timeline': typeof ScreensTimelineRoute
+  '/screens/toast': typeof ScreensToastRoute
+  '/screens/toast-focus': typeof ScreensToastFocusRoute
   '/screens/users': typeof ScreensUsersRoute
   '/screens/virtual-table': typeof ScreensVirtualTableRoute
   '/screens/zones': typeof ScreensZonesRoute
@@ -198,6 +212,8 @@ export interface FileRoutesByTo {
   '/screens/storage': typeof ScreensStorageRoute
   '/screens/terminal-fit': typeof ScreensTerminalFitRoute
   '/screens/timeline': typeof ScreensTimelineRoute
+  '/screens/toast': typeof ScreensToastRoute
+  '/screens/toast-focus': typeof ScreensToastFocusRoute
   '/screens/users': typeof ScreensUsersRoute
   '/screens/virtual-table': typeof ScreensVirtualTableRoute
   '/screens/zones': typeof ScreensZonesRoute
@@ -225,6 +241,8 @@ export interface FileRoutesById {
   '/screens/storage': typeof ScreensStorageRoute
   '/screens/terminal-fit': typeof ScreensTerminalFitRoute
   '/screens/timeline': typeof ScreensTimelineRoute
+  '/screens/toast': typeof ScreensToastRoute
+  '/screens/toast-focus': typeof ScreensToastFocusRoute
   '/screens/users': typeof ScreensUsersRoute
   '/screens/virtual-table': typeof ScreensVirtualTableRoute
   '/screens/zones': typeof ScreensZonesRoute
@@ -253,6 +271,8 @@ export interface FileRouteTypes {
     | '/screens/storage'
     | '/screens/terminal-fit'
     | '/screens/timeline'
+    | '/screens/toast'
+    | '/screens/toast-focus'
     | '/screens/users'
     | '/screens/virtual-table'
     | '/screens/zones'
@@ -279,6 +299,8 @@ export interface FileRouteTypes {
     | '/screens/storage'
     | '/screens/terminal-fit'
     | '/screens/timeline'
+    | '/screens/toast'
+    | '/screens/toast-focus'
     | '/screens/users'
     | '/screens/virtual-table'
     | '/screens/zones'
@@ -305,6 +327,8 @@ export interface FileRouteTypes {
     | '/screens/storage'
     | '/screens/terminal-fit'
     | '/screens/timeline'
+    | '/screens/toast'
+    | '/screens/toast-focus'
     | '/screens/users'
     | '/screens/virtual-table'
     | '/screens/zones'
@@ -332,6 +356,8 @@ export interface RootRouteChildren {
   ScreensStorageRoute: typeof ScreensStorageRoute
   ScreensTerminalFitRoute: typeof ScreensTerminalFitRoute
   ScreensTimelineRoute: typeof ScreensTimelineRoute
+  ScreensToastRoute: typeof ScreensToastRoute
+  ScreensToastFocusRoute: typeof ScreensToastFocusRoute
   ScreensUsersRoute: typeof ScreensUsersRoute
   ScreensVirtualTableRoute: typeof ScreensVirtualTableRoute
   ScreensZonesRoute: typeof ScreensZonesRoute
@@ -460,6 +486,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ScreensTimelineRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/screens/toast': {
+      id: '/screens/toast'
+      path: '/screens/toast'
+      fullPath: '/screens/toast'
+      preLoaderRoute: typeof ScreensToastRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/screens/toast-focus': {
+      id: '/screens/toast-focus'
+      path: '/screens/toast-focus'
+      fullPath: '/screens/toast-focus'
+      preLoaderRoute: typeof ScreensToastFocusRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/screens/users': {
       id: '/screens/users'
       path: '/screens/users'
@@ -545,6 +585,8 @@ const rootRouteChildren: RootRouteChildren = {
   ScreensStorageRoute: ScreensStorageRoute,
   ScreensTerminalFitRoute: ScreensTerminalFitRoute,
   ScreensTimelineRoute: ScreensTimelineRoute,
+  ScreensToastRoute: ScreensToastRoute,
+  ScreensToastFocusRoute: ScreensToastFocusRoute,
   ScreensUsersRoute: ScreensUsersRoute,
   ScreensVirtualTableRoute: ScreensVirtualTableRoute,
   ScreensZonesRoute: ScreensZonesRoute,

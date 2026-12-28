@@ -39,7 +39,8 @@ export function CommandPalette({ placeholder = 'Jump to a page or run a commandâ
   const providers = usePaletteProviders()
   const { navigate } = useNavigation()
   const [query, setQuery] = React.useState('')
-  useOverlayEscape(open, closePalette)
+  // Toasts stay at the bottom: on a phone the field and Cancel are at the top.
+  useOverlayEscape(open, closePalette, false)
   // For a dialog that a command opens: it goes back to where the palette was opened from.
   const [place, setPlace] = React.useState<Place>()
   const [was, setWas] = React.useState(false)
