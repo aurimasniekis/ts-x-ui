@@ -40,7 +40,7 @@ export interface AuthProviderProps {
   children: React.ReactNode
   /** How to talk to the server (default: goxAuth of the ApiProvider's client). Keep it stable. */
   adapter?: AuthAdapter
-  /** Modules that are on or off, over what the server says. */
+  /** Features that are on or off, over what the server says: modules, and facts about how it behaves, such as keeps_api_tokens. */
   features?: Record<string, boolean>
   /** Address of the sign-in page (default /sign-in). */
   loginPath?: string

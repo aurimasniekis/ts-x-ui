@@ -8,7 +8,7 @@ export interface Grant {
 
 export interface Access {
   grants: readonly Grant[]
-  /** Modules of the server that are on. A name that is missing counts as on. */
+  /** Features of the server that are on: modules, and facts about how it behaves, such as keeps_api_tokens. A name that is missing counts as on. */
   features?: Record<string, boolean>
 }
 
