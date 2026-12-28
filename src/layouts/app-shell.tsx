@@ -367,7 +367,7 @@ export function ShellTabBar({ navigation, above, max = 5 }: { navigation: Naviga
   const tab = 'group relative flex h-full w-full flex-col items-center justify-center gap-1 text-[10.5px] leading-3 font-medium text-muted transition-colors active:text-secondary data-[status=active]:text-accent-fg [&_svg]:size-[18px]'
   const mark = <span aria-hidden="true" className="absolute top-0 hidden h-0.5 w-7 rounded-b-full bg-accent group-data-[status=active]:block" />
   return (
-    <div className="fixed inset-x-0 bottom-0 z-40">
+    <div className="fixed inset-x-0 bottom-0 z-40" data-tsxui-covers="bottom">
       {above}
       {part(
         'tabBar',

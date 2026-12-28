@@ -130,8 +130,8 @@ them. After a sign-out in another tab this is the same, because the server
 answers the same. Behind the dialog, what was already loaded stays readable,
 until somebody else signs in or "Sign out instead" is pressed. When the same
 user signs in, live updates run again and missed changes are loaded. With
-two-factor sign-in a half-filled form is still lost: after the password the code
-is asked on the sign-in page.
+two-factor sign-in the dialog asks for the code too, and the page stays until it
+is accepted.
 
 When another user is signed in, in the dialog or in another tab, the page starts
 afresh, see [Signing in](auth.md). While the dialog is open, the

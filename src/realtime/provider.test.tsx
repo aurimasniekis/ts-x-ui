@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-quer
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import * as React from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ApiProvider, createClient } from '../api/index.js'
+import { ApiError, ApiProvider, createClient } from '../api/index.js'
 import { AuthGuard, AuthProvider, goxAuth, useSession, type Me } from '../auth/index.js'
 import { browserNavigation, NavigationProvider } from '../navigation/adapter.js'
 import { RealtimeProvider, type Affected } from './index.js'
@@ -463,6 +463,50 @@ describe('RealtimeProvider inside AuthProvider', () => {
     await pass(10_000)
     expect(own).toHaveBeenCalledTimes(1)
     expect(screen.getByText('user viewer')).toBeInTheDocument()
+  })
+
+  it.each<[string, () => Me]>([
+    ['nobody', () => visitor],
+    [
+      'a refusal',
+      () => {
+        throw new ApiError(401, 'unauthenticated', 'sign in required')
+      },
+    ],
+  ])('does not ask again over a sign-in for %s that was asked before it', async (_, no) => {
+    // The third question after the end of the stream is answered late.
+    let questions: number | undefined
+    let arrive: (() => void) | undefined
+    await start(undefined, () => {
+      const [, body] = session as [number, Me]
+      const answer = () => (body.authenticated ? body : no())
+      if (questions === undefined || ++questions !== 3) return Promise.resolve().then(answer)
+      return new Promise((resolve, reject) => {
+        arrive = () => {
+          try {
+            resolve(no())
+          } catch (e) {
+            reject(e)
+          }
+        }
+      })
+    })
+    questions = 0
+    session = [200, visitor]
+    end()
+    await pass(10_000)
+    expect(arrive).toBeDefined()
+    // Something else found out meanwhile, and the person signs in.
+    await act(() => qc.refetchQueries({ queryKey: ['session'] }))
+    await pass(100)
+    questions = undefined
+    await signInAs('boss')
+    expect(dialog()).not.toBeInTheDocument()
+    await act(async () => arrive!())
+    await pass(2000)
+    expect(dialog()).not.toBeInTheDocument()
+    expect(sources).toHaveLength(2)
+    expect(sources[1]!.closed).toBe(false)
   })
 
   it('asks to sign in when a check of the application says the session is over', async () => {

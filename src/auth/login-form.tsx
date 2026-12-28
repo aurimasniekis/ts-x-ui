@@ -8,6 +8,7 @@ import { Input, PasswordInput } from '../components/input.js'
 import { splitParts, useComponentProps, useParts, type Customizable } from '../theme/parts.js'
 import { safeNext, stepFor, type Me } from './adapter.js'
 import { useAuth } from './context.js'
+import { PageSessionContext } from './page.js'
 
 export type LoginStep = 'password' | 'code' | 'recovery'
 
@@ -50,7 +51,6 @@ export function useLoginForm({ next, onDone, error: initialError, fresh }: UseLo
   const [fields, setFields] = React.useState<Record<string, string>>({})
   const [busy, setBusy] = React.useState(false)
   const running = React.useRef(false)
-
   const show = (s: LoginStep) => {
     setError(undefined)
     setFields({})
@@ -212,6 +212,9 @@ export interface LoginFormProps extends Customizable<LoginFormPart, { step: Logi
 
 /** LoginForm draws what useLoginForm knows: the current step, its errors and single sign-on. */
 export function LoginForm(given: LoginFormProps) {
+  // It draws every step, so only it says that the code can be asked for.
+  const { steps } = React.useContext(PageSessionContext)
+  React.useEffect(() => steps(), [steps])
   const [custom, { form, fields, extraProviders = [] }] = splitParts(useComponentProps('LoginForm', given))
   const part = useParts<LoginFormPart, { step: LoginStep }>('LoginForm', custom, { step: form.step })
   const Step = { password: PasswordStep, code: TwoFactorForm, recovery: RecoveryCodeForm }[form.step]

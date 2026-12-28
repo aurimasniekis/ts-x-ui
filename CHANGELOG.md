@@ -23,11 +23,28 @@ below 1.0, a minor version can break things; such changes are marked.
 
 ### Fixed
 
+- A half-filled form was lost when somebody with two-factor sign-in signed in
+  again in the "Your session has ended" dialog: after the password the page left
+  for the sign-in page. The dialog now asks for the code, or a recovery code,
+  and the page stays until it is accepted. It does the same when the same user
+  has given only the password in another tab. Another account still gets a new
+  page. A dialog of your own given as `expiredDialog` keeps the page and asks
+  for the code when a `LoginForm` is inside it; any other leaves for the
+  sign-in page, as before. It does not go on to the code by itself when the
+  password was given in another tab: it stays at the password step, as before.
+  Single sign-on from the dialog still leaves the page.
+- The "Your session has ended" dialog could come back right after signing in,
+  with live updates off behind it, when an earlier question who is signed in was
+  answered late.
+- The field that takes the focus when a form is held back is now scrolled into
+  view with its label and message, also above a save bar or footer that sticks.
+  This holds for `holdIncomplete`, `FormRoot`, `SectionForm` and the dialogs of
+  the library. Before, the message under a field near the end of a dialog could
+  stay out of view.
 - Turning a phone and back, with another `hourWidth` for each way, moved a
   `TimelineView` that does not follow.
 - A hidden `TimelineView` whose `range` changed came back at the start of the
   range.
-
 - `DataTable` said nothing when a reload failed while it showed rows. It now
   keeps them and shows a notice above them, with a retry button when there is
   `onRetry`. **An application that already passes `error` gets this notice

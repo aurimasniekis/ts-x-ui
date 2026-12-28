@@ -12,7 +12,7 @@ import { browserNavigation, NavigationProvider } from '../navigation/adapter.js'
 import { toast, Toaster } from '../notifications/index.js'
 import { SectionForm, SettingsTextField, useSettings } from '../settings/index.js'
 import { DataTable } from '../tables/index.js'
-import { AuthGuard, AuthProvider, SessionExpiredDialog, useAuth, type AuthProviderProps } from './index.js'
+import { AuthGuard, AuthProvider, LoginForm, PasswordStep, SessionExpiredDialog, TwoFactorForm, useAuth, useLoginForm, type AuthProviderProps } from './index.js'
 
 const REFUSED = 'sign in or send an API token'
 const NOT_DONE = 'You are signed in again. Your last action may not have been carried out. Check, then try it again.'
@@ -27,11 +27,14 @@ function server() {
     /** Whether a sign-in also wants a second factor, and whether it is still missing. */
     twoFactor: false,
     limited: false,
+    /** Refusals of the second factor, first one first. */
+    codes: [] as Answer[],
+    proofs: [] as string[],
     /** Answers to changes of a signed-in user, first one first. */
     answers: [] as Answer[],
     changes: [] as string[],
     end: () => void (s.user = undefined),
-    answer(method: string, path: string): Answer {
+    answer(method: string, path: string, body?: string): Answer {
       const me = () => ({ authenticated: !!s.user, limited: s.limited, user: s.user ? { id: s.user, username: s.user, name: s.user } : null, roles: [], permissions: [{ object: '*', action: '*' }], two_factor_enabled: false, has_password: true, csrf_token: s.user ? `t-${s.user}` : 'visitor', providers: [] })
       if (path === '/auth/me') return [200, me()]
       if (path === '/features') return [200, { name: 'App', version: '1', features: {} }]
@@ -41,6 +44,13 @@ function server() {
         return [200, me()]
       }
       if (path === '/auth/login/2fa') {
+        const refusal = s.codes.shift()
+        if (refusal) {
+          // The half session is gone.
+          if ((refusal[1] as { code: string }).code === 'unauthenticated') s.end()
+          return refusal
+        }
+        s.proofs.push(body ?? '')
         s.limited = false
         return [200, me()]
       }
@@ -51,6 +61,7 @@ function server() {
       if (method !== 'GET') s.changes.push(`${method} ${path}`)
       if (path === '/settings/general') return s.user && method === 'GET' ? [200, { title: 'Old' }] : [401, { code: 'unauthenticated', detail: REFUSED }]
       if (!s.user) return [401, { code: 'unauthenticated', detail: REFUSED }]
+      if (s.limited) return [401, { code: 'mfa_required', detail: 'the second factor is pending' }]
       return s.answers.shift() ?? [200, {}]
     },
   }
@@ -61,7 +72,7 @@ function setup(ui: React.ReactNode, o: Pick<AuthProviderProps, 'expiredDialog'> 
   const s = server()
   const client = createClient({
     fetch: async (input, init) => {
-      const [status, body] = s.answer(init?.method ?? 'GET', String(input).replace('/api/v1', ''))
+      const [status, body] = s.answer(init?.method ?? 'GET', String(input).replace('/api/v1', ''), init?.body as string | undefined)
       return new Response(body === undefined ? null : JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', ETag: '"1"' } })
     },
   })
@@ -89,10 +100,12 @@ function setup(ui: React.ReactNode, o: Pick<AuthProviderProps, 'expiredDialog'> 
     },
   )
   const toasts = vi.spyOn(toast, 'error')
+  const navigate = vi.fn()
+  const qc = createQueryClient()
   render(
-    <QueryClientProvider client={createQueryClient()}>
+    <QueryClientProvider client={qc}>
       <ApiProvider client={client}>
-        <NavigationProvider adapter={{ ...browserNavigation, navigate: vi.fn() }}>
+        <NavigationProvider adapter={{ ...browserNavigation, navigate }}>
           <AuthProvider {...('expiredDialog' in o ? { expiredDialog: o.expiredDialog } : {})}>
             {o.unguarded ? ui : <AuthGuard>{ui}</AuthGuard>}
             {o.beside}
@@ -104,9 +117,19 @@ function setup(ui: React.ReactNode, o: Pick<AuthProviderProps, 'expiredDialog'> 
   const user = userEvent.setup()
   return {
     s,
+    qc,
+    navigate,
     user,
     toasts: () => toasts.mock.calls.map((c) => c[0]),
     dialog: () => screen.findByRole('dialog', { name: 'Your session has ended' }),
+    /** The password step alone, for an account with a second factor. */
+    async password(as = 'ada') {
+      s.next = as
+      s.twoFactor = true
+      const dialog = await screen.findByRole('dialog', { name: 'Your session has ended' })
+      await user.type(within(dialog).getByLabelText('Username'), as)
+      await user.type(within(dialog).getByLabelText('Password'), 'pw{Enter}')
+    },
     async signIn(as = 'ada') {
       s.next = as
       const dialog = await screen.findByRole('dialog', { name: 'Your session has ended' })
@@ -384,16 +407,6 @@ function Several() {
   )
 }
 
-/** What follows a second factor, as the sign-in page does it. */
-function SecondFactor() {
-  const auth = useAuth()
-  return (
-    <button type="button" onClick={() => void auth.adapter.secondFactor({ code: '123456' }).then(auth.store)}>
-      Send the code
-    </button>
-  )
-}
-
 async function refusedTogether(t: ReturnType<typeof setup>) {
   const button = await screen.findByRole('button', { name: 'Both' })
   t.s.end()
@@ -439,12 +452,12 @@ describe('after signing in again, that nothing was done', () => {
   })
 
   it('is said once the second factor is given', async () => {
-    const t = setup(<Several />, { beside: <SecondFactor /> })
-    t.s.twoFactor = true
+    const t = setup(<Several />)
     await refusedTogether(t)
-    await t.signIn()
+    await t.password()
+    await screen.findByLabelText('Authentication code')
     expect(t.toasts()).toEqual([])
-    await t.user.click(screen.getByRole('button', { name: 'Send the code' }))
+    await t.user.keyboard('123456{Enter}')
     await waitFor(() => expect(t.toasts()).toEqual([NOT_DONE]))
   })
 
@@ -574,5 +587,288 @@ describe('a reload that was refused because the session ended', () => {
     t.s.answers.push([401, { code: 'unauthenticated', detail: REFUSED }])
     await t.user.click(screen.getByRole('button', { name: 'Reload' }))
     expect(await screen.findByText('These rows may be out of date.')).toBeInTheDocument()
+  })
+})
+
+describe('signing in again with a second factor', () => {
+  const dialogName = { name: 'Your session has ended' }
+
+  /** A form that is half filled when the session ends. */
+  async function ended(ui: React.ReactNode = <NoteForm />) {
+    const t = setup(ui)
+    await t.user.type(await screen.findByLabelText('Title'), 'Groceries')
+    t.s.end()
+    await t.user.click(screen.getByRole('button', { name: 'Save' }))
+    await t.dialog()
+    return t
+  }
+  const title = () => screen.getByLabelText('Title')
+  const gone = () => waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+
+  it('asks for the code in the dialog and keeps the page', async () => {
+    const t = await ended()
+    await t.password()
+    const code = await screen.findByLabelText('Authentication code')
+    expect(code).toHaveAttribute('autocomplete', 'one-time-code')
+    expect(code).toHaveFocus()
+    expect(screen.getByRole('dialog', dialogName)).toContainElement(code)
+    expect(title()).toHaveValue('Groceries')
+    expect(t.navigate).not.toHaveBeenCalled()
+
+    await t.user.keyboard('123 456{Enter}')
+    await gone()
+    expect(t.s.proofs).toEqual(['{"code":"123456"}'])
+    expect(title()).toHaveValue('Groceries')
+    expect(t.navigate).not.toHaveBeenCalled()
+    expect(t.toasts()).toEqual([NOT_DONE])
+  })
+
+  it('takes a recovery code', async () => {
+    const t = await ended()
+    await t.password()
+    await t.user.click(await screen.findByRole('button', { name: 'Use a recovery code' }))
+    expect(screen.getByLabelText('Recovery code')).toHaveFocus()
+    await t.user.keyboard('abcd-efgh{Enter}')
+    await gone()
+    expect(t.s.proofs).toEqual(['{"recovery_code":"abcd-efgh"}'])
+    expect(title()).toHaveValue('Groceries')
+  })
+
+  it.each([
+    ['a wrong code', 422, 'invalid_code', 'that code did not work'],
+    ['too many tries', 429, 'rate_limited', 'too many attempts, wait and try again'],
+  ])('stays for another try after %s', async (_, status, code, detail) => {
+    const t = await ended()
+    await t.password()
+    await screen.findByLabelText('Authentication code')
+    t.s.codes.push([status, { code, detail }])
+    await t.user.keyboard('000000{Enter}')
+    expect(await screen.findByText(detail)).toBeInTheDocument()
+    expect(title()).toHaveValue('Groceries')
+    await t.user.clear(screen.getByLabelText('Authentication code'))
+    await t.user.type(screen.getByLabelText('Authentication code'), '123456{Enter}')
+    await gone()
+    expect(title()).toHaveValue('Groceries')
+  })
+
+  it('goes back to the password when the half sign-in expired', async () => {
+    const t = await ended()
+    await t.password()
+    await screen.findByLabelText('Authentication code')
+    t.s.codes.push([401, { code: 'unauthenticated', detail: 'sign in required' }])
+    await t.user.keyboard('123456{Enter}')
+    expect(await screen.findByLabelText('Password')).toBeInTheDocument()
+    expect(screen.getByText('sign in required')).toBeInTheDocument()
+    expect(title()).toHaveValue('Groceries')
+    await t.password()
+    await t.user.type(await screen.findByLabelText('Authentication code'), '123456{Enter}')
+    await gone()
+    expect(title()).toHaveValue('Groceries')
+  })
+
+  it('keeps the page when the person starts over', async () => {
+    const t = await ended()
+    await t.password()
+    await t.user.click(await screen.findByRole('button', { name: 'Start over' }))
+    expect(await screen.findByLabelText('Password')).toBeInTheDocument()
+    await waitFor(() => expect(t.qc.getQueryData<{ authenticated: boolean }>(['session'])?.authenticated).toBe(false))
+    expect(title()).toHaveValue('Groceries')
+    expect(t.navigate).not.toHaveBeenCalled()
+  })
+
+  it('does not keep the page for another account', async () => {
+    const t = await ended()
+    await t.password('bob')
+    await waitFor(() => expect(screen.queryByLabelText('Title')).not.toBeInTheDocument())
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    await waitFor(() => expect(t.navigate).toHaveBeenCalledWith('/sign-in', { replace: true }))
+  })
+
+  it('leaves for the sign-in page when the person signs out instead', async () => {
+    const t = await ended()
+    await t.password()
+    await screen.findByLabelText('Authentication code')
+    await t.user.click(screen.getByRole('button', { name: 'Sign out instead' }))
+    await waitFor(() => expect(screen.queryByLabelText('Title')).not.toBeInTheDocument())
+    expect(t.navigate).toHaveBeenCalledWith('/sign-in')
+  })
+
+  it('asks for the code on return when the password was given in another tab', async () => {
+    const t = await ended()
+    Object.assign(t.s, { user: 'ada', limited: true, twoFactor: true })
+    window.dispatchEvent(new Event('focus'))
+    const code = await screen.findByLabelText('Authentication code')
+    expect(title()).toHaveValue('Groceries')
+    await t.user.type(code, '123456{Enter}')
+    await gone()
+    expect(title()).toHaveValue('Groceries')
+  })
+
+  it('asks for the code when a refetch finds only the password given', async () => {
+    const t = setup(<NoteForm />)
+    await t.user.type(await screen.findByLabelText('Title'), 'Groceries')
+    Object.assign(t.s, { limited: true, twoFactor: true })
+    await act(() => t.qc.refetchQueries({ queryKey: ['session'] }))
+    const code = await screen.findByLabelText('Authentication code')
+    expect(title()).toHaveValue('Groceries')
+    expect(t.navigate).not.toHaveBeenCalled()
+    await t.user.type(code, '123456{Enter}')
+    await gone()
+    expect(title()).toHaveValue('Groceries')
+  })
+
+  it.each(['this tab', 'another tab'])('closes the dialog when the code is given in %s', async (where) => {
+    const t = await ended()
+    await t.password()
+    await screen.findByLabelText('Authentication code')
+    if (where === 'this tab') await t.user.keyboard('123456{Enter}')
+    else {
+      t.s.limited = false
+      await act(() => t.qc.refetchQueries({ queryKey: ['session'] }))
+    }
+    await gone()
+  })
+
+  it('does not ask a second question for a change that is sent meanwhile', async () => {
+    let send = () => {}
+    function Automatic() {
+      const client = useClient()
+      const save = useAppMutation({ mutationFn: () => client.request('/notes', { method: 'PUT' }) })
+      send = () => save.mutate()
+      return <NoteForm />
+    }
+    const t = await ended(<Automatic />)
+    await t.password()
+    await screen.findByLabelText('Authentication code')
+    await act(async () => send())
+    await waitFor(() => expect(t.s.changes).toContain('PUT /notes'))
+    // The refusal is answered after the request is seen; give it time to be said.
+    await act(() => new Promise((r) => setTimeout(r, 50)))
+    expect(screen.queryByRole('dialog', { name: 'Confirm it is you' })).not.toBeInTheDocument()
+    expect(t.toasts()).toEqual([])
+  })
+
+  /** A dialog of the application's own, with what it shows while the session has ended. */
+  function OwnDialog({ children }: { children: React.ReactNode }) {
+    return useAuth().expired ? (
+      <div role="dialog" aria-label="Your session has ended">
+        {children}
+      </div>
+    ) : null
+  }
+
+  /** A password step by hand, which knows nothing of a second one. */
+  function PasswordOnly({ onSecond }: { onSecond?: () => void }) {
+    const { adapter, store } = useAuth()
+    return (
+      <form
+        onSubmit={async (e) => {
+          e.preventDefault()
+          const now = await adapter.signIn(Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>)
+          store(now)
+          if (now.limited) onSecond?.()
+        }}
+      >
+        <input name="username" aria-label="Username" />
+        <input name="password" aria-label="Password" type="password" />
+        <button type="submit">Sign in</button>
+      </form>
+    )
+  }
+
+  function WithLoginForm({ onStep }: { onStep?: () => void }) {
+    const form = useLoginForm({ fresh: true })
+    React.useEffect(() => {
+      if (form.step !== 'password') onStep?.()
+    }, [form.step, onStep])
+    return <LoginForm form={form} />
+  }
+
+  /** The hook and its password step, with nothing for the code. */
+  function PasswordStepOnly() {
+    return <PasswordStep form={useLoginForm({ fresh: true })} />
+  }
+
+  /** A form by hand that takes only the other ways to sign in from the hook. */
+  function HookForProviders() {
+    const { providers } = useLoginForm({ fresh: true })
+    return (
+      <>
+        <PasswordOnly />
+        {providers.map((p) => (
+          <a key={p.id} href={p.href}>
+            {p.label}
+          </a>
+        ))}
+      </>
+    )
+  }
+
+  /** Every step, drawn without LoginForm. */
+  function OwnSteps() {
+    const form = useLoginForm({ fresh: true })
+    return form.step === 'password' ? <PasswordStep form={form} /> : <TwoFactorForm form={form} />
+  }
+
+  /** The code step comes late, as a part that is loaded on demand does. */
+  function FormAfterPassword() {
+    const [second, setSecond] = React.useState(false)
+    return second ? <WithLoginForm /> : <PasswordOnly onSecond={() => setTimeout(() => setSecond(true), 20)} />
+  }
+
+  /** LoginForm is there for the password, and a code input of its own takes its place. */
+  function FormForPasswordOnly() {
+    const [code, setCode] = React.useState(false)
+    const next = React.useCallback(() => setCode(true), [])
+    return code ? <input aria-label="My code" /> : <WithLoginForm onStep={next} />
+  }
+
+  async function endedWith(dialog: React.ReactNode, beside?: React.ReactNode) {
+    const t = setup(<NoteForm />, { expiredDialog: <OwnDialog>{dialog}</OwnDialog>, beside })
+    await t.user.type(await screen.findByLabelText('Title'), 'Groceries')
+    t.s.end()
+    await t.user.click(screen.getByRole('button', { name: 'Save' }))
+    await t.dialog()
+    return t
+  }
+  async function left(t: Awaited<ReturnType<typeof endedWith>>) {
+    await waitFor(() => expect(t.navigate).toHaveBeenCalledWith('/sign-in', { replace: true }))
+    expect(screen.queryByLabelText('Title')).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  }
+
+  it('keeps the page for a dialog of its own with LoginForm', async () => {
+    const t = await endedWith(<WithLoginForm />)
+    await t.password()
+    await t.user.type(await screen.findByLabelText('Authentication code'), '123456{Enter}')
+    await gone()
+    expect(title()).toHaveValue('Groceries')
+    expect(t.navigate).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['without LoginForm', <PasswordOnly key="d" />, undefined],
+    ['without LoginForm, although one is elsewhere on the page', <PasswordOnly key="d" />, <WithLoginForm key="b" />],
+    ['with useLoginForm and only its password step', <PasswordStepOnly key="d" />, undefined],
+    ['with useLoginForm only for the other ways to sign in', <HookForProviders key="d" />, undefined],
+    ['that draws the steps itself', <OwnSteps key="d" />, undefined],
+    ['with a LoginForm that comes only after the password', <FormAfterPassword key="d" />, undefined],
+    ['with a LoginForm that goes away at the code', <FormForPasswordOnly key="d" />, undefined],
+  ])('leaves for the sign-in page from a dialog %s', async (_, dialog, beside) => {
+    const t = await endedWith(dialog, beside)
+    await t.password()
+    await left(t)
+  })
+
+  it('leaves a dialog without LoginForm open when the password was given in another tab', async () => {
+    const t = await endedWith(<PasswordOnly />)
+    Object.assign(t.s, { user: 'ada', limited: true, twoFactor: true })
+    const me = vi.spyOn(t.s, 'answer')
+    window.dispatchEvent(new Event('focus'))
+    await waitFor(() => expect(me).toHaveBeenCalled())
+    await act(() => new Promise((r) => setTimeout(r, 50)))
+    expect(screen.getByRole('dialog', dialogName)).toBeInTheDocument()
+    expect(title()).toHaveValue('Groceries')
+    expect(t.navigate).not.toHaveBeenCalled()
   })
 })

@@ -6,6 +6,7 @@ import { claimLapse } from '../api/session-lapse.js'
 import { Button } from '../components/button.js'
 import { ConfirmDialog } from '../components/dialog.js'
 import { ErrorState, Notice, Skeleton } from '../components/feedback.js'
+import { focusWrong } from '../core/focus-wrong.js'
 import { holdIncomplete, restoreIncomplete } from '../core/incomplete.js'
 import { keepSecret, secretFields, type SecretValue } from '../inputs/index.js'
 import { useNavigation } from '../navigation/adapter.js'
@@ -190,7 +191,10 @@ function Editor<T extends object, D extends Draft>(given: SectionFormProps<T, D>
   const showErrors = (e: FormErrors) => {
     setErrors(e)
     // The first field with a problem takes the focus, so it is seen and read out.
-    requestAnimationFrame(() => form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus())
+    requestAnimationFrame(() => {
+      const wrong = form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')
+      if (wrong) focusWrong(wrong)
+    })
   }
 
   const save = useAppMutation({
