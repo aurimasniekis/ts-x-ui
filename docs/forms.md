@@ -59,8 +59,9 @@ Tags, KeyValue, Secret, Retention, Radio, CheckboxGroup, Slider, Checkbox and
 Switch, each with `Field` at the end. They take `label`, `hint`, `required`
 and the other props of their control; `controlClassName` reaches the control.
 
-An unreadable duration is shown as wrong but its value is `undefined`; add a
-validator that refuses `undefined` when the field may not be left out.
+An unreadable duration is shown as wrong and its value is `undefined`. The forms
+of the library do not send it, see [Partly filled fields](#partly-filled-fields);
+add a validator that refuses `undefined` when the field may not be left out.
 
 **Your own fields.** Wrap a control with `bindField` and make your own hook:
 
@@ -231,6 +232,43 @@ the `value` attribute until React takes the page over.
 
 The presets of `DateRangeInput` find today in the zone. `lastDays(7)` does; a preset
 of your own gets the zone as the argument of `range`.
+
+## Partly filled fields
+
+A date or time with a part missing has no value, and neither has a number that is
+only `-` or `.`, or an unreadable duration. The input reports `undefined`, as
+for an empty field, so sending the form would remove what was stored.
+
+`FormRoot`, `SectionForm` and the library's own forms therefore send nothing
+while a field is like that, by the submit button or by Enter. The field says
+what to do, such as "Complete the date and time, or clear it", the first wrong
+field takes the focus, and what was typed stays. The message goes when the field
+is complete or empty. Where nothing can send, such as a filter without a submit
+button, the field says it as soon as it is left. This holds for every `Input`
+with a type of date, time or number, and for `NumberInput` and
+`DurationInput`.
+
+**In a form of your own**, or where you send without one, ask first:
+
+```tsx
+import { holdIncomplete } from '@aurimasniekis/ts-x-ui'
+
+<form noValidate onSubmit={(e) => {
+  e.preventDefault()
+  if (!holdIncomplete(e.currentTarget)) send()
+}}>
+```
+
+It takes a `<form>` or any element around the fields, shows the messages, moves
+the focus and returns `true` when nothing may be sent. Call it also before
+`form.handleSubmit()` from a button or a shortcut outside `FormRoot`. A
+`<form>` without `noValidate` is refused by the browser itself, with its own
+words.
+
+**Without a send**, as when every change is saved or filters a list at once,
+there is nothing to hold back: `onValueChange(undefined)` comes as soon as a
+part is missing, and the input says so when it is left. Where that is too early,
+save with a button and `holdIncomplete`.
 
 ## Uploads
 

@@ -5,8 +5,19 @@ below 1.0, a minor version can break things; such changes are marked.
 
 ## Unreleased
 
+### Added
+
+- `holdIncomplete(form)` says whether a field is partly filled, shows why and
+  moves the focus there. Call it before you send from a form of your own. See
+  [Partly filled fields](docs/forms.md#partly-filled-fields).
+
 ### Fixed
 
+- A date, time or number field that is only partly filled is no longer sent as
+  empty, which removed the stored value without a word. `FormRoot`,
+  `SectionForm` and the library's forms send nothing until it is complete or
+  empty, and say so at the field. The same holds for an unreadable
+  `DurationInput`.
 - With reduced motion, the arrow keys of a virtual `DataTable` keep the
   focused row in view. It could end up far above or below what is shown.
 - With reduced motion, `TerminalScreen`, and so the live and recorded

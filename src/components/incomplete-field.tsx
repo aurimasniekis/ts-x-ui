@@ -75,7 +75,7 @@ export function useIncomplete({ ref, onBlur, onInput, onKeyDown, onKeyUp, 'data-
   const errorId = around?.errorId ?? `${key}-err`
   return {
     props: {
-      ref: React.useMemo(() => composeRefs(inner, ref), [ref]),
+      ref: React.useMemo(() => composeRefs(inner, ref), [ref]) as React.Ref<HTMLInputElement>,
       'data-incomplete': own,
       'aria-invalid': said ? true : invalid,
       'aria-describedby': said && !describedBy?.split(' ').includes(errorId) ? [describedBy, errorId].filter(Boolean).join(' ') : describedBy,
