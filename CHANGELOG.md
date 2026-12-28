@@ -30,6 +30,8 @@ below 1.0, a minor version can break things; such changes are marked.
   with reduced motion more than that.
 - At some widths a terminal flickered without end between two font sizes, such as
   with 140 columns in 904 px. It now stays at the one that fits.
+- In Safari, a terminal whose box changed its size no longer reports the error
+  "ResizeObserver loop completed with undelivered notifications".
 - A toast is above an open dialog, drawer, popover and command palette, and
   can be used there: it was drawn under them. A press on it or a swipe leaves
   them open, and `Alt`+`T` takes the keyboard to it. `Toaster` now draws into

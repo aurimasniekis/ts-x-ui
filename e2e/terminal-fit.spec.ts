@@ -72,3 +72,16 @@ test('a terminal fits its columns with a web font that loads after it as with on
   await go('/screens/terminal-fit')
   expect(late).toEqual(await size())
 })
+
+test('a terminal fits its box again when the box changes, without a loop of the observer', async ({ page }) => {
+  await page.goto('/screens/terminal-fit')
+  await expect(page.locator('canvas')).toBeVisible()
+  await fitted(page)
+  // The font gets another height too, and so does the box. The browser reports it when that happens while it tells about sizes.
+  for (const width of [500, 900, 640]) {
+    await page.getByRole('region', { name: 'Screen' }).evaluate((box, w) => void (box.parentElement!.style.width = `${w}px`), width)
+    const { room, width: drawn } = await fitted(page)
+    expect(drawn).toBeLessThanOrEqual(room)
+    expect(drawn).toBeGreaterThan(Math.min(room, 80 * 8) - 80 - 1)
+  }
+})
