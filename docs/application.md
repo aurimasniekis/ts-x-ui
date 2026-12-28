@@ -143,6 +143,23 @@ that asked. A toast does not: give it text that `useTimeFormat()` has written. T
 show components with times in toasts, leave the toaster out with `toaster={null}`
 and put `<Toaster />` inside `AuthProvider` or `TimeZoneProvider`.
 
+A toast is above an open dialog, drawer, popover and the command palette.
+While a dialog or drawer is open, toasts are at the top centre, so that they
+cover none of its buttons at the bottom, and a swipe up takes one away. The
+place changes only when no toast is shown: one that is already at the bottom
+when a dialog opens stays there, and so do those that join it, until all have
+gone. Popovers, menus and the command palette move nothing. An overlay of your
+own that uses `useOverlayEscape` moves them too; pass `false` as its third
+argument if its controls are at the top of the screen.
+Wherever you put `<Toaster />`, it draws into the body, or into the portal
+element of a nested theme. Using a toast closes nothing. `Alt`+`T`
+(`Option`+`T` on a Mac) takes the keyboard to the toasts, `Tab` goes on to their
+buttons, and the focus returns when you leave them or the toast goes. Focus that
+a button of a toast moves, such as into a dialog it opens, stays there; that
+dialog gives it back to where it was before the toast. `Escape` still closes what
+is open. An `onFocus` of your own inside a toast is not called. A toaster of your
+own, such as Sonner's, does none of this.
+
 In tests, wrap the component in `<TimeZoneProvider timeZone="UTC">` and its
 times do not depend on the computer.
 

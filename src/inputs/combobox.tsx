@@ -282,7 +282,8 @@ function List<O extends ComboboxOption>({ box, part, props, label, field }: { fi
           'aria-label': label,
           onOpenAutoFocus: (e: Event) => e.preventDefault(),
           onCloseAutoFocus: (e: Event) => e.preventDefault(),
-          onEscapeKeyDown: (e: Event) => e.preventDefault(),
+          // The field closes the list itself. With the focus elsewhere, such as on a toast, it does not hear of the key.
+          onEscapeKeyDown: (e: Event) => field.current?.contains(document.activeElement) && e.preventDefault(),
           // A click on the field itself is not a click outside.
           onInteractOutside: (e: Event) => field.current?.contains(e.target as Node) && e.preventDefault(),
           // A modal dialog stops scrolling outside itself, and this list is a portal.

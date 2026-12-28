@@ -22,6 +22,22 @@ below 1.0, a minor version can break things; such changes are marked.
 
 ### Fixed
 
+- A toast is above an open dialog, drawer, popover and command palette, and
+  can be used there: it was drawn under them. A press on it or a swipe leaves
+  them open, and `Alt`+`T` takes the keyboard to it. `Toaster` now draws into
+  the body, or the portal element of a nested theme, and not where you put it:
+  CSS that reaches the toasts through an element around `<Toaster />`, such as
+  `#root [data-sonner-toaster]`, no longer matches. See
+  [Dialogs and toasts](docs/application.md).
+- While a dialog or drawer is open, toasts are at the top centre and not over
+  its buttons, such as Save. A toast that is already shown stays where it is.
+  `useOverlayEscape` takes a third argument that leaves them at the bottom.
+- `Toaster` hydrates what a server rendered.
+- A dialog opened by a toast's button keeps the focus, and gives it back to
+  where it was before the toast. The focus went back to the page under it.
+  `onFocus` of an element of your own inside a toast is no longer called.
+- With the focus outside its field, such as in `renderFooter`, `Escape` closes
+  the list of a `Combobox`.
 - `DateInput`, `TimeInput`, `DateTimeInput` and `NumberInput` no longer report
   `undefined` while they are only partly filled: `onValueChange` comes when the
   field is whole or empty, and the value stays until then.
