@@ -38,9 +38,11 @@ below 1.0, a minor version can break things; such changes are marked.
   `onFocus` of an element of your own inside a toast is no longer called.
 - With the focus outside its field, such as in `renderFooter`, `Escape` closes
   the list of a `Combobox` or `MultiSelect`. From a control in the list the
-  focus goes to the field, and no longer to the page.
+  focus goes to the field, and no longer to the page, also when the list is
+  closed by the `close` of `renderFooter`.
 - The command palette gives the focus back to where it was opened from when it
   closes, such as to a field of the dialog under it. It left it on the page.
+  A command chosen with the mouse can move the focus at once.
 - `DateInput`, `TimeInput`, `DateTimeInput` and `NumberInput` no longer report
   `undefined` while they are only partly filled: `onValueChange` comes when the
   field is whole or empty, and the value stays until then.

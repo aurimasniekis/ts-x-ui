@@ -8,6 +8,7 @@ import { ConfirmDialog, Dialog, DialogContent } from './dialog.js'
 import { Drawer, DrawerContent } from './drawer.js'
 import { ContextMenu, DropdownMenu } from './menu.js'
 import { Popover } from './popover.js'
+import { Combobox } from '../inputs/combobox.js'
 import { CommandPalette } from '../navigation/command-palette.js'
 import { openPalette, registerPaletteEntries } from '../navigation/palette.js'
 
@@ -429,6 +430,58 @@ describe('a dialog from a popover or the command palette', () => {
     await settled()
     // The popover closed when the dialog took the focus: its button is what stays.
     expect(document.activeElement).toBe(button('Filters'))
+  })
+
+  it('returns to the field of a combobox whose footer closes it and asks', async () => {
+    function Page() {
+      const [open, setOpen] = React.useState(false)
+      return (
+        <>
+          <Combobox
+            aria-label="Food"
+            options={[]}
+            renderFooter={({ close }) => (
+              <button
+                type="button"
+                onClick={() => {
+                  close()
+                  setOpen(true)
+                }}
+              >
+                Manage
+              </button>
+            )}
+          />
+          <ConfirmDialog open={open} onOpenChange={setOpen} title="Sure?" onConfirm={() => {}} />
+        </>
+      )
+    }
+    render(<Page />)
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('combobox'))
+    await user.click(button('Manage'))
+    await screen.findByRole('alertdialog')
+    await user.keyboard('{Escape}')
+    await gone()
+    await settled()
+    expect(document.activeElement).toBe(screen.getByRole('combobox'))
+  })
+
+  it('returns from the palette itself when Escape closes it on a page', async () => {
+    render(
+      <>
+        <Button>Before</Button>
+        <CommandPalette />
+      </>,
+    )
+    const user = userEvent.setup()
+    button('Before').focus()
+    React.act(() => openPalette())
+    await screen.findByRole('combobox')
+    await user.keyboard('{Escape}')
+    await gone()
+    await settled()
+    expect(document.activeElement).toBe(button('Before'))
   })
 
   it('returns to where the palette was opened from', async () => {

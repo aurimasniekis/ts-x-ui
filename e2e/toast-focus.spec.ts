@@ -133,6 +133,26 @@ for (const under of ['the page', 'a dialog'] as const) {
   })
 }
 
+for (const under of ['the page', 'a dialog'] as const) {
+  for (const name of ['Done', 'Close and ask'] as const) {
+    test(`a combobox on ${under} closed by "${name}" in its footer gives the focus to its field`, async ({ page }) => {
+      const surface = under === 'a dialog' ? await openDialog(page) : page
+      const field = surface.getByRole('combobox', { name: under === 'a dialog' ? 'With a footer' : 'Footer on the page' })
+      await field.click()
+      await page.getByRole('button', { name, exact: true }).click()
+      // A confirm hides the field from the roles, so it is closed first.
+      if (name === 'Close and ask') {
+        const confirm = page.getByRole('alertdialog')
+        await expect(confirm).toBeVisible()
+        await page.keyboard.press('Escape')
+        await expect(confirm).toHaveCount(0)
+      }
+      await expect(field).toHaveAttribute('aria-expanded', 'false')
+      await expect(field).toBeFocused()
+    })
+  }
+}
+
 test('a toast that is entered from nowhere does not give the focus to where an earlier one was', async ({ page }) => {
   await show(page, page)
   const search = page.getByLabel('Search')

@@ -18,6 +18,20 @@ function ToastFocusScreen() {
   const [value, setValue] = React.useState('one')
   const ask = () => toast('Note deleted', { duration: Infinity, action: { label: 'Ask', onClick: () => setAsked(true) }, closeButton: true })
   const jump = (id: string) => toast('Name missing', { duration: Infinity, action: { label: 'Go to it', onClick: () => document.getElementById(id)?.focus() } })
+  const footer = ({ close }: { close: () => void }) => (
+    <>
+      <Button>Manage</Button>
+      <Button
+        onClick={() => {
+          close()
+          setAsked(true)
+        }}
+      >
+        Close and ask
+      </Button>
+      <Button onClick={close}>Done</Button>
+    </>
+  )
   const inside = (
     <div className="flex flex-col items-start gap-3">
       <Field label="Title">
@@ -44,14 +58,14 @@ function ToastFocusScreen() {
       </DropdownMenu>
       <Select aria-label="Select" value={value} onValueChange={setValue} options={options} />
       <Combobox aria-label="Combobox" options={options} />
-      <Combobox aria-label="With a footer" options={options} renderFooter={() => <Button>Manage</Button>} />
+      <Combobox aria-label="With a footer" options={options} renderFooter={footer} />
     </div>
   )
   return (
     <main className="flex flex-col items-start gap-3 p-6">
       <Input aria-label="Search" />
       <Input id="page-name" aria-label="Name on the page" />
-      <Combobox aria-label="Footer on the page" options={options} renderFooter={() => <Button>Manage</Button>} />
+      <Combobox aria-label="Footer on the page" options={options} renderFooter={footer} />
       <Button onClick={ask}>Show a toast</Button>
       <Button onClick={() => jump('page-name')}>Show a toast that jumps</Button>
       <Dialog>

@@ -302,6 +302,43 @@ test.describe('touch', () => {
   })
 })
 
+for (const by of ['a press', 'Enter'] as const) {
+  for (const [command, field] of [
+    ['Go to the name', 'Name on the page'],
+    ['Write a new name', 'New name'],
+  ] as const) {
+    test(`a command of the palette keeps the focus it moves: ${command}, chosen with ${by}`, async ({ page }) => {
+      await page.goto('/screens/toast')
+      const search = page.getByLabel('Search')
+      await search.focus()
+      await page.evaluate(() => window.dispatchEvent(new Event('palette')))
+      const palette = page.getByRole('dialog', { name: 'Command palette' })
+      await expect(palette.getByRole('combobox')).toBeFocused()
+      if (by === 'Enter') {
+        await palette.getByRole('combobox').fill(command)
+        await page.keyboard.press('Enter')
+      } else await palette.getByRole('option', { name: command }).click()
+      await expect(palette).toHaveCount(0)
+      await expect(page.getByLabel(field)).toBeFocused()
+      await page.keyboard.type('abc')
+      await expect(page.getByLabel(field)).toHaveValue('abc')
+      await expect(search).toHaveValue('')
+    })
+  }
+}
+
+test('a command palette closed by Escape on a page gives the focus back', async ({ page }) => {
+  await page.goto('/screens/toast')
+  const search = page.getByLabel('Search')
+  await search.focus()
+  await page.evaluate(() => window.dispatchEvent(new Event('palette')))
+  const palette = page.getByRole('dialog', { name: 'Command palette' })
+  await expect(palette.getByRole('combobox')).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(palette).toHaveCount(0)
+  await expect(search).toBeFocused()
+})
+
 for (const by of ['Escape', 'Cancel on a phone'] as const) {
   test(`a command palette over a dialog gives the focus back into it: ${by}`, async ({ page }) => {
     if (by !== 'Escape') await page.setViewportSize({ width: 390, height: 844 })

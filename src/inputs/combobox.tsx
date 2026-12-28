@@ -267,6 +267,14 @@ function List<O extends ComboboxOption>({ box, part, props, label, field }: { fi
       selected ? <Check key="k" className="absolute right-2.5 size-3.5! text-accent-fg" aria-hidden="true" /> : null,
     )
   }
+  // A control in the list goes with it, so the field takes its focus. One outside, such as on a toast, keeps it.
+  const keepFocus = () => {
+    if (content.current?.contains(document.activeElement)) field.current?.querySelector<HTMLElement>('[role=combobox]')?.focus()
+  }
+  const close = () => {
+    keepFocus()
+    box.setOpen(false)
+  }
   const busy = box.loading || props.loading
   const status = { query: box.query.trim(), tooShort: box.tooShort, error: box.error }
   const empty =
@@ -287,8 +295,7 @@ function List<O extends ComboboxOption>({ box, part, props, label, field }: { fi
           onEscapeKeyDown: (e: Event) => {
             // The field closes the list itself. With the focus elsewhere, it does not hear of the key.
             if (field.current?.contains(document.activeElement)) return e.preventDefault()
-            // A control in the list goes with it, so the field takes the focus. One outside, such as on a toast, keeps it.
-            if (content.current?.contains(document.activeElement)) field.current?.querySelector<HTMLElement>('[role=combobox]')?.focus()
+            keepFocus()
           },
           // A click on the field itself is not a click outside.
           onInteractOutside: (e: Event) => field.current?.contains(e.target as Node) && e.preventDefault(),
@@ -315,7 +322,7 @@ function List<O extends ComboboxOption>({ box, part, props, label, field }: { fi
               }),
             )
           : part('empty', 'div', { role: 'status', className: 'flex items-center justify-center gap-2 px-3 py-6 text-center text-[13px] text-muted' }, busy ? <Spinner key="s" /> : empty),
-        props.renderFooter ? part('footer', 'div', { className: 'shrink-0 border-t border-subtle p-1' }, props.renderFooter({ close: () => box.setOpen(false), query: box.query })) : null,
+        props.renderFooter ? part('footer', 'div', { className: 'shrink-0 border-t border-subtle p-1' }, props.renderFooter({ close, query: box.query })) : null,
       )}
     </P.Portal>
   )
