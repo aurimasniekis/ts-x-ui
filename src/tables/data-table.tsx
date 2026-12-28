@@ -509,7 +509,8 @@ function Grid<T extends RowData>({ p, t, part, below, actionsOf }: GridProps<T>)
           ...(scrolls && { role: 'region', 'aria-label': `${label}, scrollable`, tabIndex: 0 }),
           onKeyDown,
           style: virtualHeight ? { height: virtualHeight } : { maxHeight: p.maxHeight },
-          className: 'overflow-auto rounded-lg border border-subtle bg-table',
+          // The browser's own scroll anchoring would move the box before the table has read where it was.
+          className: cn('overflow-auto rounded-lg border border-subtle bg-table', virtualHeight && '[overflow-anchor:none]'),
         },
         part(
           'table',
