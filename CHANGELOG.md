@@ -3,7 +3,7 @@
 This project follows [Semantic Versioning](https://semver.org). While it is
 below 1.0, a minor version can break things; such changes are marked.
 
-## Unreleased
+## 0.4.0 (2026-12-28)
 
 ### Breaking
 
@@ -90,7 +90,7 @@ below 1.0, a minor version can break things; such changes are marked.
   stays in it. See [Where the focus
   goes](docs/customization.md#where-the-focus-goes), also for the limits.
 - **"Stay" after the browser's Back or Forward** returns the focus to where it
-  was, with `RouterNavigation`, also in a `SettingsSectionForm`.
+  was, with `RouterNavigation`, also in a `SectionForm`.
 - The title and description of a dialog or drawer no longer change while it
   fades out, such as "Disable Bob?" turning into "Disable ?".
 - A time zone is found by its current and its old name, such as Kathmandu and
