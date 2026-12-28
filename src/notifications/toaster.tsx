@@ -1,14 +1,23 @@
+import * as React from 'react'
+import { createPortal } from 'react-dom'
 import { Toaster as Sonner } from 'sonner'
 import { CircleCheck, CircleExclamationPoint, Info, TriangleExclamationPoint } from 'lucide-react'
+import { createToastLayer } from '../core/above-dialogs.js'
 import { useIsMobile } from '../core/platform.js'
+import { usePortalContainer } from '../theme/context.js'
 
 /**
  * Toaster: bottom-right on desktop; bottom-centre on phones, lifted above the
- * tab bar. Styled from tokens only.
+ * tab bar. Styled from tokens only. It is drawn in the body, above dialogs.
  */
 export function Toaster({ offset = 20 }: { offset?: number }) {
   const mobile = useIsMobile()
-  return (
+  const container = usePortalContainer()
+  const [layer] = React.useState(() => (typeof document === 'undefined' ? undefined : createToastLayer()))
+  // Moved, not made again, when the theme's container arrives: the toasts stay.
+  React.useLayoutEffect(() => layer?.attach(container ?? document.body), [layer, container])
+  if (!layer) return null
+  return createPortal(
     <Sonner
       position={mobile ? 'bottom-center' : 'bottom-right'}
       offset={offset}
@@ -36,6 +45,7 @@ export function Toaster({ offset = 20 }: { offset?: number }) {
           closeButton: 'text-muted',
         },
       }}
-    />
+    />,
+    layer.surface,
   )
 }

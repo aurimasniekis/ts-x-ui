@@ -143,6 +143,13 @@ that asked. A toast does not: give it text that `useTimeFormat()` has written. T
 show components with times in toasts, leave the toaster out with `toaster={null}`
 and put `<Toaster />` inside `AuthProvider` or `TimeZoneProvider`.
 
+A toast is above an open dialog, drawer, popover and the command palette.
+Wherever you put `<Toaster />`, it draws into the body, or into the portal
+element of a nested theme. Using a toast closes nothing. `Alt`+`T`
+(`Option`+`T` on a Mac) takes the keyboard to the toasts, `Tab` goes on to their
+buttons, and the focus returns when you leave them. `Escape` still closes what
+is open. A toaster of your own, such as Sonner's, does none of this.
+
 In tests, wrap the component in `<TimeZoneProvider timeZone="UTC">` and its
 times do not depend on the computer.
 

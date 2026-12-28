@@ -7,6 +7,13 @@ below 1.0, a minor version can break things; such changes are marked.
 
 ### Fixed
 
+- A toast is above an open dialog, drawer, popover and command palette, and
+  can be used there: it was drawn under them. A press on it or a swipe leaves
+  them open, and `Alt`+`T` takes the keyboard to it. `Toaster` now draws into
+  the body, or the portal element of a nested theme, and not where you put it:
+  CSS that reaches the toasts through an element around `<Toaster />`, such as
+  `#root [data-sonner-toaster]`, no longer matches. See
+  [Dialogs and toasts](docs/application.md).
 - With reduced motion, the arrow keys of a virtual `DataTable` keep the
   focused row in view. It could end up far above or below what is shown.
 - With reduced motion, `TerminalScreen`, and so the live and recorded
