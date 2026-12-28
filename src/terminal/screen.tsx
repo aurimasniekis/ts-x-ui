@@ -46,11 +46,18 @@ export function TerminalScreen(given: TerminalScreenProps) {
         if (gone) return disposeTerminal(term)
         const fit = () => fitFont(term, boxEl)
         fit()
-        const ro = new ResizeObserver(fit)
+        // In the next frame: a new font changes the height of the box, which the observer may not do while it reports sizes.
+        let frame = 0
+        const later = () => {
+          cancelAnimationFrame(frame)
+          frame = requestAnimationFrame(fit)
+        }
+        const ro = new ResizeObserver(later)
         ro.observe(boxEl)
-        const resized = term.onResize(() => requestAnimationFrame(fit))
+        const resized = term.onResize(later)
         const stops = [followCursor(term, boxEl), wheelScrollsBox(term, boxEl)]
         cleanup = () => {
+          cancelAnimationFrame(frame)
           ro.disconnect()
           resized.dispose()
           stops.forEach((s) => s())

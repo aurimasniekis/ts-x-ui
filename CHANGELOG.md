@@ -22,11 +22,22 @@ below 1.0, a minor version can break things; such changes are marked.
 
 ### Fixed
 
-- A change made while live updates first connected was never shown. When the
-  stream starts, `RealtimeProvider` now fetches again what was fetched before
-  it, so **a usual page load asks twice for most of what it shows**; the session
-  is left alone. `createWatch` has a new optional `onStart` for a watch of your
-  own. See [Realtime](docs/data.md#realtime).
+- A change made while live updates first connected, or while something was
+  loading for the first time, could stay unseen until the next change or a
+  reload. `RealtimeProvider` now loads such things once more. Because the first
+  connection is one of these cases, **a usual page load asks twice for most of
+  what it shows**; the session is left alone. `createWatch` has a new optional
+  `onStart` for a watch of your own. See [Realtime](docs/data.md#realtime).
+- A virtual `DataTable` took every row for 36 px high. At density
+  `comfortable` the arrow keys could leave the focused row far out of view. It
+  now takes the row height of the density. When the density changes, it keeps
+  its place and the focused row. A `rowHeight` of your own still wins.
+- After a change of columns a terminal could stay one font step too wide, and
+  with reduced motion more than that.
+- At some widths a terminal flickered without end between two font sizes, such as
+  with 140 columns in 904 px. It now stays at the one that fits.
+- In Safari, a terminal whose box changed its size no longer reports the error
+  "ResizeObserver loop completed with undelivered notifications".
 - A toast is above an open dialog, drawer, popover and command palette, and
   can be used there: it was drawn under them. A press on it or a swipe leaves
   them open, and `Alt`+`T` takes the keyboard to it. `Toaster` now draws into
@@ -42,7 +53,12 @@ below 1.0, a minor version can break things; such changes are marked.
   where it was before the toast. The focus went back to the page under it.
   `onFocus` of an element of your own inside a toast is no longer called.
 - With the focus outside its field, such as in `renderFooter`, `Escape` closes
-  the list of a `Combobox`.
+  the list of a `Combobox` or `MultiSelect`. From a control in the list the
+  focus goes to the field, and no longer to the page, also when the list is
+  closed by the `close` of `renderFooter`.
+- The command palette gives the focus back to where it was opened from when it
+  closes, such as to a field of the dialog under it. It left it on the page.
+  A command chosen with the mouse can move the focus at once.
 - `DateInput`, `TimeInput`, `DateTimeInput` and `NumberInput` no longer report
   `undefined` while they are only partly filled: `onValueChange` comes when the
   field is whole or empty, and the value stays until then.
@@ -63,6 +79,7 @@ below 1.0, a minor version can break things; such changes are marked.
   of the end when a line arrives.
 - With reduced motion, the text and the line numbers of `CodeEditor`, and of the
   editors made of it, no longer come apart for a moment when it scrolls.
+  `ExpressionEditor` has no transitions inside it either.
 
 ## 0.4.0 (2026-12-28)
 

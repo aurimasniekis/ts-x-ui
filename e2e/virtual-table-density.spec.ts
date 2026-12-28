@@ -1,0 +1,184 @@
+import type { Page } from '@playwright/test'
+import { expect, test } from './helpers'
+import { arrow, frame, hidden } from './virtual-table'
+
+/** Firefox gives 48.999998 for 49. */
+const rowHeight = async (page: Page, index: number) => Math.round((await page.locator(`tr[data-index="${index}"]`).boundingBox())?.height ?? 0)
+
+/** The first row below the header. */
+const firstRow = (page: Page) =>
+  page.evaluate(() => {
+    const table = document.querySelector('table')!
+    const top = table.tHead!.getBoundingClientRect().bottom
+    return Number([...table.querySelectorAll<HTMLElement>('tbody tr[data-index]')].find((r) => r.getBoundingClientRect().bottom > top + 1)?.dataset.index)
+  })
+
+/** Waits for rows of this height, then checks the place, the focus, and that the arrows still move. */
+async function kept(page: Page, height: number, first: number, focused: number) {
+  await expect.poll(() => rowHeight(page, first)).toBe(height)
+  await frame(page)
+  await expect.poll(() => firstRow(page)).toBe(first)
+  await expect(page.locator(`tr[data-index="${focused}"] :focus`)).toBeAttached()
+  await expect.poll(() => hidden(page)).toBeLessThanOrEqual(1)
+}
+
+/** As ThemeProvider writes it, once the table is there. */
+async function setDensity(page: Page, density: string) {
+  await expect(page.getByRole('table', { name: 'Runs' })).toBeVisible()
+  await page.evaluate((d) => void (document.documentElement.dataset.density = d), density)
+}
+
+/** Scrolls to about row 100 and focuses row 102, or to others. */
+async function scrolled(page: Page, height: number, first = 100, focused = 102) {
+  await expect.poll(() => rowHeight(page, 0)).toBe(height)
+  await page.getByRole('region', { name: 'Runs, scrollable' }).evaluate((el, top) => void (el.scrollTop = top), first * height)
+  const box = page.getByRole('checkbox', { name: `Select run-${focused}`, exact: true })
+  await box.focus()
+  await frame(page)
+}
+
+for (const [from, to, fromHeight, toHeight] of [
+  ['comfortable', 'compact', 48, 28],
+  ['compact', 'comfortable', 28, 48],
+  ['normal', 'comfortable', 36, 48],
+] as const) {
+  test(`a change from ${from} to ${to} keeps the place and the focused row`, async ({ page }) => {
+    await page.goto('/screens/virtual-table')
+    await setDensity(page, from)
+    await scrolled(page, fromHeight)
+    await expect.poll(() => firstRow(page)).toBe(100)
+    await setDensity(page, to)
+    await kept(page, toHeight, 100, 102)
+    await arrow(page, 'ArrowDown', 102, 10)
+  })
+}
+
+test('two changes of density in a row keep the place and the focused row', async ({ page }) => {
+  await page.goto('/screens/virtual-table')
+  await scrolled(page, 36)
+  await setDensity(page, 'comfortable')
+  await frame(page)
+  await setDensity(page, 'compact')
+  await kept(page, 28, 100, 102)
+})
+
+test('from comfortable to compact at the very end, the last rows stay in view', async ({ page }) => {
+  await page.goto('/screens/virtual-table')
+  await setDensity(page, 'comfortable')
+  await scrolled(page, 48, 199, 199)
+  await setDensity(page, 'compact')
+  await expect.poll(() => rowHeight(page, 199)).toBe(28)
+  await expect(page.locator('tr[data-index="199"] :focus')).toBeAttached()
+  await expect.poll(() => hidden(page)).toBeLessThanOrEqual(1)
+})
+
+test('a sticky footer does not cover the focused row when rows get higher', async ({ page }) => {
+  await page.goto('/screens/virtual-table?footer=1')
+  await setDensity(page, 'compact')
+  await scrolled(page, 28, 100, 108)
+  await setDensity(page, 'comfortable')
+  await expect.poll(() => rowHeight(page, 108)).toBe(48)
+  await expect(page.locator('tr[data-index="108"] :focus')).toBeAttached()
+  await expect.poll(() => hidden(page)).toBeLessThanOrEqual(1)
+})
+
+/** The name of the first row below the header, and how far the header covers it. */
+const place = (page: Page) =>
+  page.evaluate(() => {
+    const table = document.querySelector('table')!
+    const top = table.tHead!.getBoundingClientRect().bottom
+    const row = [...table.querySelectorAll('tbody tr[data-index]')].find((r) => r.getBoundingClientRect().bottom > top + 1)!
+    return { row: row.querySelector('th')!.textContent, covered: Math.round(top - row.getBoundingClientRect().top) }
+  })
+
+/** Presses a button of the page without taking the focus from the table. */
+const press = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).evaluate((b: HTMLElement) => b.click())
+
+for (const [change, density, height, act] of [
+  ['10 rows added at once', 'normal', 36, (page: Page) => press(page, 'Add 10 rows')],
+  ['10 rows added at once', 'comfortable', 48, (page: Page) => press(page, 'Add 10 rows')],
+  [
+    '10 rows added one by one',
+    'normal',
+    36,
+    async (page: Page) => {
+      for (let i = 0; i < 10; i++) {
+        await press(page, 'Add a row')
+        await frame(page)
+      }
+    },
+  ],
+  ['5 rows removed', 'normal', 36, (page: Page) => press(page, 'Remove 5 rows')],
+] as const) {
+  test(`${change} above the view keep the place and the focused row at density ${density}`, async ({ page }) => {
+    await page.goto('/screens/virtual-table')
+    await setDensity(page, density)
+    await scrolled(page, height)
+    const before = await place(page)
+    expect(before.row).toBe('run-100')
+    await act(page)
+    // The rows are there: the focused one has another index.
+    await expect(page.locator('tr[data-index="102"]', { hasText: 'run-102' })).toHaveCount(0)
+    await frame(page)
+    await expect.poll(() => place(page)).toEqual(before)
+    await expect(page.getByRole('checkbox', { name: 'Select run-102', exact: true })).toBeFocused()
+    await expect.poll(() => hidden(page)).toBeLessThanOrEqual(1)
+  })
+}
+
+test('details opened above the view keep the first row', async ({ page }) => {
+  await page.goto('/screens/virtual-table?details=1')
+  await scrolled(page, 37, 30, 32)
+  const before = await place(page)
+  const above = Number(before.row!.replace('run-', '')) - 2
+  await press(page, `Show details of run-${above}`)
+  await expect(page.getByText(`Details of run-${above}`, { exact: true })).toBeAttached()
+  await frame(page)
+  // The estimate of the details is replaced by their height, a few px that the engines count differently.
+  await expect.poll(async () => Math.abs((await place(page)).covered - before.covered)).toBeLessThanOrEqual(5)
+  expect((await place(page)).row).toBe(before.row)
+  await expect(page.getByRole('checkbox', { name: 'Select run-32', exact: true })).toBeFocused()
+})
+
+test('at the very top, rows that are added show', async ({ page }) => {
+  await page.goto('/screens/virtual-table')
+  await expect.poll(() => rowHeight(page, 0)).toBe(36)
+  await press(page, 'Add 10 rows')
+  await expect.poll(() => place(page)).toEqual({ row: 'run--10', covered: 0 })
+})
+
+test('a change of density leaves rows of an own rowHeight where they are', async ({ page }) => {
+  await page.goto('/screens/virtual-table?rowHeight=64')
+  await scrolled(page, 64)
+  await setDensity(page, 'comfortable')
+  await frame(page)
+  await kept(page, 64, 100, 102)
+})
+
+test('a change of density keeps the place below an expanded row', async ({ page }) => {
+  await page.goto('/screens/virtual-table?details=1')
+  await page.getByRole('button', { name: 'Show details of run-1', exact: true }).click()
+  await expect(page.getByText('Details of run-1', { exact: true })).toBeVisible()
+  // A row with a button to expand it is a px higher than the estimate.
+  await scrolled(page, 37)
+  const first = await firstRow(page)
+  await setDensity(page, 'comfortable')
+  await expect.poll(() => rowHeight(page, 102)).toBe(49)
+  await frame(page)
+  // The px add up over the rows that are drawn above, so the first row can be its neighbour.
+  await expect.poll(async () => Math.abs((await firstRow(page)) - first)).toBeLessThanOrEqual(1)
+  await expect(page.locator('tr[data-index="102"] :focus')).toBeAttached()
+  await expect.poll(() => hidden(page)).toBeLessThanOrEqual(1)
+})
+
+test('a focused row at the end of the view stays in view when rows get higher', async ({ page }) => {
+  await page.goto('/screens/virtual-table')
+  await setDensity(page, 'compact')
+  await scrolled(page, 28)
+  await page.getByRole('checkbox', { name: 'Select run-109', exact: true }).focus()
+  await frame(page)
+  await setDensity(page, 'comfortable')
+  await expect.poll(() => rowHeight(page, 109)).toBe(48)
+  await expect(page.locator('tr[data-index="109"] :focus')).toBeAttached()
+  await expect.poll(() => hidden(page)).toBeLessThanOrEqual(1)
+})

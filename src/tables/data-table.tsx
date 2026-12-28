@@ -301,7 +301,32 @@ function Grid<T extends RowData>({ p, t, part, below, actionsOf }: GridProps<T>)
 
   // Virtual rows. An expanded row is as high as its details, once they are measured.
   const details = React.useRef(new Map<string, number>())
-  const estimate = p.rowHeight ?? 36
+  // The browser says how high the density's row is: a theme may give it in any unit.
+  const densityRow = React.useRef<HTMLDivElement>(null)
+  const [densityHeight, setDensityHeight] = React.useState<number>()
+  const known = React.useRef<number>(undefined)
+  // Where the box was while its rows had the known height.
+  const place = React.useRef<number>(undefined)
+  const newHeight = React.useRef<(height: number) => void>(undefined)
+  // The place to show once the rows have this height.
+  const moveTo = React.useRef<{ height: number; top: number }>(undefined)
+  React.useEffect(() => {
+    const el = densityRow.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(() => el.offsetHeight && newHeight.current!(el.offsetHeight))
+    ro.observe(el)
+    // The browser keeps the first row in place when rows come or go above it. With rows of a new height it
+    // moves the box too, before the observer is called: that place is not the reader's.
+    const box = scroll.current!
+    const onScroll = () => void (el.offsetHeight === known.current && (place.current = box.scrollTop))
+    // Captured, to read before the virtualizer renders: a layout between the two makes WebKit lose the row it keeps in place.
+    box.addEventListener('scroll', onScroll, true)
+    return () => {
+      ro.disconnect()
+      box.removeEventListener('scroll', onScroll, true)
+    }
+  }, [virtualHeight])
+  const estimate = p.rowHeight ?? densityHeight ?? 36
   const virtual = useVirtualizer({
     count: virtualHeight ? t.rows.length : 0,
     getScrollElement: () => scroll.current,
@@ -313,6 +338,40 @@ function Grid<T extends RowData>({ p, t, part, below, actionsOf }: GridProps<T>)
   })
   const expandedKey = t.expansion.expanded.join()
   React.useLayoutEffect(() => virtual.measure(), [expandedKey, estimate, virtual])
+  // Rows of another height keep the place: the first row in view stays first, and a focused row in view
+  // stays in it. Worked out before the render, which would else take the focused row off the page.
+  newHeight.current = (height) => {
+    const old = known.current
+    if (height === old) return
+    known.current = height
+    setDensityHeight(height)
+    const el = scroll.current!
+    const top = place.current ?? virtual.scrollOffset ?? 0
+    const first = virtual.getVirtualItemForOffset(top)
+    // Not for the first measured height, which would move a restored scroll position.
+    if (!old || p.rowHeight || !first) return
+    /** Where a row will start. */
+    const start = (index: number) => index * height + (renderExpanded ? t.rows.slice(0, index).reduce((sum, r) => sum + (r.getIsExpanded() ? (details.current.get(r.id) ?? 160) : 0), 0) : 0)
+    let next = start(first.index) + ((top - first.start) / first.size) * (start(first.index + 1) - start(first.index))
+    const row = el.contains(document.activeElement) ? document.activeElement!.closest<HTMLElement>('tr[data-index]') : null
+    const focused = row && virtual.getVirtualItems().find((i) => i.index === Number(row.dataset.index))
+    const view = el.clientHeight - el.querySelector('thead')!.offsetHeight
+    // The footer is a row as well, and with reduced motion it still has its old height here.
+    const footer = el.querySelector('tfoot')
+    const covered = footer ? Math.max(height, footer.offsetHeight) : 0
+    if (focused && focused.end > top && focused.start < top + view) next = Math.max(Math.min(next, start(focused.index)), start(focused.index) + height - view + covered)
+    moveTo.current = { height, top: next }
+    place.current = next
+  }
+  // Only in the render that has the new height: one with the old rows, such as for a scroll, would draw
+  // rows far from the focused one. The box is scrolled after it, when the spacers are high enough.
+  const move = moveTo.current?.height === densityHeight ? moveTo.current : undefined
+  if (move) virtual.scrollOffset = move.top
+  React.useLayoutEffect(() => {
+    if (!move) return
+    scroll.current!.scrollTop = move.top
+    moveTo.current = undefined
+  })
   const items = virtual.getVirtualItems()
   const shown = virtualHeight ? items.flatMap((i) => (t.rows[i.index] ? [{ row: t.rows[i.index]!, index: i.index }] : [])) : t.rows.map((row, index) => ({ row, index }))
   const above = items[0]?.start ?? 0
@@ -616,6 +675,8 @@ function Grid<T extends RowData>({ p, t, part, below, actionsOf }: GridProps<T>)
             : null,
         ),
         below,
+        // As high as a row. Fixed, so that it makes nothing scroll.
+        virtualHeight ? <div key="density" ref={densityRow} aria-hidden="true" className="pointer-events-none invisible fixed h-(--table-row-height) w-0 transition-none" /> : null,
       )}
     </div>
   )
