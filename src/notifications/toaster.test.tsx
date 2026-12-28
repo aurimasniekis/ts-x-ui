@@ -1,8 +1,11 @@
 import * as React from 'react'
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { hydrateRoot } from 'react-dom/client'
+import { renderToString } from 'react-dom/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ConfirmDialog, Dialog } from '../components/dialog.js'
+import { useOverlayEscape } from '../core/overlay-stack.js'
 import { Input } from '../components/input.js'
 import { ThemeProvider } from '../theme/provider.js'
 import { toast, Toaster } from './index.js'
@@ -53,6 +56,63 @@ describe('Toaster', () => {
     )
     say('Saved')
     expect((await screen.findByText('Saved')).closest('[data-txu-portal]')).not.toBeNull()
+  })
+
+  const placeOf = async (text: string) => (await screen.findByText(text)).closest('[data-sonner-toaster]')!.getAttribute('data-y-position')
+
+  function Places({ open, atTop }: { open: boolean; atTop?: boolean }) {
+    useOverlayEscape(open, () => {}, atTop)
+    return <Toaster />
+  }
+
+  const dismiss = async () => {
+    act(() => void toast.dismiss())
+    await waitFor(() => expect(document.querySelector('[data-sonner-toast]')).toBeNull())
+  }
+
+  it('is at the top while an overlay is open, and changes its place only with no toast shown', async () => {
+    const { rerender } = render(<Places open={false} />)
+    say('Before')
+    expect(await placeOf('Before')).toBe('bottom')
+    rerender(<Places open />)
+    say('Joins')
+    expect(await placeOf('Joins')).toBe('bottom')
+    await dismiss()
+    say('Over')
+    expect(await placeOf('Over')).toBe('top')
+    rerender(<Places open={false} />)
+    expect(await placeOf('Over')).toBe('top')
+    await dismiss()
+    say('After')
+    expect(await placeOf('After')).toBe('bottom')
+  })
+
+  it('stays at the bottom for an overlay that asks for that', async () => {
+    render(<Places open atTop={false} />)
+    say('Saved')
+    expect(await placeOf('Saved')).toBe('bottom')
+  })
+
+  it('hydrates what the server rendered, and keeps a toast sent while the page mounts', async () => {
+    function Page() {
+      React.useEffect(() => void toast('Welcome'), [])
+      return (
+        <>
+          <p>Page</p>
+          <Toaster />
+        </>
+      )
+    }
+    const host = document.body.appendChild(document.createElement('div'))
+    vi.stubGlobal('document', undefined)
+    host.innerHTML = renderToString(<Page />)
+    vi.unstubAllGlobals()
+    const failed = vi.fn()
+    const root = await act(async () => hydrateRoot(host, <Page />, { onRecoverableError: failed }))
+    expect(await screen.findByText('Welcome')).toBeDefined()
+    expect(failed).not.toHaveBeenCalled()
+    act(() => root.unmount())
+    host.remove()
   })
 
   it('leaves a modal dialog open when a toast is used', async () => {

@@ -14,6 +14,10 @@ below 1.0, a minor version can break things; such changes are marked.
   CSS that reaches the toasts through an element around `<Toaster />`, such as
   `#root [data-sonner-toaster]`, no longer matches. See
   [Dialogs and toasts](docs/application.md).
+- While a dialog or drawer is open, toasts are at the top centre and not over
+  its buttons, such as Save. A toast that is already shown stays where it is.
+  `useOverlayEscape` takes a third argument that leaves them at the bottom.
+- `Toaster` hydrates what a server rendered.
 - A dialog opened by a toast's button keeps the focus, and gives it back to
   where it was before the toast. The focus went back to the page under it.
   `onFocus` of an element of your own inside a toast is no longer called.

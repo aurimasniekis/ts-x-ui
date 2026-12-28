@@ -144,6 +144,13 @@ show components with times in toasts, leave the toaster out with `toaster={null}
 and put `<Toaster />` inside `AuthProvider` or `TimeZoneProvider`.
 
 A toast is above an open dialog, drawer, popover and the command palette.
+While a dialog or drawer is open, toasts are at the top centre, so that they
+cover none of its buttons at the bottom, and a swipe up takes one away. The
+place changes only when no toast is shown: one that is already at the bottom
+when a dialog opens stays there, and so do those that join it, until all have
+gone. Popovers, menus and the command palette move nothing. An overlay of your
+own that uses `useOverlayEscape` moves them too; pass `false` as its third
+argument if its controls are at the top of the screen.
 Wherever you put `<Toaster />`, it draws into the body, or into the portal
 element of a nested theme. Using a toast closes nothing. `Alt`+`T`
 (`Option`+`T` on a Mac) takes the keyboard to the toasts, `Tab` goes on to their

@@ -1,4 +1,4 @@
-import { Button, Dialog, Field, Input, Popover, Sheet } from '@aurimasniekis/ts-x-ui'
+import { Button, ConfirmDialog, Dialog, Field, Input, Popover, Sheet } from '@aurimasniekis/ts-x-ui'
 import { CommandPalette, openPalette } from '@aurimasniekis/ts-x-ui/navigation'
 import { toast } from '@aurimasniekis/ts-x-ui/notifications'
 import { createFileRoute } from '@tanstack/react-router'
@@ -9,6 +9,7 @@ export const Route = createFileRoute('/screens/toast')({ component: ToastScreen 
 /** A toast that comes while something is open, for the browser tests. It comes a moment after the button, and stays. */
 function ToastScreen() {
   const [undone, setUndone] = React.useState(0)
+  const [asked, setAsked] = React.useState(false)
   const say = () =>
     setTimeout(() => {
       toast('Note not saved', { description: 'Check, then try it again.', duration: Infinity, action: { label: 'Try again', onClick: () => setUndone((n) => n + 1) }, closeButton: true })
@@ -28,7 +29,17 @@ function ToastScreen() {
         <Dialog.Trigger asChild>
           <Button>Open a dialog</Button>
         </Dialog.Trigger>
-        <Dialog.Content title="New note" footer={<Button variant="primary">Save</Button>}>
+        <Dialog.Content
+          title="New note"
+          footer={
+            <>
+              <Dialog.Close asChild>
+                <Button>Cancel</Button>
+              </Dialog.Close>
+              <Button variant="primary">Save</Button>
+            </>
+          }
+        >
           {inside}
         </Dialog.Content>
       </Dialog>
@@ -36,7 +47,17 @@ function ToastScreen() {
         <Sheet.Trigger asChild>
           <Button>Open a drawer</Button>
         </Sheet.Trigger>
-        <Sheet.Content title="Note" footer={<Button variant="primary">Save</Button>}>
+        <Sheet.Content
+          title="Note"
+          footer={
+            <>
+              <Sheet.Close asChild>
+                <Button>Cancel</Button>
+              </Sheet.Close>
+              <Button variant="primary">Save</Button>
+            </>
+          }
+        >
           {inside}
         </Sheet.Content>
       </Sheet>
@@ -46,6 +67,10 @@ function ToastScreen() {
         </Popover.Trigger>
         <Popover.Content>{inside}</Popover.Content>
       </Popover>
+      <Button onClick={() => setAsked(true)}>Open a confirm</Button>
+      <ConfirmDialog open={asked} onOpenChange={setAsked} title="Delete the note?" onConfirm={() => {}}>
+        <Button onClick={say}>Show a toast</Button>
+      </ConfirmDialog>
       <Button onClick={openPalette}>Open the palette</Button>
       <Button onClick={say}>Show a toast</Button>
       <CommandPalette />

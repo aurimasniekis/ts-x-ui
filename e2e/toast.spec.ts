@@ -34,6 +34,27 @@ const onTop = (el: Locator) =>
     return node.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))
   })
 
+/** The toast is on the screen, above what a keyboard takes of it. */
+async function inView(toast: Locator, height: number) {
+  const box = (await toast.boundingBox())!
+  expect(box.y).toBeGreaterThanOrEqual(0)
+  expect(box.y + box.height).toBeLessThanOrEqual(height)
+  await expect.poll(() => onTop(toast)).toBe(true)
+}
+
+/** No button is under the toast, not even in part, once the surface has come in. */
+async function uncovered(surface: Locator, toast: Locator, names: string[]) {
+  await surface.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)))
+  const over = (await toast.boundingBox())!
+  for (const name of names) {
+    const button = surface.getByRole('button', { name, exact: true })
+    expect(await onTop(button), name).toBe(true)
+    const box = (await button.boundingBox())!
+    const apart = box.y >= over.y + over.height || over.y >= box.y + box.height || box.x >= over.x + over.width || over.x >= box.x + box.width
+    expect(apart, name).toBe(true)
+  }
+}
+
 const focusIn = (el: Locator) => el.evaluate((node) => node.contains(document.activeElement))
 
 async function swipeAway(page: Page, toast: Locator) {
@@ -45,10 +66,13 @@ async function swipeAway(page: Page, toast: Locator) {
   })
   const box = (await toast.boundingBox())!
   const x = box.x + box.width / 2
-  await page.mouse.move(x, box.y + 6)
+  // Towards the edge it came from.
+  const up = (await toast.getAttribute('data-y-position')) === 'top'
+  const from = up ? box.y + box.height - 6 : box.y + 6
+  await page.mouse.move(x, from)
   await page.mouse.down()
-  // Past the threshold, and still inside the window: on a desktop the toast is near its edge.
-  await page.mouse.move(x, box.y + 66, { steps: 8 })
+  // Past the threshold, and still inside the window: the toast is near its edge.
+  await page.mouse.move(x, up ? from - 60 : from + 60, { steps: 8 })
   await page.mouse.up()
 }
 
@@ -181,18 +205,80 @@ for (const { name, viewport } of sizes) {
       expect(await onTop(drawer.getByRole('heading', { name: 'Note' }))).toBe(true)
     })
 
-    for (const mode of ['light', 'dark'] as const) {
-      test(`picture: a toast over ${name === 'phone' ? 'a bottom sheet' : 'a dialog'}, ${mode}`, async ({ page, browserName }) => {
-        test.skip(browserName !== 'chromium', 'pictures are of Chromium')
-        await setMode(page, mode)
-        await page.reload()
-        const surface = await open(page, name === 'phone' ? 'drawer' : 'dialog')
-        await surface.getByLabel('Title').focus()
-        await expect(page).toHaveScreenshot(`toast-over-dialog-${name}-${mode}.png`)
+    for (const what of ['dialog', 'drawer', 'confirm'] as const) {
+      test(`a toast covers no button at the bottom of a ${what}`, async ({ page }) => {
+        await page.getByRole('button', { name: `Open a ${what}` }).click()
+        const surface = page.getByRole(what === 'confirm' ? 'alertdialog' : 'dialog')
+        await surface.getByRole('button', { name: 'Show a toast' }).click()
+        await atRest(toastOf(page))
+        await inView(toastOf(page), viewport.height)
+        await uncovered(surface, toastOf(page), ['Cancel', what === 'confirm' ? 'Confirm' : 'Save'])
       })
+    }
+
+    test('a toast that was there before keeps its place, and the next one is at the top', async ({ page }) => {
+      const toast = toastOf(page)
+      await page.getByRole('button', { name: 'Show a toast', exact: true }).click()
+      await atRest(toast)
+      await expect(toast).toHaveAttribute('data-y-position', 'bottom')
+      await page.getByRole('button', { name: 'Open a dialog' }).click()
+      await expect(page.getByRole('dialog')).toBeVisible()
+      await expect(toast).toHaveAttribute('data-y-position', 'bottom')
+      await toast.getByRole('button', { name: 'Close toast' }).click()
+      await expect(toast).toHaveCount(0)
+      await page.getByRole('dialog').getByRole('button', { name: 'Show a toast' }).click()
+      await expect(toast).toHaveAttribute('data-y-position', 'top')
+    })
+
+    test('a toast over the command palette stays at the bottom', async ({ page }) => {
+      await page.getByRole('button', { name: 'Show a toast', exact: true }).click()
+      await page.getByRole('button', { name: 'Open the palette' }).click()
+      await atRest(toastOf(page))
+      await toastOf(page).getByRole('button', { name: 'Close toast' }).click()
+      await expect(toastOf(page)).toHaveCount(0)
+      // Ran from the palette's own field, which the toast must not hide.
+      expect(await onTop(page.getByRole('combobox'))).toBe(true)
+    })
+
+    for (const mode of ['light', 'dark'] as const) {
+      for (const what of name === 'phone' ? (['drawer'] as const) : (['dialog', 'drawer'] as const)) {
+        const surfaceName = name === 'phone' ? 'sheet' : what
+        test(`picture: a toast over a ${surfaceName}, ${name}, ${mode}`, async ({ page, browserName }) => {
+          test.skip(browserName !== 'chromium', 'pictures are of Chromium')
+          await setMode(page, mode)
+          await page.reload()
+          const surface = await open(page, what)
+          await surface.getByLabel('Title').focus()
+          await expect(page).toHaveScreenshot(`toast-over-${name === 'phone' ? 'dialog' : what}-${name}-${mode}.png`)
+        })
+      }
     }
   })
 }
+
+test('with the keyboard open on a phone, a toast is in view and covers no button', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/screens/toast')
+  for (const what of ['dialog', 'drawer'] as const) {
+    await page.getByRole('button', { name: `Open a ${what}` }).click()
+    const surface = page.getByRole('dialog')
+    await surface.getByLabel('Title').focus()
+    // What the library sets from the visual viewport, for a keyboard of 300 px.
+    await page.evaluate(() => {
+      document.documentElement.style.setProperty('--keyboard-inset', '300px')
+      document.documentElement.style.setProperty('--visual-height', '544px')
+    })
+    await surface.getByRole('button', { name: 'Show a toast' }).press('Enter')
+    await atRest(toastOf(page))
+    await inView(toastOf(page), 544)
+    await expect.poll(async () => (await surface.boundingBox())!.y + (await surface.boundingBox())!.height).toBeLessThanOrEqual(545)
+    await uncovered(surface, toastOf(page), ['Cancel', 'Save'])
+    await toastOf(page).getByRole('button', { name: 'Close toast' }).click()
+    await expect(toastOf(page)).toHaveCount(0)
+    await page.keyboard.press('Escape')
+    await expect(surface).toHaveCount(0)
+  }
+})
 
 test.describe('touch', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
@@ -205,8 +291,10 @@ test.describe('touch', () => {
     const box = (await toast.boundingBox())!
     const cdp = await page.context().newCDPSession(page)
     const at = (y: number) => [{ x: box.x + 30, y }]
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(box.y + 12) })
-    for (let i = 1; i <= 8; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(box.y + 12 + i * 15) })
+    const from = box.y + box.height - 8
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(from) })
+    // Up, where it came from, and not past the edge of the screen.
+    for (let i = 1; i <= 8; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(from - i * 8) })
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
     await expect(toast).toHaveCount(0)
     await expect(sheet).toBeVisible()
