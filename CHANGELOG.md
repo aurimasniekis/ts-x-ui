@@ -21,6 +21,9 @@ below 1.0, a minor version can break things; such changes are marked.
   To keep the focus where it is with `FormRoot`, call `preventDefault` and
   `stopPropagation` in its `onSubmit` and then `form.handleSubmit()`; see
   [Forms](docs/forms.md).
+- `TimelineView` opens faster. Made in the browser, it now draws its first
+  events about where it starts, not at the left edge and for a 1280 px width.
+  The times of its events are worked out once for each day.
 - When `hourWidth` or the width of a `TimelineView` changes, the time an eighth
   from the left stays there, where the view opens. Before, a zoom kept the time
   in the middle and another width the time at the left edge. A view at the start
