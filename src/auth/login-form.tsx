@@ -247,7 +247,7 @@ export function LoginForm(given: LoginFormProps) {
           <Button key="back" variant="ghost" size="sm" onClick={() => void form.startOver()} className="-ml-2.5 pointer-coarse:h-11">
             <ArrowLeft aria-hidden="true" /> Start over
           </Button>,
-          <Button key="other" variant="ghost" size="sm" onClick={() => form.show(form.step === 'code' ? 'recovery' : 'code')} className="-mr-2.5 ml-auto pointer-coarse:h-11">
+          <Button key="other" variant="ghost" size="sm" onClick={() => form.show(form.step === 'code' ? 'recovery' : 'code')} className="-mr-2.5 ml-auto h-auto min-h-(--control-sm) shrink py-0.5 text-right whitespace-normal pointer-coarse:h-auto pointer-coarse:min-h-11">
             {form.step === 'code' ? 'Use a recovery code' : 'Use your app'}
           </Button>,
         )
