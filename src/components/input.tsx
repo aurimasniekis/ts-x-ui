@@ -51,11 +51,13 @@ export function Input(given: InputProps) {
 
 // An icon button inside a field: 36 px to see on touch and 44 px to touch, in a field that is 44 px high.
 const touchInField = "pointer-coarse:relative pointer-coarse:before:absolute pointer-coarse:before:-inset-[5px] pointer-coarse:before:content-['']"
+// The text ends before that area, so a tap at its end places the cursor.
+const textBeforeButton = 'pointer-coarse:[&_input]:pr-12'
 
 /** PasswordInput can show what was typed. */
 export function PasswordInput({ showLabel = 'Show password', hideLabel = 'Hide password', ...props }: Omit<InputProps, 'type' | 'trailing'> & { showLabel?: string; hideLabel?: string }) {
   const [shown, setShown] = React.useState(false)
-  return <Input {...props} type={shown ? 'text' : 'password'} spellCheck={false} autoCapitalize="none" trailing={<IconButton size="icon-sm" tooltip={false} className={touchInField} label={shown ? hideLabel : showLabel} aria-pressed={shown} icon={shown ? <EyeOff /> : <Eye />} onClick={() => setShown((s) => !s)} disabled={props.disabled} />} />
+  return <Input {...props} className={cn(textBeforeButton, props.className)} type={shown ? 'text' : 'password'} spellCheck={false} autoCapitalize="none" trailing={<IconButton size="icon-sm" tooltip={false} className={touchInField} label={shown ? hideLabel : showLabel} aria-pressed={shown} icon={shown ? <EyeOff /> : <Eye />} onClick={() => setShown((s) => !s)} disabled={props.disabled} />} />
 }
 
 /** SearchInput has a magnifier and a button that empties it. */
@@ -67,8 +69,8 @@ export function SearchInput({ value, onValueChange, clearLabel = 'Clear search',
       ref={composeRefs(inner, ref)}
       type="search"
       role="searchbox"
-      // The browser's own cross would stand beside the button.
-      className={cn('[&_input::-webkit-search-cancel-button]:appearance-none', className)}
+      // The browser's own cross would stand beside the button, and WebKit still takes a tap on it.
+      className={cn('[&_input::-webkit-search-cancel-button]:hidden', value && textBeforeButton, className)}
       value={value}
       onChange={(e) => onValueChange(e.target.value)}
       leading={<Search strokeWidth={1.75} aria-hidden="true" />}
