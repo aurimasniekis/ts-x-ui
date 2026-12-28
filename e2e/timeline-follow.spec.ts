@@ -152,6 +152,28 @@ test('a zoom and another width are no move, also where the browser cuts the posi
   await expect(state(page)).toHaveText('yes, 0 changes')
 })
 
+// With reduced motion every element had a transition of 1 ms on every property,
+// so a new width was not there yet when the view set and read its position.
+test.describe('with reduced motion', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.setViewportSize({ width: 600, height: 800 })
+  })
+
+  test('keeps the end when the window gets wider and the heads with it', async ({ page }) => {
+    await page.clock.setFixedTime('2026-01-06T23:30:00Z')
+    await page.goto('/screens/timeline')
+    const short = () => grid(page).evaluate((el) => el.scrollWidth - el.clientWidth - el.scrollLeft)
+    await expect.poll(short).toBeLessThan(1)
+    for (const width of [1280, 400, 900]) {
+      await page.setViewportSize({ width, height: 800 })
+      await settled(page)
+      await expect.poll(short, `at ${width}`).toBeLessThan(1)
+    }
+    await expect(state(page)).toHaveText('yes, 0 changes')
+  })
+})
+
 test('hiding it and showing it again is no move', async ({ page }) => {
   await open(page)
   // Hidden, it has no role to be found by.
