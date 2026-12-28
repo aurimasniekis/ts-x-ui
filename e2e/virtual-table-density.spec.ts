@@ -109,6 +109,12 @@ const place = (page: Page) =>
     return { row: row.querySelector('th')!.textContent, covered: Math.round(top - row.getBoundingClientRect().top) }
   })
 
+/** After a reload, place() throws until the table draws a row below its header, and expect.poll does not retry a throw. */
+async function drawn(page: Page) {
+  await expect(page.getByRole('table', { name: 'Runs' })).toBeVisible()
+  await expect.poll(() => firstRow(page)).not.toBeNaN()
+}
+
 /** Presses a button of the page without taking the focus from the table. */
 const press = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).evaluate((b: HTMLElement) => b.click())
 
@@ -261,6 +267,7 @@ test('a place that was restored after a reload stays when the table is taken off
   await scrolled(page, 36)
   const before = await place(page)
   await page.reload()
+  await drawn(page)
   const region = page.getByRole('region', { name: 'Runs, scrollable' })
   await expect.poll(() => place(page)).toEqual(before)
   await region.evaluate(async (el) => {
