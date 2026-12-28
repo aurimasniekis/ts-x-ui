@@ -14,7 +14,7 @@ export interface PageSession {
    */
   cover: (notDone: string) => () => void
   /**
-   * A useLoginForm inside `expiredDialog`, which knows the second step, is there
+   * A LoginForm inside `expiredDialog`, which draws the second step, is there
    * until the returned function is called. Elsewhere it does nothing.
    */
   steps: () => () => void

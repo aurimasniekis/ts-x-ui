@@ -72,8 +72,8 @@ export function AuthProvider({ children, adapter: own, features, loginPath = '/s
   }, [])
   // false is what `condition && <Dialog />` gives, and means no dialog as null does.
   const holds = expiredDialog !== null && expiredDialog !== false && guards > 0
-  // Who can ask for the second factor over the page: SessionExpiredDialog, or a useLoginForm
-  // inside `expiredDialog`. A useLoginForm elsewhere is not over the page and does not count.
+  // Who can ask for the second factor over the page: SessionExpiredDialog, or a LoginForm
+  // inside `expiredDialog`. A LoginForm elsewhere is not over the page and does not count.
   const [dialogs, setDialogs] = React.useState(0)
   const [forms, setForms] = React.useState(0)
   const steps = React.useCallback(() => {

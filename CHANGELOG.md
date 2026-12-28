@@ -25,8 +25,10 @@ below 1.0, a minor version can break things; such changes are marked.
   for the sign-in page. The dialog now asks for the code, or a recovery code,
   and the page stays until it is accepted. It does the same when the same user
   has given only the password in another tab. Another account still gets a new
-  page. A dialog of your own given as `expiredDialog` does the same when a
-  `useLoginForm` is inside it; any other leaves for the sign-in page, as before.
+  page. A dialog of your own given as `expiredDialog` keeps the page and asks
+  for the code when a `LoginForm` is inside it; any other leaves for the
+  sign-in page, as before. It does not go on to the code by itself when the
+  password was given in another tab: it stays at the password step, as before.
   Single sign-on from the dialog still leaves the page.
 - The "Your session has ended" dialog could come back right after signing in,
   with live updates off behind it, when an earlier question who is signed in was

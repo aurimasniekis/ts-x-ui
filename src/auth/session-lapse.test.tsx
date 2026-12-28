@@ -12,7 +12,7 @@ import { browserNavigation, NavigationProvider } from '../navigation/adapter.js'
 import { toast, Toaster } from '../notifications/index.js'
 import { SectionForm, SettingsTextField, useSettings } from '../settings/index.js'
 import { DataTable } from '../tables/index.js'
-import { AuthGuard, AuthProvider, LoginForm, SessionExpiredDialog, useAuth, useLoginForm, type AuthProviderProps } from './index.js'
+import { AuthGuard, AuthProvider, LoginForm, PasswordStep, SessionExpiredDialog, TwoFactorForm, useAuth, useLoginForm, type AuthProviderProps } from './index.js'
 
 const REFUSED = 'sign in or send an API token'
 const NOT_DONE = 'You are signed in again. Your last action may not have been carried out. Check, then try it again.'
@@ -776,7 +776,7 @@ describe('signing in again with a second factor', () => {
     )
   }
 
-  function WithHook({ onStep }: { onStep?: () => void }) {
+  function WithLoginForm({ onStep }: { onStep?: () => void }) {
     const form = useLoginForm({ fresh: true })
     React.useEffect(() => {
       if (form.step !== 'password') onStep?.()
@@ -784,17 +784,43 @@ describe('signing in again with a second factor', () => {
     return <LoginForm form={form} />
   }
 
-  /** The code step comes late, as a part that is loaded on demand does. */
-  function HookAfterPassword() {
-    const [second, setSecond] = React.useState(false)
-    return second ? <WithHook /> : <PasswordOnly onSecond={() => setTimeout(() => setSecond(true), 20)} />
+  /** The hook and its password step, with nothing for the code. */
+  function PasswordStepOnly() {
+    return <PasswordStep form={useLoginForm({ fresh: true })} />
   }
 
-  /** The hook is there for the password, and a code input of its own takes its place. */
-  function HookForPasswordOnly() {
+  /** A form by hand that takes only the other ways to sign in from the hook. */
+  function HookForProviders() {
+    const { providers } = useLoginForm({ fresh: true })
+    return (
+      <>
+        <PasswordOnly />
+        {providers.map((p) => (
+          <a key={p.id} href={p.href}>
+            {p.label}
+          </a>
+        ))}
+      </>
+    )
+  }
+
+  /** Every step, drawn without LoginForm. */
+  function OwnSteps() {
+    const form = useLoginForm({ fresh: true })
+    return form.step === 'password' ? <PasswordStep form={form} /> : <TwoFactorForm form={form} />
+  }
+
+  /** The code step comes late, as a part that is loaded on demand does. */
+  function FormAfterPassword() {
+    const [second, setSecond] = React.useState(false)
+    return second ? <WithLoginForm /> : <PasswordOnly onSecond={() => setTimeout(() => setSecond(true), 20)} />
+  }
+
+  /** LoginForm is there for the password, and a code input of its own takes its place. */
+  function FormForPasswordOnly() {
     const [code, setCode] = React.useState(false)
     const next = React.useCallback(() => setCode(true), [])
-    return code ? <input aria-label="My code" /> : <WithHook onStep={next} />
+    return code ? <input aria-label="My code" /> : <WithLoginForm onStep={next} />
   }
 
   async function endedWith(dialog: React.ReactNode, beside?: React.ReactNode) {
@@ -811,8 +837,8 @@ describe('signing in again with a second factor', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   }
 
-  it('keeps the page for a dialog of its own with useLoginForm', async () => {
-    const t = await endedWith(<WithHook />)
+  it('keeps the page for a dialog of its own with LoginForm', async () => {
+    const t = await endedWith(<WithLoginForm />)
     await t.password()
     await t.user.type(await screen.findByLabelText('Authentication code'), '123456{Enter}')
     await gone()
@@ -821,17 +847,20 @@ describe('signing in again with a second factor', () => {
   })
 
   it.each([
-    ['without useLoginForm', <PasswordOnly key="d" />, undefined],
-    ['without useLoginForm, although one is elsewhere on the page', <PasswordOnly key="d" />, <WithHook key="b" />],
-    ['with a useLoginForm that comes only after the password', <HookAfterPassword key="d" />, undefined],
-    ['with a useLoginForm that goes away at the code', <HookForPasswordOnly key="d" />, undefined],
+    ['without LoginForm', <PasswordOnly key="d" />, undefined],
+    ['without LoginForm, although one is elsewhere on the page', <PasswordOnly key="d" />, <WithLoginForm key="b" />],
+    ['with useLoginForm and only its password step', <PasswordStepOnly key="d" />, undefined],
+    ['with useLoginForm only for the other ways to sign in', <HookForProviders key="d" />, undefined],
+    ['that draws the steps itself', <OwnSteps key="d" />, undefined],
+    ['with a LoginForm that comes only after the password', <FormAfterPassword key="d" />, undefined],
+    ['with a LoginForm that goes away at the code', <FormForPasswordOnly key="d" />, undefined],
   ])('leaves for the sign-in page from a dialog %s', async (_, dialog, beside) => {
     const t = await endedWith(dialog, beside)
     await t.password()
     await left(t)
   })
 
-  it('leaves a dialog without useLoginForm open when the password was given in another tab', async () => {
+  it('leaves a dialog without LoginForm open when the password was given in another tab', async () => {
     const t = await endedWith(<PasswordOnly />)
     Object.assign(t.s, { user: 'ada', limited: true, twoFactor: true })
     const me = vi.spyOn(t.s, 'answer')
