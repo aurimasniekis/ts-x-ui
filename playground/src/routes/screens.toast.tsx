@@ -1,5 +1,5 @@
 import { Button, ConfirmDialog, Dialog, Field, Input, Popover, Sheet } from '@aurimasniekis/ts-x-ui'
-import { CommandPalette, openPalette } from '@aurimasniekis/ts-x-ui/navigation'
+import { CommandPalette, openPalette, usePaletteEntries, type PaletteEntry } from '@aurimasniekis/ts-x-ui/navigation'
 import { toast } from '@aurimasniekis/ts-x-ui/notifications'
 import { createFileRoute } from '@tanstack/react-router'
 import * as React from 'react'
@@ -10,10 +10,30 @@ export const Route = createFileRoute('/screens/toast')({ component: ToastScreen 
 function ToastScreen() {
   const [undone, setUndone] = React.useState(0)
   const [asked, setAsked] = React.useState(false)
+  // Commands that move the focus at once, one to a field that is there and one to a field that comes.
+  const [named, setNamed] = React.useState(false)
+  const name = React.useRef<HTMLInputElement>(null)
+  const entries = React.useMemo<PaletteEntry[]>(
+    () => [
+      { id: 'name', group: 'Actions', label: 'Go to the name', perform: () => name.current?.focus() },
+      { id: 'new-name', group: 'Actions', label: 'Write a new name', perform: () => setNamed(true) },
+    ],
+    [],
+  )
+  usePaletteEntries('toast-screen', entries)
   const say = () =>
     setTimeout(() => {
       toast('Note not saved', { description: 'Check, then try it again.', duration: Infinity, action: { label: 'Try again', onClick: () => setUndone((n) => n + 1) }, closeButton: true })
     }, 100)
+  // For what has to happen while something modal is open, where no button of the page can be pressed.
+  React.useEffect(() => {
+    window.addEventListener('say', say)
+    window.addEventListener('palette', openPalette)
+    return () => {
+      window.removeEventListener('say', say)
+      window.removeEventListener('palette', openPalette)
+    }
+  })
   const inside = (
     <div className="flex flex-col gap-3">
       <Field label="Title">
@@ -73,6 +93,9 @@ function ToastScreen() {
       </ConfirmDialog>
       <Button onClick={openPalette}>Open the palette</Button>
       <Button onClick={say}>Show a toast</Button>
+      <Input aria-label="Search" />
+      <Input ref={name} aria-label="Name on the page" />
+      {named && <Input autoFocus aria-label="New name" />}
       <CommandPalette />
     </main>
   )

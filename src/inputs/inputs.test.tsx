@@ -80,6 +80,52 @@ describe('Combobox', () => {
     expect(screen.getByRole('combobox')).toHaveValue('')
   })
 
+  it.each([
+    ['Combobox', <Combobox key="c" aria-label="Food" options={options} renderFooter={() => <button>Manage</button>} />],
+    ['MultiSelect', <MultiSelect key="m" aria-label="Food" options={options} value={[]} onValueChange={() => {}} renderFooter={() => <button>Manage</button>} />],
+  ])('gives the focus to the field when Escape closes a %s from its footer', async (_, field) => {
+    const user = userEvent.setup()
+    render(field)
+    const input = screen.getByRole('combobox')
+    await user.click(input)
+    act(() => screen.getByRole('button', { name: 'Manage' }).focus())
+    await user.keyboard('{Escape}')
+    expect(input).toHaveAttribute('aria-expanded', 'false')
+    expect(input).toHaveFocus()
+  })
+
+  it.each(['Combobox', 'MultiSelect'])('gives the focus to the field when a button of its footer closes a %s', async (kind) => {
+    const user = userEvent.setup()
+    let elsewhere = false
+    const footer = ({ close }: { close: () => void }) => (
+      <button
+        onClick={() => {
+          if (elsewhere) screen.getByLabelText('Other').focus()
+          close()
+        }}
+      >
+        Manage
+      </button>
+    )
+    render(
+      <>
+        {kind === 'Combobox' ? <Combobox aria-label="Food" options={options} renderFooter={footer} /> : <MultiSelect aria-label="Food" options={options} value={[]} onValueChange={() => {}} renderFooter={footer} />}
+        <input aria-label="Other" />
+      </>,
+    )
+    const input = screen.getByRole('combobox')
+    await user.click(input)
+    await user.click(screen.getByRole('button', { name: 'Manage' }))
+    expect(input).toHaveAttribute('aria-expanded', 'false')
+    expect(input).toHaveFocus()
+    // Focus that the application has moved stays.
+    elsewhere = true
+    await user.click(input)
+    await user.click(screen.getByRole('button', { name: 'Manage' }))
+    expect(input).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.getByLabelText('Other')).toHaveFocus()
+  })
+
   it('can be customized: renderers, class names, slots', async () => {
     const user = userEvent.setup()
     render(<Combobox aria-label="Provider" options={options} value="a" renderOption={(o, s) => <b data-testid={`opt-${o.value}`}>{s.selected ? 'chosen' : 'free'}</b>} renderValue={(o) => <i>{o.label}!</i>} renderFooter={({ close }) => <button onClick={close}>Manage</button>} classNames={{ option: 'my-option', root: ({ open }) => (open ? 'is-open' : 'is-closed') }} slotProps={{ list: { 'data-testid': 'list' } }} />)
