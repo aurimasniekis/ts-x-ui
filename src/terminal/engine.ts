@@ -89,16 +89,46 @@ const MAX_FONT = 13
 
 const canvasOf = (term: Terminal) => term.element?.querySelector('canvas')
 
+/** The width of a cell at each font size that a terminal was drawn with, and of the letter in the font it had then. */
+const cellWidths = new WeakMap<Terminal, { letter?: number; cells: Map<number, number> }>()
+
+/** The width of the letter that ghostty-web measures its cells with. It changes when a web font has loaded. */
+function letterWidth(term: Terminal) {
+  const ctx = document.createElement('canvas').getContext('2d')
+  if (!ctx) return
+  ctx.font = `${MAX_FONT}px ${term.options.fontFamily}`
+  return ctx.measureText('M').width
+}
+
 /** fitFont scales the font so that the columns fit the box; below the smallest size the box scrolls sideways. */
 export function fitFont(term: Terminal, box: HTMLElement) {
   const canvas = canvasOf(term)
   if (!canvas) return
   const style = getComputedStyle(box)
-  const have = canvas.getBoundingClientRect().width
-  const want = box.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
-  if (have <= 0 || want <= 0) return
-  const next = Math.max(MIN_FONT, Math.min(MAX_FONT, Math.floor(((term.options.fontSize * want) / have) * 2) / 2))
-  if (next !== term.options.fontSize) term.options.fontSize = next
+  // What the terminal wrote, not what is drawn: with reduced motion the drawn width is 1 ms behind.
+  const have = () => parseFloat(canvas.style.width)
+  const want = () => box.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
+  // Not above zero: also when the terminal has written no width yet.
+  if (!(have() > 0 && want() > 0)) return
+  const letter = letterWidth(term)
+  let known = cellWidths.get(term)
+  if (!known || known.letter !== letter) {
+    // Another font than before: the terminal measures it only when its size changes.
+    if (known) for (const size of [MAX_FONT - 0.5, MAX_FONT]) term.options.fontSize = size
+    cellWidths.set(term, (known = { letter, cells: new Map() }))
+  }
+  const { cells } = known
+  const draw = (size: number) => {
+    term.options.fontSize = size
+    cells.set(size, have() / term.cols)
+  }
+  let next = Math.max(MIN_FONT, Math.min(MAX_FONT, Math.floor(((term.options.fontSize * want()) / have()) * 2) / 2))
+  // Drawing is slow and a window that is resized asks for every width, so a size known to be too wide is not drawn again.
+  // A larger font is never narrower.
+  for (const [size, cell] of cells) if (cell * term.cols > want()) next = Math.max(MIN_FONT, Math.min(next, size - 0.5))
+  if (next !== term.options.fontSize) draw(next)
+  // A cell is a whole number of px wide, so the width does not scale evenly with the font.
+  while (next > MIN_FONT && have() > want()) draw((next -= 0.5))
 }
 
 /** followCursor keeps the cursor's row in view as output arrives, unless the viewer scrolled away. Returns the cleanup. */

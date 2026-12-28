@@ -58,6 +58,16 @@ test('a terminal fits its font again when the number of columns changes', async 
   await page.keyboard.press('Enter')
   await expect.poll(async () => (await width()) > column * 80, 'the terminal is wider').toBe(true)
   await expect.poll(async () => (await width()) / 140, 'the width of a column').toBeLessThan(column)
+  // It stays so: the canvas could go back and forth between two widths, one of them too wide.
+  const widths = await canvas.evaluate(async (el: HTMLCanvasElement) => {
+    const seen = new Set<string>()
+    for (let i = 0; i < 30; i++) {
+      await new Promise((done) => requestAnimationFrame(done))
+      if (i >= 10) seen.add(el.style.width)
+    }
+    return [...seen]
+  })
+  expect(widths, 'the widths over 20 frames').toHaveLength(1)
 })
 
 /** The transitions of `top` and `height` that start in the element or in what is in it, from now on. A move that is animated is not in place when it is read. */

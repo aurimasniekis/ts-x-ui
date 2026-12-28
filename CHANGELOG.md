@@ -22,6 +22,16 @@ below 1.0, a minor version can break things; such changes are marked.
 
 ### Fixed
 
+- A virtual `DataTable` took every row for 36 px high. At density
+  `comfortable` the arrow keys could leave the focused row far out of view. It
+  now takes the row height of the density. When the density changes, it keeps
+  its place and the focused row. A `rowHeight` of your own still wins.
+- After a change of columns a terminal could stay one font step too wide, and
+  with reduced motion more than that.
+- At some widths a terminal flickered without end between two font sizes, such as
+  with 140 columns in 904 px. It now stays at the one that fits.
+- In Safari, a terminal whose box changed its size no longer reports the error
+  "ResizeObserver loop completed with undelivered notifications".
 - A toast is above an open dialog, drawer, popover and command palette, and
   can be used there: it was drawn under them. A press on it or a swipe leaves
   them open, and `Alt`+`T` takes the keyboard to it. `Toaster` now draws into
