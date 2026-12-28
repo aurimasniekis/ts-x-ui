@@ -22,6 +22,11 @@ below 1.0, a minor version can break things; such changes are marked.
 
 ### Fixed
 
+- A change made while live updates first connected was never shown. When the
+  stream starts, `RealtimeProvider` now fetches again what was fetched before
+  it, so **a usual page load asks twice for most of what it shows**; the session
+  is left alone. `createWatch` has a new optional `onStart` for a watch of your
+  own. See [Realtime](docs/data.md#realtime).
 - A toast is above an open dialog, drawer, popover and command palette, and
   can be used there: it was drawn under them. A press on it or a swipe leaves
   them open, and `Alt`+`T` takes the keyboard to it. `Toaster` now draws into

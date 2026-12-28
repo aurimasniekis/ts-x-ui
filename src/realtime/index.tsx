@@ -21,6 +21,29 @@ export function applyChanges(qc: QueryClient, changes: readonly ChangeEvent[], a
   for (const queryKey of keys.values()) void qc.invalidateQueries({ queryKey })
 }
 
+/**
+ * Fetches again what was fetched, or began to be fetched, before now: a stream
+ * that starts anew does not send what changed until then. The session is not
+ * touched, it is followed on its own. A first fetch that is still running is
+ * left to finish, so nothing falls back to loading. A query that only failed
+ * stays as it is, for the same reason.
+ */
+function refetchEarlier(qc: QueryClient, wanted: () => boolean): void {
+  const cache = qc.getQueryCache()
+  const earlier = cache.findAll({ predicate: (q) => q.queryKey[0] !== 'session' && (q.state.data !== undefined || q.state.fetchStatus !== 'idle') })
+  const settled = new Set(earlier.filter((q) => q.state.fetchStatus === 'idle'))
+  if (settled.size) void qc.invalidateQueries({ predicate: (q) => settled.has(q) })
+  for (const query of earlier) {
+    if (settled.has(query)) continue
+    const again = () => {
+      // Busy again is a later fetch, which is right already.
+      if (!wanted() || query.state.fetchStatus !== 'idle' || query.state.data === undefined) return
+      void qc.invalidateQueries({ predicate: (q) => q === query })
+    }
+    void query.promise?.then(again, again)
+  }
+}
+
 type Listener = (c: ChangeEvent) => void
 interface Live {
   state: WatchState
@@ -77,6 +100,7 @@ export function RealtimeProvider({ children, affected = {}, enabled = true, path
         }, batchMs)
       },
       onGap: () => void qc.invalidateQueries(),
+      onStart: () => refetchEarlier(qc, () => !leaving),
       onState: (s) => {
         setState(s)
         if (s === 'online') hadStream.add(qc)

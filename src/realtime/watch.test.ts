@@ -32,6 +32,7 @@ describe('createWatch', () => {
   let states: WatchState[]
   let seen: number[]
   const onGap = vi.fn()
+  const onStart = vi.fn()
   let watch: ReturnType<typeof createWatch>
 
   beforeEach(() => {
@@ -43,10 +44,12 @@ describe('createWatch', () => {
     states = []
     seen = []
     onGap.mockReset()
+    onStart.mockReset()
     watch = createWatch({
       url: (after) => (after === undefined ? '/api/v1/changes?live=1' : `/api/v1/changes?after=${after}`),
       onChange: (c) => seen.push(c.seq),
       onGap,
+      onStart,
       onState: (s) => states.push(s),
       checkSession: (signal) => {
         asked++
@@ -73,6 +76,20 @@ describe('createWatch', () => {
     await vi.advanceTimersByTimeAsync(1000)
     expect(FakeSource.last.url).toBe('/api/v1/changes?after=9')
     expect(seen).toEqual([9])
+  })
+
+  it('says once that it started, at the first position, also after a failed attempt', async () => {
+    FakeSource.last.emit('open')
+    FakeSource.last.onerror?.()
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(onStart).not.toHaveBeenCalled()
+    FakeSource.last.emit('position', { seq: 7 })
+    FakeSource.last.emit('position', { seq: 7 })
+    expect(onStart).toHaveBeenCalledTimes(1)
+    FakeSource.last.onerror?.()
+    await vi.advanceTimersByTimeAsync(1000)
+    FakeSource.last.emit('position', { seq: 7 })
+    expect(onStart).toHaveBeenCalledTimes(1)
   })
 
   it('resumes from the position when nothing changed yet', async () => {
