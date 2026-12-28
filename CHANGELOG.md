@@ -9,6 +9,11 @@ below 1.0, a minor version can break things; such changes are marked.
 
 - `TimelineView` takes `tolerance`, in minutes: events that overlap by no more
   share a lane, and the earlier one is drawn shorter. Off by default.
+- For a server that revokes the API tokens of an account for good when it is
+  disabled, gets a new password or has two-factor sign-in turned off: with the
+  feature `keeps_api_tokens: false`, from `GET /features` or the `features` of
+  `AuthProvider`, `UsersPage` and `UserDialog` say so. Without it the texts are
+  as before.
 
 ### Changed
 
