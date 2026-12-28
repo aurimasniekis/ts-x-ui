@@ -197,7 +197,7 @@ export function LogViewer(given: LogViewerProps) {
           style: { height },
           className: 'overflow-auto py-1 font-mono text-[12.5px] leading-5 outline-none focus-visible:ring-[3px] focus-visible:ring-accent/25 focus-visible:ring-inset',
         },
-        <div className={cn('relative', wrap ? 'w-full' : 'w-max min-w-full')} style={{ height: virtual.getTotalSize() }}>
+        <div className={cn('relative motion-reduce:transition-none', wrap ? 'w-full' : 'w-max min-w-full')} style={{ height: virtual.getTotalSize() }}>
           {virtual.getVirtualItems().map((v) => {
             const l = lines[v.index]!
             return part(
@@ -208,7 +208,7 @@ export function LogViewer(given: LogViewerProps) {
                 ref: virtual.measureElement,
                 'data-index': v.index,
                 'data-level': l.severity,
-                className: cn('flex gap-3 px-3 hover:bg-surface-hover data-[level=error]:bg-danger-soft data-[level=fatal]:bg-danger-soft', wrap ? 'absolute inset-x-0' : 'absolute min-w-full'),
+                className: cn('flex gap-3 px-3 hover:bg-surface-hover data-[level=error]:bg-danger-soft data-[level=fatal]:bg-danger-soft motion-reduce:transition-none', wrap ? 'absolute inset-x-0' : 'absolute min-w-full'),
                 style: { top: v.start },
               },
               hasTimes ? part('time', 'span', { className: 'shrink-0 text-muted tabular' }, l.time === undefined ? '' : own ? own(l.time) : <Timestamp value={l.time} />) : null,
