@@ -80,10 +80,10 @@ const EnumWidget: SchemaWidget = ({ schema: s, value, onChange, required, disabl
     ))}
   </NativeSelect>
 )
-const ChoicesWidget: SchemaWidget = ({ schema: s, label, value, onChange, disabled }) => {
+const ChoicesWidget: SchemaWidget = ({ schema: s, label, value, onChange, disabled, field: { required: _, ...field } }) => {
   const options = s.items?.enum ?? []
   const chosen = Array.isArray(value) ? value.map((v) => JSON.stringify(v)) : []
-  return <CheckboxGroup label={label} disabled={disabled} className="flex flex-wrap gap-x-4 gap-y-2" value={chosen} onValueChange={(v) => onChange(v.map((x) => JSON.parse(x) as unknown))} options={options.map((o) => ({ value: JSON.stringify(o), label: own(s['x-labels'], String(o)) ?? own(s.items?.['x-labels'], String(o)) ?? String(o) }))} />
+  return <CheckboxGroup {...field} label={label} disabled={disabled} className="flex flex-wrap gap-x-4 gap-y-2" value={chosen} onValueChange={(v) => onChange(v.map((x) => JSON.parse(x) as unknown))} options={options.map((o) => ({ value: JSON.stringify(o), label: own(s['x-labels'], String(o)) ?? own(s.items?.['x-labels'], String(o)) ?? String(o) }))} />
 }
 
 /** An array of strings or numbers, one per line. */
@@ -273,6 +273,7 @@ function ObjectList({ label, required, schema: s, value, onChange, path, disable
   const rows = Array.isArray(value) ? (value as unknown[]) : []
   const item = resolveSchema(s.items!, undefined, root)
   const noun = item.title ?? 'entry'
+  const errorId = React.useId()
   const swap = (i: number, j: number) => {
     const next = [...rows]
     ;[next[i], next[j]] = [next[j], next[i]]
@@ -308,12 +309,12 @@ function ObjectList({ label, required, schema: s, value, onChange, path, disable
         </div>
       ))}
       {error && (
-        <p role="alert" className="text-meta font-normal text-danger-fg">
+        <p id={errorId} className="text-meta font-normal text-danger-fg">
           {error}
         </p>
       )}
       {!disabled && (
-        <Button size="sm" className="self-start" disabled={s.maxItems !== undefined && rows.length >= s.maxItems} onClick={() => onChange([...rows, initialValue(s.items!, root) ?? {}])}>
+        <Button size="sm" data-tsxui-wrong={error ? '' : undefined} aria-describedby={error ? errorId : undefined} className="self-start" disabled={s.maxItems !== undefined && rows.length >= s.maxItems} onClick={() => onChange([...rows, initialValue(s.items!, root) ?? {}])}>
           <Plus aria-hidden="true" /> Add {noun}
         </Button>
       )}

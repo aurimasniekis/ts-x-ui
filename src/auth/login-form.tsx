@@ -54,6 +54,8 @@ export function useLoginForm({ next, onDone, error: initialError, fresh }: UseLo
   const [fields, setFields] = React.useState<Record<string, string>>({})
   const [busy, setBusy] = React.useState(false)
   const running = React.useRef(false)
+  // Whether the server refused the last send.
+  const refused = React.useRef(false)
   const watch = useWatchSend()
   // The password can be given elsewhere, such as in another tab, also after "Start over". The
   // form then goes on to the code, and what it said about the password is over.
@@ -74,6 +76,7 @@ export function useLoginForm({ next, onDone, error: initialError, fresh }: UseLo
 
   const send = async (values: Record<string, string>) => {
     if (running.current) return
+    refused.current = false
     const required = step === 'password' ? ['username', 'password'] : [step === 'code' ? 'code' : 'recovery_code']
     const missing = Object.fromEntries(required.filter((k) => !values[k]?.trim()).map((k) => [k, 'This is required']))
     setFields(missing)
@@ -87,6 +90,7 @@ export function useLoginForm({ next, onDone, error: initialError, fresh }: UseLo
       if (stepFor(now) === 'done') onDone?.(now)
       else show('code')
     } catch (err) {
+      refused.current = true
       setError(errorMessage(err))
       if (err instanceof ApiError) setFields(err.fieldErrors())
       // The half-finished session expired: start again.
@@ -112,7 +116,9 @@ export function useLoginForm({ next, onDone, error: initialError, fresh }: UseLo
       // A send that is still going is not asked again, and stays the one watched.
       if (running.current) return
       const answer = watch(e.currentTarget)
-      void send(values).finally(() => answer(true))
+      // A wrong password or code marks no field, and the busy button has lost the focus.
+      // The field is not tied to the message, which is an alert and was just read.
+      void send(values).finally(() => answer(true, refused.current ? '[name=password], [name=code], [name=recovery_code]' : undefined))
     },
     startOver: async () => {
       await adapter.signOut().catch(() => {}) // the half session expires on its own

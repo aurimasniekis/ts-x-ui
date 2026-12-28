@@ -108,14 +108,19 @@ export function KeyValueEditor({ value, onValueChange, keyPlaceholder = 'Name', 
   const root = React.useRef<HTMLDivElement>(null)
   const set = (i: number, patch: Partial<KeyValue>) => onValueChange(value.map((r, j) => (j === i ? { ...r, ...patch } : r)))
   const cls = mono ? 'font-mono text-[13px]' : undefined
+  // ARIA 1.2 has no aria-invalid for a group. An error from outside is said at the keys
+  // used twice, else at the first key; without rows at the button that adds one.
+  const invalid = !!aria['aria-invalid']
+  const describedBy = aria['aria-describedby']
+  const wrong = (i: number) => (dup.length ? dup.includes(value[i]!.key.trim()) : invalid && i === 0)
   return (
-    <div ref={root} role="group" aria-label={aria['aria-label'] ?? 'Entries'} aria-describedby={aria['aria-describedby']} className={cn('flex flex-col gap-2', className)}>
+    <div ref={root} role="group" aria-label={aria['aria-label'] ?? 'Entries'} aria-describedby={invalid ? undefined : describedBy} className={cn('flex flex-col gap-2', className)}>
       {value.map((r, i) => {
         const name = r.key || `row ${i + 1}`
         const valueProps = { 'aria-label': `${valuePlaceholder} of ${name}`, disabled }
         return (
           <div key={i} className="flex items-start gap-2">
-            <Input id={i === 0 ? id : undefined} aria-label={`${keyPlaceholder} ${i + 1}`} aria-invalid={dup.includes(r.key.trim()) || undefined} placeholder={keyPlaceholder} value={r.key} disabled={disabled} spellCheck={false} className={cn('flex-1', cls)} onChange={(e) => set(i, { key: e.target.value })} />
+            <Input id={i === 0 ? id : undefined} aria-label={`${keyPlaceholder} ${i + 1}`} aria-invalid={wrong(i) || undefined} aria-describedby={invalid && wrong(i) ? describedBy : undefined} placeholder={keyPlaceholder} value={r.key} disabled={disabled} spellCheck={false} className={cn('flex-1', cls)} onChange={(e) => set(i, { key: e.target.value })} />
             {renderValue ? <div className="min-w-0 flex-[2]">{renderValue(r, (v) => set(i, { value: v }), valueProps)}</div> : <Input {...valueProps} placeholder={valuePlaceholder} value={r.value} spellCheck={false} className={cn('flex-[2]', cls)} onChange={(e) => set(i, { value: e.target.value })} />}
             <IconButton label={`Remove ${name}`} icon={<X />} disabled={disabled} tooltip={false} onClick={() => onValueChange(value.filter((_, j) => j !== i))} />
           </div>
@@ -128,6 +133,9 @@ export function KeyValueEditor({ value, onValueChange, keyPlaceholder = 'Name', 
       )}
       <Button
         id={value.length ? undefined : id}
+        // A button may not have aria-invalid.
+        data-tsxui-wrong={invalid && !value.length ? '' : undefined}
+        aria-describedby={invalid && !value.length ? describedBy : undefined}
         size="sm"
         className="self-start"
         disabled={disabled}

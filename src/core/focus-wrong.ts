@@ -67,14 +67,12 @@ function reveal(field: HTMLElement) {
   const doc = field.ownerDocument
   const root = doc.documentElement
   const style = (el: Element) => doc.defaultView!.getComputedStyle(el)
-  // A group has no `labels`, but a label may still name it.
-  const named = (field as HTMLInputElement).labels ?? (field.id ? (field.getRootNode() as Document).querySelectorAll(`label[for="${CSS.escape(field.id)}"]`) : [])
-  const labels = [...named, ...referred(field, 'aria-labelledby')]
+  const labels = [...labelsOf(field), ...referred(field, 'aria-labelledby')]
   const messages = [...referred(field, 'aria-describedby'), ...referred(field, 'aria-errormessage')]
   // Beside the path to the field: only there can something stick over it.
   let beside: Element[] = []
   for (let child: Element = field, el = field.parentElement; el; child = el, el = el.parentElement) {
-    beside.push(...[...el.children].filter((c) => c !== child))
+    beside.push(...[...el.children].filter((c) => c !== child).flatMap(withCells))
     const css = style(el)
     const page = el === root || (el === doc.body && style(root).overflowY === 'visible')
     if (!page && /auto|scroll|overlay/.test(css.overflowY) && el.scrollHeight > el.clientHeight) {
@@ -86,6 +84,21 @@ function reveal(field: HTMLElement) {
   }
   scroll(doc.scrollingElement ?? root, field, labels, messages, beside)
 }
+
+/**
+ * The labels of the field and of what it is a part of: the label of a group, such
+ * as of checkboxes, names the group and not the one that has the focus.
+ */
+function labelsOf(field: HTMLElement): Element[] {
+  const own = (field as HTMLInputElement).labels
+  const found: Element[] = [...(own ?? [])]
+  for (let el: Element | null = own ? field.parentElement : field; el; el = el.parentElement)
+    if (el.id) found.push(...(field.getRootNode() as Document).querySelectorAll(`label[for="${CSS.escape(el.id)}"]`))
+  return found
+}
+
+/** The head or foot of a table with its rows and cells: it is often the cells that stick. */
+const withCells = (el: Element) => (el.tagName === 'THEAD' || el.tagName === 'TFOOT' ? [el, ...el.querySelectorAll(':scope > tr, :scope > tr > *')] : [el])
 
 const referred = (el: Element, attribute: string) => (el.getAttribute(attribute)?.split(/\s+/) ?? []).flatMap((id) => (el.getRootNode() as Document).getElementById?.(id) ?? [])
 

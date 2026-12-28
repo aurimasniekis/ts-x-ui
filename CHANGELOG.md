@@ -44,6 +44,19 @@ below 1.0, a minor version can break things; such changes are marked.
 
 ### Fixed
 
+- A refused send moved the focus nowhere when what was wrong was a
+  `CheckboxGroup`, a `KeyValueEditor`, a `Slider`, a stored secret, the events of
+  a webhook or a list of objects in `SchemaForm`. Their parts now say that they
+  are wrong, and the first one to act on takes the focus; see
+  [Forms](docs/forms.md). `CheckboxGroup` takes `id`, `aria-invalid` and
+  `aria-describedby`, and `Slider` gives the last two to its thumb.
+- A screen reader did not say the message of a `DateRangeInput` at its days, and
+  a `RetentionPolicyInput` with a number of days now takes the focus there.
+- A sticky header cell of a table did not count as covering the wrong field
+  below it, unless the whole `thead` was sticky.
+- A wrong password or code sent with a click left the focus on the page body, on
+  the sign-in page and in the "Your session has ended" dialog. It goes to the
+  password or the code.
 - Save did nothing after a refusal until the refused field had been visited and
   left, or changed: also when another field was what had to be corrected, or the
   name had become free. `FormRoot` and the users, tokens and webhooks forms now
