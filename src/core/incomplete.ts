@@ -14,6 +14,9 @@ const messages: Record<string, string> = {
   number: 'Complete the number, or clear it',
 }
 
+/** Sent to each input before a send. One cancels it that only now noticed that it was emptied. */
+export const ASK = 'tsxui:ask'
+
 /** Sent to an input to show its value again, in place of what was partly typed. */
 export const RESTORE = 'tsxui:restore'
 
@@ -42,8 +45,11 @@ export function incompleteText(input: HTMLInputElement): string | undefined {
  */
 export function holdIncomplete(container: HTMLElement): boolean {
   const all = [...(container instanceof HTMLFormElement ? container.elements : container.querySelectorAll('input'))]
-  const held = all.filter((el): el is HTMLInputElement => el instanceof HTMLInputElement && !!incompleteText(el))
-  if (!held.length) return false
+  const inputs = all.filter((el): el is HTMLInputElement => el instanceof HTMLInputElement)
+  // Every one is asked, so none is left to the next send.
+  const late = inputs.filter((el) => !el.dispatchEvent(new Event(ASK, { cancelable: true }))).length > 0
+  const held = inputs.filter((el) => !!incompleteText(el))
+  if (!held.length) return late
   // An input that is not the library's cannot show the message, so the browser does.
   const silent = held.filter((el) => el.dispatchEvent(new Event(HELD, { cancelable: true })))
   // After the messages are shown, which also marks the fields as wrong.

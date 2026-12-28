@@ -22,6 +22,77 @@ async function halfEmpty(page: Page, label: string) {
   await page.keyboard.press('Backspace')
   expect(await badInput(page, label)).toBe(true)
 }
+/** Takes every part away and leaves the last Backspace down. */
+async function emptyButHold(page: Page, label: string) {
+  await halfEmpty(page, label)
+  for (let i = 0; i < 6; i++) {
+    await page.keyboard.press('ArrowRight')
+    await page.keyboard.down('Backspace')
+    if (!(await badInput(page, label))) break
+    await page.keyboard.up('Backspace')
+  }
+  await expect(field(page, label)).toHaveValue('')
+  expect(await badInput(page, label)).toBe(false)
+}
+
+for (const [label, key] of [
+  ['Starts', 'starts'],
+  ['Day', 'day'],
+  ['Clock', 'clock'],
+] as const)
+  for (const send of ['Enter', 'Control+s']) {
+    test(`an emptied ${label} field is removed by ${send} before Backspace is released`, async ({ page }) => {
+      await open(page)
+      await emptyButHold(page, label)
+      await page.keyboard.press(send)
+      await page.keyboard.up('Backspace')
+      await expect(dialog(page)).toHaveCount(0)
+      expect(await stored(page)).toEqual({ ...before, [key]: undefined })
+    })
+  }
+
+test('a render while the last Backspace is down does not write the old value back', async ({ page }) => {
+  await open(page)
+  await emptyButHold(page, 'Starts')
+  await page.evaluate(() => window.dispatchEvent(new Event('update')))
+  await expect(dialog(page).getByText('Updated 1 times')).toBeVisible()
+  await expect(field(page, 'Starts')).toHaveValue('')
+  await page.keyboard.up('Backspace')
+  await save(page).click()
+  await expect(dialog(page)).toHaveCount(0)
+  expect(await stored(page)).toEqual({ ...before, starts: undefined })
+})
+
+/** Empties a half-filled field with no key and no event, as "Clear" in a picker does. */
+async function emptySilently(page: Page, label: string) {
+  await halfEmpty(page, label)
+  await field(page, label).evaluate((el: HTMLInputElement) => {
+    el.value = '2000-01-01T00:00'
+    el.value = ''
+  })
+  expect(await badInput(page, label)).toBe(false)
+}
+
+test('a field emptied without a key is removed by Enter', async ({ page }) => {
+  await open(page)
+  await emptySilently(page, 'Starts')
+  await page.keyboard.press('Enter')
+  await expect(dialog(page)).toHaveCount(0)
+  expect(await stored(page)).toEqual({ ...before, starts: undefined })
+})
+
+test('a send with no key and no leaving of the field is held once, then goes without the value', async ({ page }) => {
+  await open(page)
+  await emptySilently(page, 'Starts')
+  const send = () => dialog(page).locator('form').evaluate((form: HTMLFormElement) => form.requestSubmit())
+  await send()
+  await expect(dialog(page)).toBeVisible()
+  expect(await stored(page)).toEqual(before)
+  await send()
+  await expect(dialog(page)).toHaveCount(0)
+  expect(await stored(page)).toEqual({ ...before, starts: undefined })
+})
+
 async function emptyAll(page: Page) {
   for (let i = 0; i < 7; i++) {
     await page.keyboard.press('Backspace')

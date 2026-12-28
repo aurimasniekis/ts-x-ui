@@ -57,11 +57,27 @@ function Incomplete() {
 
 function Edit({ start, onSave }: { start: Meeting; onSave: (v: Meeting) => void }) {
   const form = useAppForm({ defaultValues: start, onSubmit: ({ value }) => onSave(value) })
+  // As an application does it: Ctrl+S saves, and something arrives while somebody types.
+  const [updates, setUpdates] = React.useState(0)
+  React.useEffect(() => {
+    const save = (e: KeyboardEvent) => {
+      if (!e.ctrlKey || e.key !== 's') return
+      e.preventDefault()
+      document.querySelector<HTMLFormElement>('[role=dialog] form')?.requestSubmit()
+    }
+    const update = () => setUpdates((n) => n + 1)
+    window.addEventListener('keydown', save)
+    window.addEventListener('update', update)
+    return () => {
+      window.removeEventListener('keydown', save)
+      window.removeEventListener('update', update)
+    }
+  }, [])
   return (
     <form.AppForm>
       <form.FormRoot>
         <form.AppField name="name">{(f) => <f.TextField label="Name" />}</form.AppField>
-        <form.AppField name="starts">{(f) => <f.DateTimeField label="Starts" />}</form.AppField>
+        <form.AppField name="starts">{(f) => <f.DateTimeField label="Starts" hint={updates ? `Updated ${updates} times` : undefined} />}</form.AppField>
         <form.AppField name="day">{(f) => <f.DateField label="Day" />}</form.AppField>
         <form.AppField name="clock">{(f) => <f.TimeField label="Clock" />}</form.AppField>
         <form.AppField name="reminder">{(f) => <f.DateTimeField label="Reminder" />}</form.AppField>

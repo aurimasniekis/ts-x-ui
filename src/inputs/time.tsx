@@ -5,7 +5,7 @@ import { timeFormatIn } from '../core/format.js'
 import { browserZone, foreignZone, validZone, zoneText } from '../core/time-zone.js'
 import { currentZone, oldZones } from '../core/zone-names.js'
 import { addDays, instantOf, zoned } from '../core/zoned.js'
-import { partly } from '../core/incomplete.js'
+import { ASK, partly } from '../core/incomplete.js'
 import { Button, IconButton } from '../components/button.js'
 import { RadioGroup } from '../components/choice.js'
 import { ProblemContext, useProblems, useRestore } from '../components/incomplete-field.js'
@@ -105,7 +105,7 @@ const never = () => () => {}
  * no event would come. So the input is uncontrolled and its default value stays
  * empty, except in server-rendered HTML, which has no other way to show it.
  */
-function useFieldText(text: string, ref: React.Ref<HTMLInputElement> | undefined) {
+function useFieldText(text: string, ref: React.Ref<HTMLInputElement> | undefined, broken: React.RefObject<boolean>) {
   const write = React.useRef((_anyway?: boolean) => {})
   const restore = useRestore(ref, () => write.current(true))
   const { inner } = restore
@@ -119,9 +119,10 @@ function useFieldText(text: string, ref: React.Ref<HTMLInputElement> | undefined
       const el = inner.current
       if (!el) return
       const half = partly(el)
-      // What is partly typed stays until another value arrives.
-      if (half && !anyway && shown.current === text) return
+      // What is partly typed stays until another value arrives. So does a field just emptied, whose value is not taken away yet.
+      if ((half || (broken.current && !el.value)) && !anyway && shown.current === text) return
       shown.current = text
+      broken.current = false
       // WebKit keeps the parts of a field that is given an empty text while its value is empty.
       if (half && !text) el.value = el.type === 'time' ? '00:00' : el.type === 'date' ? '2000-01-01' : '2000-01-01T00:00'
       // Only when it differs: a browser forgets a half-typed date when its field is written.
@@ -156,16 +157,31 @@ interface PickerProps extends Omit<InputProps, 'value' | 'defaultValue'> {
 }
 
 /** The input of the date and time fields, with its clear button. */
-function PickerInput({ text, filled, clearable, clearLabel, onClear, ref, onChange, onKeyUp, onBlur, className, trailing, ...props }: PickerProps) {
-  const field = useFieldText(text, ref)
+function PickerInput({ text, filled, clearable, clearLabel, onClear, ref, onChange, onInput, onKeyDown, onKeyUp, onBlur, className, trailing, ...props }: PickerProps) {
   // A part was taken away, and the value is still the whole one from before.
   const broken = React.useRef(false)
-  // Taking the last part away changes no value of the input, so no event of a change comes: the keys tell.
+  const field = useFieldText(text, ref, broken)
+  // Taking the last part away changes no value of the input, so no event of a change comes: the next one tells.
   const emptied = (el: HTMLInputElement) => {
-    if (!broken.current || el.value || el.validity.badInput) return
+    if (!broken.current || el.value || el.validity.badInput) return false
     broken.current = false
     if (filled) onClear()
+    return filled
   }
+  // Asked before a send, for a field emptied with no event at all, as by "Clear" in a picker. That send
+  // is held: the form that sends may still have the old value.
+  const ask = React.useRef((_e: Event) => {})
+  React.useLayoutEffect(() => {
+    ask.current = (e) => {
+      if (emptied(e.target as HTMLInputElement)) e.preventDefault()
+    }
+  })
+  React.useEffect(() => {
+    const el = field.inner.current
+    const run = (e: Event) => ask.current(e)
+    el?.addEventListener(ASK, run)
+    return () => el?.removeEventListener(ASK, run)
+  }, [field.inner])
   // How the next click on the button began, for that click only.
   const press = React.useRef<'key' | 'mouse' | 'finger'>(undefined)
   const forget = () => {
@@ -182,6 +198,15 @@ function PickerInput({ text, filled, clearable, clearLabel, onClear, ref, onChan
         if (broken.current) return
         field.changed()
         onChange?.(e)
+      }}
+      // Also before what may send or write the field: Enter or a shortcut can come while the last Backspace is down.
+      onInput={(e) => {
+        emptied(e.currentTarget)
+        onInput?.(e)
+      }}
+      onKeyDown={(e) => {
+        emptied(e.currentTarget)
+        onKeyDown?.(e)
       }}
       onKeyUp={(e) => {
         emptied(e.currentTarget)

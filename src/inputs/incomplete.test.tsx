@@ -448,6 +448,41 @@ describe('the value while a field is partly filled', () => {
     expect(seen).toHaveBeenCalledExactlyOnceWith({ from: undefined, to: '2030-01-31' })
   })
 
+  it.each([
+    ['Enter', { key: 'Enter' }],
+    ['a shortcut', { key: 'Control', ctrlKey: true }],
+  ])('is gone at %s, before the last Backspace is released', (_, key) => {
+    const seen = vi.fn()
+    render(<Range seen={seen} />)
+    halfEmpty(field('From'))
+    partly(field('From'), false)
+    fireEvent.keyDown(field('From'), key)
+    expect(seen).toHaveBeenCalledExactlyOnceWith({ from: undefined, to: '2030-01-31' })
+  })
+
+  it('is not written back by a render before the key is released', async () => {
+    const seen = vi.fn()
+    const { rerender } = render(<DateInput aria-label="Day" value="2030-01-15" onValueChange={seen} />)
+    halfEmpty(field('Day'))
+    partly(field('Day'), false)
+    rerender(<DateInput aria-label="Day" value="2030-01-15" onValueChange={seen} />)
+    expect(field('Day')).toHaveValue('')
+    fireEvent.keyUp(field('Day'), { key: 'Backspace' })
+    expect(seen).toHaveBeenCalledExactlyOnceWith(undefined)
+  })
+
+  it('is noticed at the send when no event told, which holds that one send', async () => {
+    const send = vi.fn()
+    render(<Bound send={send} />)
+    halfEmpty(field('At'))
+    partly(field('At'), false)
+    const form = field('At').form!
+    await act(async () => form.requestSubmit())
+    expect(send).not.toHaveBeenCalled()
+    await act(async () => form.requestSubmit())
+    expect(send).toHaveBeenCalledExactlyOnceWith({ ...stored, at: undefined })
+  })
+
   it('gives way to another one from outside', async () => {
     const user = userEvent.setup()
     render(<Range seen={() => {}} />)
