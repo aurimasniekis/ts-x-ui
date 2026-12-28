@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogFooter } from '../components/dialog.js'
 import { Notice } from '../components/feedback.js'
 import { Field } from '../components/field.js'
 import { Input, NativeSelect, NumberInput, Textarea } from '../components/input.js'
+import { holdIncomplete } from '../core/incomplete.js'
 import { useAlive, useFormRecord } from '../core/form-record.js'
 import { hasSecret, keepSecret, SecretInput, secretFields, type SecretValue } from '../inputs/index.js'
 import type { Credential, CredentialField, CredentialProvider, CredentialSource } from './types.js'
@@ -150,7 +151,7 @@ function OpenCredentialForm({ source, provider, credential: given, onSaved, onCa
         e.preventDefault()
         const bad = problems(provider, name, values, c)
         setErrors(bad)
-        if (Object.keys(bad).length > 0) return
+        if (holdIncomplete(e.currentTarget) || Object.keys(bad).length > 0) return
         setSent(typed)
         setStored(false)
         onVersionSaved(undefined)

@@ -5,9 +5,10 @@ import { timeFormatIn } from '../core/format.js'
 import { browserZone, foreignZone, validZone, zoneText } from '../core/time-zone.js'
 import { currentZone, oldZones } from '../core/zone-names.js'
 import { addDays, instantOf, zoned } from '../core/zoned.js'
-import { composeRefs } from '../core/compose.js'
+import { ASK, partly } from '../core/incomplete.js'
 import { Button, IconButton } from '../components/button.js'
 import { RadioGroup } from '../components/choice.js'
+import { ProblemContext, useProblems, useRestore } from '../components/incomplete-field.js'
 import { Input, NumberInput, type InputProps } from '../components/input.js'
 import { useTimeZone } from '../components/time-zone.js'
 import { Combobox, matchesQuery, type ComboboxOption, type ComboboxProps } from './combobox.js'
@@ -49,7 +50,7 @@ export interface DurationInputProps extends Omit<InputProps, 'value' | 'onChange
 }
 
 /** DurationInput takes "30s", "5m" or "2h 30m" and keeps seconds. */
-export function DurationInput({ value, onValueChange, min, max, onBlur, ...props }: DurationInputProps) {
+export function DurationInput({ value, onValueChange, min, max, onBlur, ref, ...props }: DurationInputProps) {
   const [text, setText] = React.useState(() => durationText(value))
   const [reported, setReported] = React.useState(value)
   if (value !== reported) {
@@ -65,13 +66,20 @@ export function DurationInput({ value, onValueChange, min, max, onBlur, ...props
     return { value: s }
   }
   const now = read(text)
+  const restore = useRestore(ref, () => {
+    setReported(value)
+    setText(durationText(value))
+  })
   return (
     <Input
       placeholder="5m"
       {...props}
+      ref={restore.ref}
       value={text}
       spellCheck={false}
       autoComplete="off"
+      // Sent without a value it would take away what was stored. A stored value outside min or max can be sent as it is.
+      data-incomplete={value === undefined ? now.error : undefined}
       title={now.error}
       aria-invalid={now.error ? true : props['aria-invalid']}
       onChange={(e) => {
@@ -97,16 +105,28 @@ const never = () => () => {}
  * no event would come. So the input is uncontrolled and its default value stays
  * empty, except in server-rendered HTML, which has no other way to show it.
  */
-function useFieldText(text: string, ref: React.Ref<HTMLInputElement> | undefined) {
-  const inner = React.useRef<HTMLInputElement>(null)
+function useFieldText(text: string, ref: React.Ref<HTMLInputElement> | undefined, broken: React.RefObject<boolean>) {
+  const write = React.useRef((_anyway?: boolean) => {})
+  const restore = useRestore(ref, () => write.current(true))
+  const { inner } = restore
+  // The value the field was last written for.
+  const shown = React.useRef<string>(undefined)
   const server = React.useSyncExternalStore(never, () => false, () => true)
   // After a change the field is written again, in case the value stays as it was.
   const [, setChanges] = React.useState(0)
-  const write = React.useRef(() => {})
   React.useLayoutEffect(() => {
-    write.current = () => {
+    write.current = (anyway) => {
+      const el = inner.current
+      if (!el) return
+      const half = partly(el)
+      // What is partly typed stays until another value arrives. So does a field just emptied, whose value is not taken away yet.
+      if ((half || (broken.current && !el.value)) && !anyway && shown.current === text) return
+      shown.current = text
+      broken.current = false
+      // WebKit keeps the parts of a field that is given an empty text while its value is empty.
+      if (half && !text) el.value = el.type === 'time' ? '00:00' : el.type === 'date' ? '2000-01-01' : '2000-01-01T00:00'
       // Only when it differs: a browser forgets a half-typed date when its field is written.
-      if (inner.current && inner.current.value !== text) inner.current.value = text
+      if (el.value !== text) el.value = text
     }
     write.current()
   })
@@ -114,14 +134,14 @@ function useFieldText(text: string, ref: React.Ref<HTMLInputElement> | undefined
     // A reset of the form empties the field without a word to the application, whose value stays. It happens after the event.
     const root = inner.current?.getRootNode()
     const reset = (e: Event) => {
-      if (e.target === inner.current?.form) setTimeout(() => write.current())
+      if (e.target === inner.current?.form) setTimeout(() => write.current(true))
     }
     root?.addEventListener('reset', reset, true)
     return () => root?.removeEventListener('reset', reset, true)
-  }, [])
+  }, [inner])
   return {
     inner,
-    ref: React.useMemo(() => composeRefs(inner, ref), [ref]),
+    ref: restore.ref,
     defaultValue: server && text ? text : undefined,
     changed: () => setChanges((n) => n + 1),
   }
@@ -137,8 +157,31 @@ interface PickerProps extends Omit<InputProps, 'value' | 'defaultValue'> {
 }
 
 /** The input of the date and time fields, with its clear button. */
-function PickerInput({ text, filled, clearable, clearLabel, onClear, ref, onChange, className, trailing, ...props }: PickerProps) {
-  const field = useFieldText(text, ref)
+function PickerInput({ text, filled, clearable, clearLabel, onClear, ref, onChange, onInput, onKeyDown, onKeyUp, onBlur, className, trailing, ...props }: PickerProps) {
+  // A part was taken away, and the value is still the whole one from before.
+  const broken = React.useRef(false)
+  const field = useFieldText(text, ref, broken)
+  // Taking the last part away changes no value of the input, so no event of a change comes: the next one tells.
+  const emptied = (el: HTMLInputElement) => {
+    if (!broken.current || el.value || el.validity.badInput) return false
+    broken.current = false
+    if (filled) onClear()
+    return filled
+  }
+  // Asked before a send, for a field emptied with no event at all, as by "Clear" in a picker. That send
+  // is held: the form that sends may still have the old value.
+  const ask = React.useRef((_e: Event) => {})
+  React.useLayoutEffect(() => {
+    ask.current = (e) => {
+      if (emptied(e.target as HTMLInputElement)) e.preventDefault()
+    }
+  })
+  React.useEffect(() => {
+    const el = field.inner.current
+    const run = (e: Event) => ask.current(e)
+    el?.addEventListener(ASK, run)
+    return () => el?.removeEventListener(ASK, run)
+  }, [field.inner])
   // How the next click on the button began, for that click only.
   const press = React.useRef<'key' | 'mouse' | 'finger'>(undefined)
   const forget = () => {
@@ -150,8 +193,28 @@ function PickerInput({ text, filled, clearable, clearLabel, onClear, ref, onChan
       ref={field.ref}
       defaultValue={field.defaultValue}
       onChange={(e) => {
+        // Partly filled is no new value: the last whole one stays, also if the field goes away.
+        broken.current = partly(e.target)
+        if (broken.current) return
         field.changed()
         onChange?.(e)
+      }}
+      // Also before what may send or write the field: Enter or a shortcut can come while the last Backspace is down.
+      onInput={(e) => {
+        emptied(e.currentTarget)
+        onInput?.(e)
+      }}
+      onKeyDown={(e) => {
+        emptied(e.currentTarget)
+        onKeyDown?.(e)
+      }}
+      onKeyUp={(e) => {
+        emptied(e.currentTarget)
+        onKeyUp?.(e)
+      }}
+      onBlur={(e) => {
+        emptied(e.currentTarget)
+        onBlur?.(e)
       }}
       // Room for the button beside the calendar button of the browser. It is there without a value too, or the field would change while it is used.
       className={clearable ? cn('pointer-coarse:[&_input]:pr-11', className) : className}
@@ -221,12 +284,9 @@ export function TimeInput({ value, onValueChange, clearable, clearLabel = 'Clear
   const needed = seconds % 1 ? 0.001 : seconds ? 1 : undefined
   // It stays, or the part for the seconds would go away while the time is changed.
   const [fine, setFine] = React.useState(needed)
-  // A time that is half typed has no value, but its field is not empty.
-  const [half, setHalf] = React.useState(false)
   if (needed && (!fine || needed < fine)) setFine(needed)
-  if (value && half) setHalf(false)
   // An emptied field forgets it, or a time typed without seconds would not be reported.
-  if (!value && fine && !half) setFine(undefined)
+  if (!value && fine) setFine(undefined)
   return (
     <PickerInput
       {...props}
@@ -237,10 +297,7 @@ export function TimeInput({ value, onValueChange, clearable, clearLabel = 'Clear
       clearable={clearable}
       clearLabel={clearLabel}
       onClear={() => onValueChange(undefined)}
-      onChange={(e) => {
-        setHalf(e.target.validity.badInput)
-        onValueChange(e.target.value || undefined)
-      }}
+      onChange={(e) => onValueChange(e.target.value || undefined)}
     />
   )
 }
@@ -345,6 +402,9 @@ export function DateTimeInput({ value, onValueChange, min, max, timeZone, classN
   const foreign = foreignZone(zone) ?? (foreignZone(around) && browserZone())
   const ms = Date.parse(value ?? '')
   const settle = () => {
+    // Writing a partly filled field would lose what was typed.
+    const input = box.current?.querySelector('input')
+    if (input && partly(input)) return
     if (typed) setLast(value ? { ...typed, text: undefined } : undefined)
   }
   // A field that is disabled while it has the focus is left too, but React hears no blur of it.
@@ -437,6 +497,10 @@ export function DateRangeInput({ value, onValueChange, presets = [], timeZone, f
   const zone = useTimeZone(timeZone)
   const set = (patch: DateRange) => onValueChange({ ...value, ...patch })
   const wrong = !!value.from && !!value.to && value.from > value.to
+  // Inside a Field it shows what is unfinished about a day; else the range does, below both.
+  const around = React.useContext(ProblemContext)
+  const errorId = React.useId()
+  const { problem, problems } = useProblems(errorId)
   // A required range keeps both its days.
   const emptying = clearable && !aria.required
   // With the clear button a day needs more room.
@@ -444,16 +508,23 @@ export function DateRangeInput({ value, onValueChange, presets = [], timeZone, f
   // An empty date without the browser's look can have no width of its own, so it gets one: that of a filled one.
   return (
     <div role="group" {...aria} aria-invalid={undefined} className={cn('flex flex-wrap items-center gap-2', className)}>
-      <DateInput id={id} aria-label={fromLabel} disabled={disabled} className={day} clearable={emptying} clearLabel={clearFromLabel} max={value.to} aria-invalid={wrong || aria['aria-invalid']} value={value.from} onValueChange={(from) => set({ from })} />
-      <span aria-hidden="true" className="text-muted">
-        –
-      </span>
-      <DateInput aria-label={toLabel} disabled={disabled} className={day} clearable={emptying} clearLabel={clearToLabel} min={value.from} aria-invalid={wrong || aria['aria-invalid']} value={value.to} onValueChange={(to) => set({ to })} />
+      <ProblemContext value={around ?? problems}>
+        <DateInput id={id} aria-label={fromLabel} disabled={disabled} className={day} clearable={emptying} clearLabel={clearFromLabel} max={value.to} aria-invalid={wrong || aria['aria-invalid']} value={value.from} onValueChange={(from) => set({ from })} />
+        <span aria-hidden="true" className="text-muted">
+          –
+        </span>
+        <DateInput aria-label={toLabel} disabled={disabled} className={day} clearable={emptying} clearLabel={clearToLabel} min={value.from} aria-invalid={wrong || aria['aria-invalid']} value={value.to} onValueChange={(to) => set({ to })} />
+      </ProblemContext>
       {presets.map((p) => (
         <Button key={p.label} size="sm" variant="ghost" disabled={disabled} onClick={() => onValueChange(p.range(zone))}>
           {p.label}
         </Button>
       ))}
+      {problem && (
+        <p id={errorId} role="alert" className="basis-full text-meta font-normal text-danger-fg">
+          {problem}
+        </p>
+      )}
     </div>
   )
 }

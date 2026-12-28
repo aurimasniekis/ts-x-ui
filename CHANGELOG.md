@@ -5,6 +5,21 @@ below 1.0, a minor version can break things; such changes are marked.
 
 ## Unreleased
 
+### Breaking
+
+- **Call `holdIncomplete(form)` before you send from a form of your own** with a
+  date, time or number in it. `DateInput`, `TimeInput`, `DateTimeInput` and
+  `NumberInput`, and so the fields made of them, no longer call `onValueChange`
+  while they are only partly filled. A form that sends without asking sends the
+  last whole value while the field shows a half-empty one; before, it got
+  `undefined`.
+
+### Added
+
+- `holdIncomplete(form)` says whether a field is partly filled, shows why and
+  moves the focus there. Call it before you send from a form of your own. See
+  [Partly filled fields](docs/forms.md#partly-filled-fields).
+
 ### Fixed
 
 - A virtual `DataTable` took every row for 36 px high. At density
@@ -13,6 +28,14 @@ below 1.0, a minor version can break things; such changes are marked.
   its place and the focused row. A `rowHeight` of your own still wins.
 - After a change of columns a terminal could stay one font step too wide, and
   with reduced motion more than that.
+- `DateInput`, `TimeInput`, `DateTimeInput` and `NumberInput` no longer report
+  `undefined` while they are only partly filled: `onValueChange` comes when the
+  field is whole or empty, and the value stays until then.
+- A date, time or number field that is only partly filled is no longer sent as
+  empty, which removed the stored value without a word. `FormRoot`,
+  `SectionForm` and the library's forms send nothing until it is complete or
+  empty, and say so at the field. The same holds for an unreadable
+  `DurationInput`.
 - With reduced motion, the arrow keys of a virtual `DataTable` keep the
   focused row in view. It could end up far above or below what is shown.
 - With reduced motion, `TerminalScreen`, and so the live and recorded
