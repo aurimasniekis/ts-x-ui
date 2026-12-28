@@ -97,16 +97,21 @@ export interface Shown {
   first: readonly number[]
 }
 
-/** Two events of a lane: the second starts when the first has ended. Never two with the same start. */
-const follows = (a: Item, b: Item) => a.endAt <= b.startAt && a.startAt < b.startAt
+/**
+ * Two events of a lane: the second starts when the first has ended, or no more
+ * than `tolerance` ms before that. Never two with the same start.
+ */
+const follows = (a: Item, b: Item, tolerance: number) => a.endAt - tolerance <= b.startAt && a.startAt < b.startAt
 
 /** The lane of each item, from items in the order of their starts, and how many there are. */
-function lanesOf(items: readonly Item[]): { lane: number[]; count: number } {
+function lanesOf(items: readonly Item[], tolerance: number): { lane: number[]; count: number } {
+  /** The one that ends last in each lane: with a tolerance not always the last to start. */
   const last: Item[] = []
   const lane = items.map((item) => {
-    let n = last.findIndex((o) => follows(o, item))
+    let n = last.findIndex((o) => follows(o, item, tolerance))
     if (n < 0) n = last.length
-    last[n] = item
+    const before = last[n]
+    last[n] = before && before.endAt > item.endAt ? { ...item, endAt: before.endAt } : item
     return n
   })
   return { lane, count: last.length }
@@ -117,7 +122,7 @@ function lanesOf(items: readonly Item[]): { lane: number[]; count: number } {
  * what is in its way, and that with what is then in its way, so the other times
  * of the row stay as they were.
  */
-function showFirst(items: readonly Item[], lane: number[], { fit, first }: Shown) {
+function showFirst(items: readonly Item[], lane: number[], tolerance: number, { fit, first }: Shown) {
   for (const n of first) {
     const from = lane[n]!
     if (from < fit) continue
@@ -129,7 +134,7 @@ function showFirst(items: readonly Item[], lane: number[], { fit, first }: Shown
     let end = -Infinity
     for (let i = 0; i < items.length; i++) {
       if (lane[i] !== from && lane[i] !== to) continue
-      if (run.length && follows({ ...items[run.at(-1)!]!, endAt: end }, items[i]!)) {
+      if (run.length && follows({ ...items[run.at(-1)!]!, endAt: end }, items[i]!, tolerance)) {
         if (run.includes(n)) break
         run = []
       }
@@ -143,13 +148,14 @@ function showFirst(items: readonly Item[], lane: number[], { fit, first }: Shown
 /**
  * placeRow puts the events of one row on the axis. Events outside the range are
  * left out, those over an edge are cut there. Lanes follow the times alone: two
- * events share one when one ends no later than the other starts.
+ * events share one when one ends no later than the other starts, or at most
+ * `tolerance` ms later. The earlier one is then drawn up to where that begins.
  *
  * An event is `minWidth` wide where its lane has the room, else it ends where
  * the next one begins. No box in a lane overlaps another. Where more events end
  * a range than `SLIVER` px each can show, the last of them are 1 px each.
  */
-export function placeRow(items: readonly Item[], range: TimeRange, hourWidth: number, minWidth: number, shown?: Shown): TimelineRowLayout {
+export function placeRow(items: readonly Item[], range: TimeRange, hourWidth: number, minWidth: number, tolerance = 0, shown?: Shown): TimelineRowLayout {
   const { from, to } = range
   const width = xOf(to, range, hourWidth)
   const seen = new Map<string, number>()
@@ -157,8 +163,8 @@ export function placeRow(items: readonly Item[], range: TimeRange, hourWidth: nu
     // An event without a length is in the range that it starts in.
     .filter((i) => i.startAt < to && (i.endAt > from || (i.startAt === i.endAt && i.startAt >= from)))
     .sort((a, b) => a.startAt - b.startAt || b.endAt - a.endAt || a.id.localeCompare(b.id))
-  const { lane, count } = lanesOf(sorted)
-  if (shown) showFirst(sorted, lane, shown)
+  const { lane, count } = lanesOf(sorted, tolerance)
+  if (shown) showFirst(sorted, lane, tolerance, shown)
   /** The last event of each lane. */
   const lanes: PlacedEvent[] = []
   const spans = sorted.map((item, index): PlacedEvent => {
@@ -207,8 +213,8 @@ export function rowItems(rows: readonly { id: string }[], events: readonly Timel
 }
 
 /** placeRows places the items of each row on the axis. */
-export const placeRows = (items: readonly (readonly Item[])[], range: TimeRange, hourWidth: number, minWidth: number): TimelineRowLayout[] =>
-  items.map((row) => placeRow(row, range, hourWidth, minWidth))
+export const placeRows = (items: readonly (readonly Item[])[], range: TimeRange, hourWidth: number, minWidth: number, tolerance = 0): TimelineRowLayout[] =>
+  items.map((row) => placeRow(row, range, hourWidth, minWidth, tolerance))
 
 // ---- Header ---------------------------------------------------------------------
 

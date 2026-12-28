@@ -58,8 +58,10 @@ export interface TimelineViewProps extends Pick<CalendarOptions, 'timeZone' | 'h
   /**
    * From the first instant until before the second, such as `range` of useCalendar.
    * When it changes, the time at the left edge stays there if the new range has
-   * it. If the range moved on past that time, its new start is shown. Otherwise
-   * it starts as at first. See `follow` for how that differs with it.
+   * it. When the width of the view changes with it, as on a turned phone, the
+   * time an eighth from the left stays instead. If the range moved on past that
+   * time, its new start is shown. Otherwise it starts as at first. See `follow`
+   * for how that differs with it.
    */
   range: { from: Date; to: Date }
   /** Pixels for an hour (default 120). Small values show days instead of hours. */
@@ -73,6 +75,12 @@ export interface TimelineViewProps extends Pick<CalendarOptions, 'timeZone' | 'h
    * Without it rows grow with the events that overlap.
    */
   rowHeight?: number
+  /**
+   * An overlap of up to this many minutes takes no lane of its own (default 0).
+   * The earlier event is drawn shorter, up to where the later one begins. Its
+   * name, text and times stay the true ones.
+   */
+  tolerance?: number
   /**
    * The time to start at (default now, or the start of a range without it).
    * Another time scrolls there. The same time again does not, also as another
@@ -172,7 +180,7 @@ interface GridProps extends Omit<TimelineViewProps, keyof Customizable<never> | 
   part: PartRenderer<TimelineViewPart>
 }
 
-function Grid({ part, ref, maxHeight = '44rem', rows, events, range: given, rowHeight, showTime, follow: followProp, defaultFollow, onFollowChange, onSelectEvent, selected, busy, renderEvent = plain, renderRowHead = plain, eventLabel, ...o }: GridProps) {
+function Grid({ part, ref, maxHeight = '44rem', rows, events, range: given, rowHeight, tolerance: minutes = 0, showTime, follow: followProp, defaultFollow, onFollowChange, onSelectEvent, selected, busy, renderEvent = plain, renderRowHead = plain, eventLabel, ...o }: GridProps) {
   const root = React.useRef<HTMLDivElement>(null)
   const setRoot = React.useMemo(() => composeRefs(ref, root), [ref])
   const about = React.useId()
@@ -181,6 +189,7 @@ function Grid({ part, ref, maxHeight = '44rem', rows, events, range: given, rowH
   const [from, to] = [given.from.getTime(), given.to.getTime()]
   const range = React.useMemo<TimeRange>(() => ({ from, to }), [from, to])
   const hourWidth = Math.max(o.hourWidth ?? 120, MIN_HOUR_WIDTH)
+  const tolerance = minutes > 0 ? minutes * MINUTE : 0
   const size = useMediaQuery('(pointer: coarse)') ? COARSE : FINE
   const { view, at, read } = useView(root)
   const narrow = view.width < NARROW
@@ -188,7 +197,7 @@ function Grid({ part, ref, maxHeight = '44rem', rows, events, range: given, rowH
 
   // Three steps, so that a zoom does not work out the events again, and a scroll neither.
   const items = React.useMemo(() => rowItems(rows, events, timeZone), [rows, events, timeZone])
-  const placed = React.useMemo(() => placeRows(items, range, hourWidth, size.least), [items, range, hourWidth, size.least])
+  const placed = React.useMemo(() => placeRows(items, range, hourWidth, size.least, tolerance), [items, range, hourWidth, size.least, tolerance])
   // With rows of one height: that height, and the lanes that fit in it.
   const fixed = rowHeight === undefined ? undefined : Math.max(rowHeight, size.least + GAP + PAD, ...(rows.some((r) => r.subtitle) ? [12 + 18 + 16] : []))
   const fit = fixed === undefined ? Infinity : Math.max(1, Math.floor((fixed - PAD) / (size.least + GAP)))
@@ -198,9 +207,9 @@ function Grid({ part, ref, maxHeight = '44rem', rows, events, range: given, rowH
   const live = useNowOf((now) => placed.flatMap((row, i) => (row.lanes > fit ? [[i, ...onAt(row, now)].join()] : [])).join(';'))
   const layouts = React.useMemo(() => {
     const all = [...placed]
-    for (const [i, ...first] of live ? live.split(';').map((r) => r.split(',').map(Number)) : []) if (first.length) all[i!] = placeRow(items[i!]!, range, hourWidth, size.least, { fit, first })
+    for (const [i, ...first] of live ? live.split(';').map((r) => r.split(',').map(Number)) : []) if (first.length) all[i!] = placeRow(items[i!]!, range, hourWidth, size.least, tolerance, { fit, first })
     return all
-  }, [placed, live, items, range, hourWidth, size.least, fit])
+  }, [placed, live, items, range, hourWidth, size.least, tolerance, fit])
 
   const [active, setActive] = React.useState<Place>()
   /** Whether that event still has the focus. */
@@ -259,7 +268,9 @@ function Grid({ part, ref, maxHeight = '44rem', rows, events, range: given, rowH
   const managed = followProp !== undefined || defaultFollow !== undefined
   // Draws again as the clock goes on, only while now is followed.
   const tick = useNowOf((now) => (follow && show === undefined ? now : 0))
-  const shown = React.useRef<{ from: number; to: number; hourWidth: number; show?: number; follow: boolean }>(undefined)
+  const shown = React.useRef<{ from: number; to: number; hourWidth: number; width: number; show?: number; follow: boolean }>(undefined)
+  /** The time an eighth from the left, which a zoom and another width keep. */
+  const anchor = React.useRef<Anchor>(undefined)
   /** The time last kept at the left edge, and where that left it. */
   const kept = React.useRef<{ left: number; time: number }>(undefined)
   /** Where the view last left itself sideways. While it follows, another position is the reader's. */
@@ -270,7 +281,14 @@ function Grid({ part, ref, maxHeight = '44rem', rows, events, range: given, rowH
     told.current = true
     setFollow(false)
   }
-  const hand = React.useRef<Hand>({ input: false, last: { left: 0, top: 0 } })
+  const hand = React.useRef<Hand>({ input: false, moves: 0, last: { left: 0, top: 0 } })
+  /** Takes the time from where the view is now, if someone else moved it there. */
+  const takeReader = (el: HTMLElement, hourWidth: number) => {
+    if (!anchor.current || !movedFrom(el, anchor.current)) return false
+    anchor.current = anchorOf(el, el.offsetWidth - head, hourWidth)
+    hand.current.moves++
+    return true
+  }
   // Every way to scroll ends here: wheel, touch, scrollbar, keys and focus.
   const onScrolled = useEvent(() => {
     const el = root.current
@@ -280,30 +298,41 @@ function Grid({ part, ref, maxHeight = '44rem', rows, events, range: given, rowH
     h.gesture.byHand ||= h.input
     h.last = { left: el.scrollLeft, top: el.scrollTop }
     clearTimeout(h.ends)
-    h.ends = setTimeout(() => (h.gesture = undefined), GESTURE)
+    h.ends = setTimeout(() => {
+      h.gesture = undefined
+      h.moves = 0
+    }, GESTURE)
+    if (shown.current && el.clientWidth) takeReader(el, shown.current.hourWidth)
     if (follow && !told.current && movedByReader(el, own, h)) leave()
   })
   React.useLayoutEffect(() => {
     const el = root.current
     if (!el) return
     const h = hand.current
-    // Only tells a slanted trackpad or finger from a script, which has neither.
+    // Only tells the reader's own scrolling, by wheel, finger or arrow keys, from a script, which has none.
     let over: ReturnType<typeof setTimeout>
     const onInput = () => {
       h.input = true
       clearTimeout(over)
       over = setTimeout(() => (h.input = false), INPUT)
     }
+    // Enter and Space open an event beside the view, which is no scroll of the reader's.
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !e.altKey && !e.ctrlKey && !e.metaKey) onInput()
+    }
     const inputs = ['wheel', 'touchstart', 'touchmove'] as const
     for (const type of inputs) el.addEventListener(type, onInput, { passive: true })
+    el.addEventListener('keydown', onKey, { passive: true })
     el.addEventListener('scroll', onScrolled, { passive: true })
     return () => {
       for (const type of inputs) el.removeEventListener(type, onInput)
+      el.removeEventListener('keydown', onKey)
       el.removeEventListener('scroll', onScrolled)
       clearTimeout(over)
       clearTimeout(h.ends)
       h.input = false
       h.gesture = undefined
+      h.moves = 0
     }
   }, [root, onScrolled])
   React.useLayoutEffect(() => {
@@ -313,8 +342,15 @@ function Grid({ part, ref, maxHeight = '44rem', rows, events, range: given, rowH
     const old = shown.current
     // A view that was never shown has no position yet: it opens when it is.
     if (!old && !el.clientWidth) return
-    shown.current = { from, to, hourWidth, show, follow }
-    // A hidden view has no position. When it is shown again, nobody has moved it.
+    // A new zoom can arrive before the new width is read, on which the heads depend: after that.
+    // So can another range as a hidden view is shown, before its position is read.
+    if (el.clientWidth && (el.clientWidth !== view.width || view.hidden)) return read()
+    // A hidden view has no position. It does all this when it is shown, from what it showed last.
+    if (!follow && !el.clientWidth) return
+    // Its outer width, so that a scrollbar that comes or goes moves nothing.
+    const width = el.offsetWidth
+    shown.current = { from, to, hourWidth, width, show, follow }
+    // A view that follows has nothing to come back to: when it is shown again, nobody has moved it.
     if (follow && !el.clientWidth) {
       own.current = undefined
       return
@@ -332,6 +368,7 @@ function Grid({ part, ref, maxHeight = '44rem', rows, events, range: given, rowH
       at.current.left = el.scrollLeft
       leave()
     }
+    const moved = old !== undefined && el.clientWidth > 0 && takeReader(el, old.hourWidth)
     const room = Math.max(0, el.clientWidth - head)
     const inside = (t: number) => t >= from && t < to
     const asked = !managed && show !== undefined && !Object.is(show, old?.show)
@@ -339,8 +376,18 @@ function Grid({ part, ref, maxHeight = '44rem', rows, events, range: given, rowH
     const followed = inside(target)
     let left: number
     let keep: number | undefined
+    /** The remembered time, where it stays the same. */
+    let same: Anchor | undefined
+    /** The reader's position stays as it is. */
+    let theirs = false
+    // With another width in the same draw, another range keeps the remembered time too, if it has it.
+    const turned = old && !asked && old.width !== width && anchor.current?.start === undefined ? anchor.current : undefined
+    const turnedTime = turned ? old!.from + turned.hours * HOUR_MS : NaN
     if (followed) left = xOf(target, { from, to }, hourWidth) - room / 8
-    else if (!old || asked || old.from !== from || old.to !== to) {
+    else if (turned && (old!.from !== from || old!.to !== to) && inside(turnedTime)) {
+      same = { ...turned, hours: (turnedTime - from) / HOUR_MS }
+      left = same.hours * hourWidth - (width - head) / 8
+    } else if (!old || asked || old.from !== from || old.to !== to) {
       // The browser rounds positions. Without the time kept before, a range that moves often would drift.
       const before = !old || asked ? NaN : kept.current?.left === at.current.left ? kept.current.time : old.from + (at.current.left / old.hourWidth) * HOUR_MS
       if (inside(before)) keep = before
@@ -351,19 +398,31 @@ function Grid({ part, ref, maxHeight = '44rem', rows, events, range: given, rowH
       const start = keep ?? [show ?? NaN, Date.now()].find(inside) ?? from
       // At a new start a little of what was before stays in view.
       left = xOf(start, { from, to }, hourWidth) - (keep === undefined ? room / 8 : 0)
-    } else if (old.hourWidth !== hourWidth) {
-      // A zoom keeps the time in the middle.
-      left = ((at.current.left + room / 2) / old.hourWidth) * hourWidth - room / 2
+    } else if (old.hourWidth !== hourWidth || old.width !== width) {
+      // Writing would end a scroll that is going on, also one of a wheel or finger that
+      // has not moved the view yet, and undo a position set just now. Over a zoom the
+      // position means another time, so there it is written.
+      theirs = old.hourWidth === hourWidth && (moved || hand.current.input || hand.current.moves > 1)
+      // A zoom and another width keep the time an eighth from the left, where the view
+      // opens. It is remembered and not read again, so that it comes back however often
+      // a phone is turned.
+      // A scroll that moved it is taken from where it is now, at this width.
+      const scrolled = theirs && (moved || hand.current.moves > 1)
+      same = scrolled ? anchorOf(el, width - head, hourWidth) : (anchor.current ?? anchorOf(el, old.width - head, old.hourWidth))
+      // A view at the start of its range stays there at another width.
+      left = theirs ? el.scrollLeft : same.start === hourWidth ? 0 : same.hours * hourWidth - (width - head) / 8
     } else return
     // Writing a position ends a scroll that is running. A range that moves every
     // second asks for a thirtieth of a pixel, which is left until it adds up to one.
-    if ((keep === undefined && !followed) || Math.abs(el.scrollLeft - Math.max(0, left)) >= 1) el.scrollLeft = Math.max(0, left)
+    const exact = keep === undefined && !followed && !same
+    if (!theirs && (exact || Math.abs(el.scrollLeft - Math.max(0, left)) >= 1)) el.scrollLeft = Math.max(0, left)
     read()
     own.current = { left: at.current.left, content: el.scrollWidth }
     // The view's own way is no part of a gesture that goes on.
     hand.current.last = at.current
     if (hand.current.gesture) hand.current.gesture.from = at.current
     if (following) told.current = false
+    anchor.current = same ? { ...same, left: at.current.left, content: el.scrollWidth } : anchorOf(el, width - head, hourWidth)
     // Not where the content ended before the position asked for: the view shows an earlier time then.
     kept.current = keep === undefined || Math.abs(at.current.left - left) >= 1 ? undefined : { left: at.current.left, time: keep }
     // `tick`, `view.width`, `view.hidden`: a view that follows goes on with the clock, its own size and being shown.
@@ -693,6 +752,37 @@ function firstStop(layouts: readonly TimelineRowLayout[], sizes: readonly RowSiz
   return filled(rows.first, 1) ?? filled(rows.first - 1, -1)
 }
 
+interface Anchor {
+  /** Where the view was left, and how wide its content was then. */
+  left: number
+  content: number
+  /** From the start of the range to an eighth from the left. */
+  hours: number
+  /** The zoom at which the view was at the start of the range, if it was. */
+  start?: number
+}
+
+/** `room` is what is beside the heads. */
+function anchorOf(el: HTMLElement, room: number, hourWidth: number): Anchor {
+  const left = el.scrollLeft
+  return { left, content: el.scrollWidth, hours: (left + room / 8) / hourWidth, start: left <= 0 ? hourWidth : undefined }
+}
+
+/**
+ * The view is elsewhere than the anchor was left, and not because the browser
+ * cut the position when the view got wider or the content narrower. A cut
+ * position is where the anchor is left from then on, with the same time.
+ */
+function movedFrom(el: HTMLElement, anchor: Anchor): boolean {
+  const x = el.scrollLeft
+  // Browsers round positions to their pixels.
+  if (Math.abs(x - anchor.left) <= 1) return false
+  if (x > anchor.left || x < Math.min(anchor.content, el.scrollWidth) - el.clientWidth - 1) return true
+  anchor.left = x
+  anchor.content = el.scrollWidth
+  return false
+}
+
 /** Where the view left itself sideways, and how wide its content was then. */
 interface Placed {
   left: number
@@ -703,6 +793,8 @@ interface Placed {
 interface Hand {
   /** A wheel or a finger was on the view just now. */
   input: boolean
+  /** How often the scroll that is going on was found to have moved the view sideways. */
+  moves: number
   /** Where the view was last seen. */
   last: { left: number; top: number }
   /** The scroll that is going on, if one is: from where, and whether by hand. */

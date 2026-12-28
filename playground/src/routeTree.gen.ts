@@ -27,6 +27,7 @@ import { Route as ScreensSessionRouteImport } from './routes/screens.session'
 import { Route as ScreensStorageRouteImport } from './routes/screens.storage'
 import { Route as ScreensTerminalFitRouteImport } from './routes/screens.terminal-fit'
 import { Route as ScreensTimelineRouteImport } from './routes/screens.timeline'
+import { Route as ScreensTimelineTurnRouteImport } from './routes/screens.timeline-turn'
 import { Route as ScreensToastRouteImport } from './routes/screens.toast'
 import { Route as ScreensToastFocusRouteImport } from './routes/screens.toast-focus'
 import { Route as ScreensUsersRouteImport } from './routes/screens.users'
@@ -127,6 +128,11 @@ const ScreensTimelineRoute = ScreensTimelineRouteImport.update({
   path: '/screens/timeline',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ScreensTimelineTurnRoute = ScreensTimelineTurnRouteImport.update({
+  id: '/screens/timeline-turn',
+  path: '/screens/timeline-turn',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ScreensToastRoute = ScreensToastRouteImport.update({
   id: '/screens/toast',
   path: '/screens/toast',
@@ -191,6 +197,7 @@ export interface FileRoutesByFullPath {
   '/screens/storage': typeof ScreensStorageRoute
   '/screens/terminal-fit': typeof ScreensTerminalFitRoute
   '/screens/timeline': typeof ScreensTimelineRoute
+  '/screens/timeline-turn': typeof ScreensTimelineTurnRoute
   '/screens/toast': typeof ScreensToastRoute
   '/screens/toast-focus': typeof ScreensToastFocusRoute
   '/screens/users': typeof ScreensUsersRoute
@@ -220,6 +227,7 @@ export interface FileRoutesByTo {
   '/screens/storage': typeof ScreensStorageRoute
   '/screens/terminal-fit': typeof ScreensTerminalFitRoute
   '/screens/timeline': typeof ScreensTimelineRoute
+  '/screens/timeline-turn': typeof ScreensTimelineTurnRoute
   '/screens/toast': typeof ScreensToastRoute
   '/screens/toast-focus': typeof ScreensToastFocusRoute
   '/screens/users': typeof ScreensUsersRoute
@@ -250,6 +258,7 @@ export interface FileRoutesById {
   '/screens/storage': typeof ScreensStorageRoute
   '/screens/terminal-fit': typeof ScreensTerminalFitRoute
   '/screens/timeline': typeof ScreensTimelineRoute
+  '/screens/timeline-turn': typeof ScreensTimelineTurnRoute
   '/screens/toast': typeof ScreensToastRoute
   '/screens/toast-focus': typeof ScreensToastFocusRoute
   '/screens/users': typeof ScreensUsersRoute
@@ -281,6 +290,7 @@ export interface FileRouteTypes {
     | '/screens/storage'
     | '/screens/terminal-fit'
     | '/screens/timeline'
+    | '/screens/timeline-turn'
     | '/screens/toast'
     | '/screens/toast-focus'
     | '/screens/users'
@@ -310,6 +320,7 @@ export interface FileRouteTypes {
     | '/screens/storage'
     | '/screens/terminal-fit'
     | '/screens/timeline'
+    | '/screens/timeline-turn'
     | '/screens/toast'
     | '/screens/toast-focus'
     | '/screens/users'
@@ -339,6 +350,7 @@ export interface FileRouteTypes {
     | '/screens/storage'
     | '/screens/terminal-fit'
     | '/screens/timeline'
+    | '/screens/timeline-turn'
     | '/screens/toast'
     | '/screens/toast-focus'
     | '/screens/users'
@@ -369,6 +381,7 @@ export interface RootRouteChildren {
   ScreensStorageRoute: typeof ScreensStorageRoute
   ScreensTerminalFitRoute: typeof ScreensTerminalFitRoute
   ScreensTimelineRoute: typeof ScreensTimelineRoute
+  ScreensTimelineTurnRoute: typeof ScreensTimelineTurnRoute
   ScreensToastRoute: typeof ScreensToastRoute
   ScreensToastFocusRoute: typeof ScreensToastFocusRoute
   ScreensUsersRoute: typeof ScreensUsersRoute
@@ -506,6 +519,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ScreensTimelineRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/screens/timeline-turn': {
+      id: '/screens/timeline-turn'
+      path: '/screens/timeline-turn'
+      fullPath: '/screens/timeline-turn'
+      preLoaderRoute: typeof ScreensTimelineTurnRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/screens/toast': {
       id: '/screens/toast'
       path: '/screens/toast'
@@ -606,6 +626,7 @@ const rootRouteChildren: RootRouteChildren = {
   ScreensStorageRoute: ScreensStorageRoute,
   ScreensTerminalFitRoute: ScreensTerminalFitRoute,
   ScreensTimelineRoute: ScreensTimelineRoute,
+  ScreensTimelineTurnRoute: ScreensTimelineTurnRoute,
   ScreensToastRoute: ScreensToastRoute,
   ScreensToastFocusRoute: ScreensToastFocusRoute,
   ScreensUsersRoute: ScreensUsersRoute,
