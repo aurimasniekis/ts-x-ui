@@ -122,8 +122,9 @@ Limits:
   lose the place after the second.
 - A button that is disabled while its request runs does not get the focus back.
   `SessionExpiredDialog` is the exception: after a sign-in the focus returns to
-  what was last focused or pressed on the page, also to such a button, once it
-  is enabled again.
+  what had it as the dialog opened, or, when nothing did, to what was last
+  focused or pressed on the page, also to such a button, once it is enabled
+  again.
 
 To send it elsewhere, take over:
 

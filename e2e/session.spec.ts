@@ -25,7 +25,8 @@ test('keeps what was typed, and no error, after signing in again', async ({ page
 })
 
 test.describe('with a second factor, on a phone', () => {
-  test.use({ viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true })
+  // Firefox has no mobile emulation.
+  test.use({ viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: async ({ browserName }, use) => use(browserName !== 'firefox') })
 
   const tall = (name: string, page: Page) => expect.poll(async () => (await page.getByRole('button', { name }).boundingBox())?.height, { message: name }).toBeGreaterThanOrEqual(44)
 
@@ -69,5 +70,18 @@ test.describe('with a second factor, on a phone', () => {
     await expect(page.getByLabel('Authentication code')).toBeVisible()
     await tall('Start over', page)
     await tall('Use a recovery code', page)
+  })
+
+  test('keeps both buttons under the code on a narrow screen with large text', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 700 })
+    await page.goto('/screens/login?2fa')
+    await expect(page.getByLabel('Authentication code')).toBeVisible()
+    await page.addStyleTag({ content: 'html { font-size: 150% }' })
+    for (const name of ['Start over', 'Use a recovery code']) {
+      // Inside the card, which cuts off what sticks out. The margin that lines up its label is allowed.
+      await expect
+        .poll(() => page.getByRole('button', { name }).evaluate((el) => el.getBoundingClientRect().right - el.parentElement!.getBoundingClientRect().right), { message: name })
+        .toBeLessThanOrEqual(16)
+    }
   })
 })

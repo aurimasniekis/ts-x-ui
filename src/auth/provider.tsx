@@ -106,8 +106,12 @@ export function AuthProvider({ children, adapter: own, features, loginPath = '/s
   const signedIn = me?.authenticated === true && !me.limited
   const info = useQuery({ ...serverInfoQuery(adapter), enabled: signedIn && !!adapter.info })
   const [expired, setExpired] = React.useState(false)
+  // The refs follow a render, and `onDone` of a sign-in can send a change before that one.
+  // The session in the cache is already complete then.
+  const signInDone = React.useCallback(() => stepFor(qc.getQueryData<Me>(sessionQuery(adapter).queryKey)) === 'done', [qc, adapter])
+  const stillHalf = React.useCallback(() => halfRef.current && !signInDone(), [signInDone])
   // While the dialog waits for the code, a refused change is its business, not a second question.
-  const reauth = React.useMemo(() => createReauth((e) => (halfRef.current ? undefined : adapter.reauthKind(e)), () => heldRef.current), [adapter])
+  const reauth = React.useMemo(() => createReauth((e) => (stillHalf() ? undefined : adapter.reauthKind(e)), () => heldRef.current && !signInDone()), [adapter, stillHalf, signInDone])
   const ended = (held || (expired && holds)) && signedIn
   // Whose data is loaded.
   const owner = React.useRef<string>(undefined)
@@ -185,7 +189,7 @@ export function AuthProvider({ children, adapter: own, features, loginPath = '/s
 
   // Not a refusal after which the client has seen that the session holds.
   // Before the second factor the server refuses with what else asks for a code.
-  const lapsed = React.useCallback((error: unknown) => (adapter.isExpired(error) && !refusedInSession.has(error as object)) || (halfRef.current && adapter.reauthKind(error) === 'code'), [adapter])
+  const lapsed = React.useCallback((error: unknown) => (adapter.isExpired(error) && !refusedInSession.has(error as object)) || (stillHalf() && adapter.reauthKind(error) === 'code'), [adapter, stillHalf])
 
   // Any request may be the one that finds out that the session is over.
   React.useEffect(() => {
@@ -283,7 +287,8 @@ export function AuthProvider({ children, adapter: own, features, loginPath = '/s
   // is enough. It also clears the data for another account.
   const readAgain = React.useCallback(
     (now: Me) => {
-      if (!heldRef.current && now.user?.id === owner.current) void qc.invalidateQueries({ predicate: (q) => q.queryKey[0] !== 'session' })
+      // A session that names no user is not followed, so it is read here.
+      if (!(heldRef.current && owner.current) && now.user?.id === owner.current) void qc.invalidateQueries({ predicate: (q) => q.queryKey[0] !== 'session' })
     },
     [qc],
   )

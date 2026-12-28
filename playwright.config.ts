@@ -44,6 +44,8 @@ export default defineConfig({
     // Engines differ in what becomes of the focus when its element goes.
     { name: 'failed-load-firefox', testMatch: 'failed-load.spec.ts', use: { browserName: 'firefox' } },
     { name: 'failed-load-webkit', testMatch: 'failed-load.spec.ts', use: { browserName: 'webkit' } },
+    { name: 'session-firefox', testMatch: 'session.spec.ts', use: { browserName: 'firefox' } },
+    { name: 'session-webkit', testMatch: 'session.spec.ts', use: { browserName: 'webkit' } },
   ],
   webServer: { command: 'vite build && vite preview --port 4180 --strictPort --host 127.0.0.1', cwd: 'playground', env: { PATH: `${path.resolve('node_modules/.bin')}:${process.env.PATH}` }, url: 'http://127.0.0.1:4180', reuseExistingServer: !process.env.CI, timeout: 60_000 },
 })

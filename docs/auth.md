@@ -73,7 +73,7 @@ A guard is for people, not for security: the server decides again on every reque
 
 - Named inputs in `fields` go to the adapter's `signIn(values)`. The default adapter sends only username and password, so give one that uses the others.
 - `parts`, `classNames` and the theme change the look, as with every component.
-- For a form of your own, `useLoginForm({ next, onDone })` has the steps, errors and requests without any look. It starts at the code when only the second factor is owed, also over a page that is held behind a dialog; with `fresh` it starts with the password whatever the session says. `PasswordStep`, `TwoFactorForm`, `RecoveryCodeForm` and `ProviderButtons` draw its parts.
+- For a form of your own, `useLoginForm({ next, onDone })` has the steps, errors and requests without any look. It starts at the code when only the second factor is owed, also over a page that is held behind a dialog; with `fresh` it starts with the password whatever the session says. Without it, a form at the password step also goes on to the code when the password is given elsewhere, such as in another tab, also after "Start over". `PasswordStep`, `TwoFactorForm`, `RecoveryCodeForm` and `ProviderButtons` draw its parts.
 
 `BootstrapPage` makes the first administrator with the one-time token the server printed. Put it at `/setup`.
 

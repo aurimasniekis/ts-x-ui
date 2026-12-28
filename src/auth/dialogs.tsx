@@ -4,7 +4,8 @@ import { Button } from '../components/button.js'
 import { Dialog, DialogContent, DialogFooter } from '../components/dialog.js'
 import { Field } from '../components/field.js'
 import { Input } from '../components/input.js'
-import { lastPlace, returnFocusWhenEnabled, type Place } from '../core/return-focus.js'
+import { OverlayContext } from '../components/overlay-root.js'
+import { lastPlace, returnFocus, returnFocusWhenEnabled, type Place } from '../core/return-focus.js'
 import { useStore } from '../core/store.js'
 import { secondFactorProof } from './adapter.js'
 import { PageSessionContext } from './page.js'
@@ -100,24 +101,33 @@ export function SessionExpiredDialog({ title = 'Your session has ended', descrip
   const name = displayName(me)
   const { cover } = React.useContext(PageSessionContext)
   React.useEffect(() => cover(notDone), [cover, notDone])
-  // Where the page had the focus. Signing in gives it back there.
-  const place = React.useRef<Place>(undefined)
-  React.useEffect(() => (expired ? undefined : lastPlace('[data-txu-session]', (p) => (place.current = p))), [expired])
+  // What the page focused or pressed last, for when nothing has the focus as the dialog opens.
+  const last = React.useRef<Place>(undefined)
+  React.useEffect(() => (expired ? undefined : lastPlace('[data-txu-session]', (p) => (last.current = p))), [expired])
+  return (
+    <Dialog open={expired}>
+      <ExpiredContent last={last} title={title} description={description ?? `Sign in again${name ? ` as ${name}` : ''} to go on where you were.`}>
+        {expired && <ExpiredForm onLeave={() => void signOut()} />}
+      </ExpiredContent>
+    </Dialog>
+  )
+}
+
+/** The dialog's surface. Signing in gives the focus back to where it was. */
+function ExpiredContent({ last, ...props }: { last: React.RefObject<Place | undefined>; title: React.ReactNode; description: React.ReactNode; children: React.ReactNode }) {
+  // What had the focus as the dialog opened comes before what was only pressed.
+  const { place } = React.useContext(OverlayContext)
   const giveBack = (e: Event) => {
-    const to = place.current
-    if (!to?.element.isConnected) return
+    const to = place ?? last.current
+    if (!to) return
     const at = document.activeElement
     if (at && at !== document.body && !(e.target as Element).contains(at)) return
+    // A control that is gone may have something that takes over, such as in the next row.
+    if (!to.element.isConnected) return void (returnFocus(to) && e.preventDefault())
     e.preventDefault()
     returnFocusWhenEnabled(to)
   }
-  return (
-    <Dialog open={expired}>
-      <DialogContent title={title} description={description ?? `Sign in again${name ? ` as ${name}` : ''} to go on where you were.`} size="sm" dismissible={false} data-txu-session="" onCloseAutoFocus={giveBack}>
-        {expired && <ExpiredForm onLeave={() => void signOut()} />}
-      </DialogContent>
-    </Dialog>
-  )
+  return <DialogContent {...props} size="sm" dismissible={false} data-txu-session="" onCloseAutoFocus={giveBack} />
 }
 
 function ExpiredForm({ onLeave }: { onLeave: () => void }) {

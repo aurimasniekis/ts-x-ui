@@ -53,6 +53,17 @@ export function useLoginForm({ next, onDone, error: initialError, fresh }: UseLo
   const [fields, setFields] = React.useState<Record<string, string>>({})
   const [busy, setBusy] = React.useState(false)
   const running = React.useRef(false)
+  // The password can be given elsewhere, such as in another tab, also after "Start over". The
+  // form then goes on to the code, and what it said about the password is over.
+  const [was, setWas] = React.useState(half)
+  if (half !== was) {
+    setWas(half)
+    if (half && (chosen ?? 'password') === 'password') {
+      setStep(undefined)
+      setError((e) => (e === initialError ? e : undefined))
+      setFields({})
+    }
+  }
   const show = (s: LoginStep) => {
     setError(undefined)
     setFields({})
@@ -232,11 +243,11 @@ export function LoginForm(given: LoginFormProps) {
       ? part(
           'actions',
           'div',
-          { className: 'flex items-center justify-between' },
+          { className: 'flex flex-wrap items-center justify-between' },
           <Button key="back" variant="ghost" size="sm" onClick={() => void form.startOver()} className="-ml-2.5 pointer-coarse:h-11">
             <ArrowLeft aria-hidden="true" /> Start over
           </Button>,
-          <Button key="other" variant="ghost" size="sm" onClick={() => form.show(form.step === 'code' ? 'recovery' : 'code')} className="-mr-2.5 pointer-coarse:h-11">
+          <Button key="other" variant="ghost" size="sm" onClick={() => form.show(form.step === 'code' ? 'recovery' : 'code')} className="-mr-2.5 ml-auto pointer-coarse:h-11">
             {form.step === 'code' ? 'Use a recovery code' : 'Use your app'}
           </Button>,
         )
