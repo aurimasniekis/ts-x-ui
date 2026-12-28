@@ -77,9 +77,12 @@ reconnect continues after the last change it saw, so the server sends what
 changed in between.
 
 A change, or a `gap`, can arrive while a query is fetched for the first time,
-and that answer may be from before the change. The fetch is left to finish and
-then repeated, once however many changes came. A running fetch of a query that
-already has data is cancelled and started again, as `invalidateQueries` does.
+or while a query that is not on screen is fetched again, and that answer may be
+from before the change. Such a fetch is left to finish and then repeated, once
+however many changes came; a query that is not on screen is only marked as
+stale, and is fetched when it is next used. A first fetch that fails is not
+repeated. A running fetch of a query on screen that already has data is
+cancelled and started again, as `invalidateQueries` does.
 
 A stream that has no change to continue from, at the first start, at a later
 one, or after it ended before its `position`, does not report what changed

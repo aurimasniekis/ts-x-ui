@@ -102,7 +102,7 @@ describe('what was fetched before the first position of the stream', () => {
     return {
       qc,
       showLater: () => view.rerender(tree({ later: true })),
-      switchOff: () => view.rerender(tree({ enabled: false })),
+      switchOff: (later = false) => view.rerender(tree({ later, enabled: false })),
       removeProvider: () => view.rerender(tree({ provider: false })),
     }
   }
@@ -222,6 +222,36 @@ describe('what was fetched before the first position of the stream', () => {
   it('is fetched again for applyChanges of your own', async () => {
     const { qc } = await loading()
     act(() => applyChanges(qc, [{ seq: 5, type: 'ship', id: '1', action: 'updated' }], affected))
+    await pass(3000)
+    expect(screen.getByText('later new')).toBeInTheDocument()
+    expect(loadLater).toHaveBeenCalledTimes(2)
+  })
+
+  it('marks a running fetch of a query that is not on screen as stale, without fetching for nobody', async () => {
+    const { qc, showLater } = await start()
+    position()
+    await pass(500)
+    delay = 1000
+    qc.setQueryData(['later'], 'old')
+    void qc.prefetchQuery({ queryKey: ['later'], queryFn: () => loadLater() })
+    await pass(100)
+    server = 'new'
+    change(5)
+    await pass(3000)
+    expect(qc.getQueryState(['later'])?.isInvalidated).toBe(true)
+    expect(loadLater).toHaveBeenCalledTimes(1)
+    showLater()
+    await pass(3000)
+    expect(screen.getByText('later new')).toBeInTheDocument()
+  })
+
+  it('is fetched again while any caller still wants it', async () => {
+    const view = await loading()
+    act(() => applyChanges(view.qc, [{ seq: 5, type: 'ship', id: '1', action: 'updated' }], affected))
+    change(6)
+    await pass(200)
+    // The provider asked last and is switched off; your own call still stands.
+    view.switchOff(true)
     await pass(3000)
     expect(screen.getByText('later new')).toBeInTheDocument()
     expect(loadLater).toHaveBeenCalledTimes(2)

@@ -12,32 +12,37 @@ export * from './watch.js'
 /** Which queries a change makes stale, by kind of resource. `*` is for every change. */
 export type Affected = Record<string, readonly QueryKey[] | ((change: ChangeEvent) => readonly QueryKey[])>
 
-// Queries whose running fetch is to be repeated, each with whether that is still wanted.
-const repeats = new WeakMap<Query, () => boolean>()
+// Queries whose running fetch is to be repeated, each with everyone who asked: whether they still want it.
+const repeats = new WeakMap<Query, Set<() => boolean>>()
+
+const always = () => true
 
 /** Fetches a query once more when its running fetch has ended, however often this is asked until then. */
 function repeatAfter(qc: QueryClient, query: Query, wanted: () => boolean): void {
-  const listening = repeats.has(query)
-  repeats.set(query, wanted)
-  if (listening) return
+  const asked = repeats.get(query)
+  if (asked) return void asked.add(wanted)
+  const running = query.promise
+  if (!running) return
+  const callers = new Set([wanted])
+  repeats.set(query, callers)
   const again = () => {
-    const still = repeats.get(query)
     repeats.delete(query)
     // Busy again is a later fetch, which is right already. One that failed stays, not to fall back to loading.
-    if (!still?.() || query.state.fetchStatus !== 'idle' || query.state.data === undefined) return
+    if (![...callers].some((still) => still()) || query.state.fetchStatus !== 'idle' || query.state.data === undefined) return
     void qc.invalidateQueries({ predicate: (q) => q === query })
   }
-  void query.promise?.then(again, again)
+  void running.then(again, again)
 }
 
 /**
- * invalidateQueries reuses a first fetch that is running, though its answer may
- * be from before the change. Such a fetch is repeated when it has ended.
+ * invalidateQueries reuses a first fetch that is running, and leaves alone the
+ * fetch of a query that is not on screen, though either answer may be from
+ * before the change. Such a fetch is repeated when it has ended.
  */
 function invalidate(qc: QueryClient, filters: InvalidateQueryFilters, wanted: () => boolean): void {
-  const first = qc.getQueryCache().findAll(filters).filter((q) => q.state.data === undefined && q.state.fetchStatus !== 'idle')
+  const kept = qc.getQueryCache().findAll(filters).filter((q) => (q.state.data === undefined || !q.isActive()) && q.state.fetchStatus !== 'idle')
   void qc.invalidateQueries(filters)
-  for (const query of first) repeatAfter(qc, query, wanted)
+  for (const query of kept) repeatAfter(qc, query, wanted)
 }
 
 function apply(qc: QueryClient, changes: readonly ChangeEvent[], affected: Affected, wanted: () => boolean): void {
@@ -50,7 +55,7 @@ function apply(qc: QueryClient, changes: readonly ChangeEvent[], affected: Affec
 
 /** applyChanges marks what a batch of changes affects as stale; what is on screen is fetched again. */
 export function applyChanges(qc: QueryClient, changes: readonly ChangeEvent[], affected: Affected): void {
-  apply(qc, changes, affected, () => true)
+  apply(qc, changes, affected, always)
 }
 
 /**
@@ -109,6 +114,7 @@ export function RealtimeProvider({ children, affected = {}, enabled = true, path
     let leaving = false
     // Stopped by itself because the session was over; a new sign-in starts it again.
     let over = false
+    const wanted = () => !leaving
     const w = createWatch({
       url: (after) => client.url(path, after === undefined ? { live: 1 } : { after }),
       onChange: (c) => {
@@ -119,11 +125,11 @@ export function RealtimeProvider({ children, affected = {}, enabled = true, path
           // Emptied first: whatever throws here must not stay and stop every later batch.
           const due = batch
           batch = []
-          apply(qc, due, latest.current.affected, () => !leaving)
+          apply(qc, due, latest.current.affected, wanted)
         }, batchMs)
       },
-      onGap: () => invalidate(qc, {}, () => !leaving),
-      onStart: () => refetchEarlier(qc, () => !leaving),
+      onGap: () => invalidate(qc, {}, wanted),
+      onStart: () => refetchEarlier(qc, wanted),
       onState: (s) => {
         setState(s)
         if (s === 'online') hadStream.add(qc)

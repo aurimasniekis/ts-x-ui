@@ -23,8 +23,8 @@ below 1.0, a minor version can break things; such changes are marked.
 ### Fixed
 
 - A change made while live updates first connected, or while something was
-  loading for the first time, could stay unseen until the next change or a
-  reload. `RealtimeProvider` now loads such things once more. Because the first
+  loading for the first time or out of view, could stay unseen until the next
+  change or a reload. `RealtimeProvider` now loads such things once more. Because the first
   connection is one of these cases, **a usual page load asks twice for most of
   what it shows**; the session is left alone. `createWatch` has a new optional
   `onStart` for a watch of your own. See [Realtime](docs/data.md#realtime).
