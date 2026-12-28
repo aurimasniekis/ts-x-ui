@@ -11,9 +11,27 @@ const grid = (page: Page) => page.getByRole('region', { name: 'Departures' })
 const position = (page: Page) => grid(page).evaluate((el) => el.scrollLeft)
 /** Two frames: the browser has told about a size and a scroll, and the view has drawn. */
 const settled = (page: Page) => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
-/** The hours from the start of the range to the middle of what is beside the heads. */
-const middle = (page: Page, hour: number) =>
-  grid(page).evaluate((el, hour) => (el.scrollLeft + (el.clientWidth - el.querySelector<HTMLElement>('[data-part=rowHead]')!.offsetWidth) / 2) / hour, hour)
+/** The hours from the start of the range to an eighth of what is beside the heads. */
+const eighth = (page: Page, hour: number) =>
+  grid(page).evaluate((el, hour) => (el.scrollLeft + (el.clientWidth - el.querySelector<HTMLElement>('[data-part=rowHead]')!.offsetWidth) / 8) / hour, hour)
+/** Where the view is once a scroll of the browser, smooth in some, has ended. */
+async function rest(page: Page) {
+  let last = NaN
+  await expect.poll(async () => last === (last = await position(page)), { intervals: [200] }).toBe(true)
+  return last
+}
+/** As a panel beside it that opens or closes. */
+const narrow = (page: Page, width: number) => grid(page).evaluate((el, width) => void (el.style.width = `${width}px`), width)
+async function open(page: Page) {
+  await page.goto('/screens/timeline-turn')
+  await expect.poll(() => position(page)).toBeGreaterThan(0)
+}
+async function put(page: Page, left: number) {
+  await grid(page).evaluate((el, left) => void (el.scrollLeft = left), left)
+  // Longer than a scroll of the browser counts as going on.
+  await page.clock.runFor(1000)
+  await settled(page)
+}
 /** `first` says which of the two changes comes first. In both at once the screen zooms by itself. */
 async function turn(page: Page, to: typeof UPRIGHT, hour: number, first: string) {
   const zoom = async () => {
@@ -35,14 +53,87 @@ for (const first of ['the width', 'hourWidth', 'both at once'])
     if (first !== 'both at once') await page.getByRole('button', { name: '180 px' }).click()
     await grid(page).evaluate((el) => void (el.scrollLeft = 1500))
     await settled(page)
-    const at = await middle(page, 180)
+    const at = await eighth(page, 180)
     for (let n = 0; n < 3; n++) {
       await turn(page, SIDEWAYS, 240, first)
-      await expect.poll(async () => Math.abs((await middle(page, 240)) - at) * 240).toBeLessThanOrEqual(2)
+      await expect.poll(async () => Math.abs((await eighth(page, 240)) - at) * 240).toBeLessThanOrEqual(2)
       await turn(page, UPRIGHT, 180, first)
       await expect.poll(async () => Math.abs((await position(page)) - 1500)).toBeLessThanOrEqual(1)
     }
   })
+
+for (const first of ['the width', 'hourWidth'])
+  test(`the very end of the range comes back, with ${first} first`, async ({ page }) => {
+    await open(page)
+    await page.getByRole('button', { name: '180 px' }).click()
+    await put(page, 100_000)
+    const end = await position(page)
+    for (let n = 0; n < 3; n++) {
+      await turn(page, SIDEWAYS, 240, first)
+      await turn(page, UPRIGHT, 180, first)
+      await expect.poll(async () => Math.abs((await position(page)) - end)).toBeLessThanOrEqual(1)
+    }
+  })
+
+test('a wheel moves it as far while it gets narrower', async ({ page }) => {
+  await page.setViewportSize({ width: 1200, height: 800 })
+  await open(page)
+  const box = (await grid(page).boundingBox())!
+  await page.mouse.move(box.x + 300, box.y + box.height / 2)
+  const wheels = async (during?: (n: number) => Promise<void>) => {
+    await put(page, 1000)
+    for (let n = 0; n < 10; n++) {
+      await page.mouse.wheel(80, 0)
+      await during?.(n)
+      await settled(page)
+    }
+    return rest(page)
+  }
+  const alone = await wheels()
+  expect(alone).toBeGreaterThan(1200)
+  const meanwhile = await wheels((n) => narrow(page, 1100 - 30 * n))
+  expect(Math.abs(meanwhile - alone)).toBeLessThanOrEqual(2)
+})
+
+test('a smooth scroll of the application goes on while it gets narrower', async ({ page }) => {
+  await page.setViewportSize({ width: 1200, height: 800 })
+  await open(page)
+  await put(page, 500)
+  await grid(page).evaluate((el) => el.scrollTo({ left: 2500, behavior: 'smooth' }))
+  await expect.poll(() => position(page), { intervals: [10] }).toBeGreaterThan(600)
+  for (const width of [900, 860, 820, 780]) {
+    await narrow(page, width)
+    await settled(page)
+  }
+  // A change after the scroll has ended keeps the time: up to an eighth of it further.
+  expect(Math.abs((await rest(page)) - 2500)).toBeLessThanOrEqual(120 / 8 + 1)
+})
+
+test('a position set as it gets narrower stays', async ({ page }) => {
+  await page.setViewportSize({ width: 1200, height: 800 })
+  await open(page)
+  await put(page, 1000)
+  await grid(page).evaluate((el) => {
+    el.style.width = '700px'
+    el.scrollLeft = 2200
+  })
+  await settled(page)
+  expect(await rest(page)).toBeCloseTo(2200, 0)
+})
+
+test('a hidden view whose range changes keeps its time', async ({ page }) => {
+  await open(page)
+  await page.getByRole('button', { name: '180 px' }).click()
+  await put(page, 2500)
+  // By its attribute: a hidden element has no role.
+  const hidden = page.locator('[aria-label=Departures]')
+  await hidden.evaluate((el) => void (el.style.display = 'none'))
+  await settled(page)
+  await page.getByRole('button', { name: 'Two hours later' }).click()
+  await hidden.evaluate((el) => void (el.style.display = ''))
+  await settled(page)
+  await expect.poll(async () => Math.abs((await position(page)) - (2500 - 2 * 180))).toBeLessThanOrEqual(1)
+})
 
 test('a tolerated overlap keeps one lane and draws the earlier event shorter', async ({ page }) => {
   await page.goto('/screens/timeline-turn')

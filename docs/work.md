@@ -178,12 +178,15 @@ longer in most zones. A repeated hour takes its room twice, and from `hourWidth`
 
 The view is at most `maxHeight` high (44rem by default) and scrolls inside. Only
 the rows, hours and events in it, and a little around them, are in the page;
-with `maxHeight="none"` that is every row. The keyboard reaches every event.
 Keep `rows` and `events` stable between renders. When `range` changes, the time
 at the left edge stays there if the new range has it. `showTime` scrolls to a
-time. When `hourWidth` or the width of the view changes, the time in the middle
-stays there, so turning a phone and back ends where it began. A view at the start
-of its range stays there when only its width changes.
+time. When `hourWidth` or the width of the view changes, the time an eighth from
+the left stays there, where the view opens. So now stays in view when a panel
+opens beside it, and turning a phone and back ends where it began, also when
+`range` changes together with the width. A view at the start of its range stays
+there when only its width changes. A scroll that is going on while the width
+changes, and a position set together with it, are left as they are. A smooth
+`scrollTo` that starts in the very same task as such a change can be ended by it.
 
 **Following the clock.** With `follow` the view keeps `showTime`, or now without
 it, an eighth from the left: as the clock goes on, and when the range changes to
@@ -242,7 +245,8 @@ hides the event with the focus, and stays open until "Less".
 **Small overlaps.** Times from real systems often overlap by a minute. With
 `tolerance={1}` an overlap of up to a minute takes no lane of its own: the earlier
 event is drawn shorter, up to where the later one begins. Its name, text and
-times stay the true ones. It is off by default.
+times stay the true ones. It is off by default. Keep it well below the shortest
+events, since what is left of them can be as narrow as 3 px.
 
 **Short events.** An event is as wide as its time, and at least 24 px (44 px on a
 touch screen) where the next one of its lane leaves the room. Else it ends where

@@ -12,14 +12,17 @@ below 1.0, a minor version can break things; such changes are marked.
 
 ### Changed
 
-- When the width of a `TimelineView` changes, the time in the middle stays there,
-  as over a zoom. Before, the time at the left edge did. A view at the start of
-  its range stays there.
+- When `hourWidth` or the width of a `TimelineView` changes, the time an eighth
+  from the left stays there, where the view opens. Before, a zoom kept the time
+  in the middle and another width the time at the left edge. A view at the start
+  of its range stays there when only its width changes.
 
 ### Fixed
 
 - Turning a phone and back, with another `hourWidth` for each way, moved a
   `TimelineView` that does not follow.
+- A hidden `TimelineView` whose `range` changed came back at the start of the
+  range.
 
 ## 0.5.0 (2026-12-28)
 

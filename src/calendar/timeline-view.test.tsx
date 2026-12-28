@@ -450,15 +450,15 @@ describe('the position', () => {
     expect(region().scrollLeft).toBe(300)
     expect(region()).toHaveAttribute('aria-busy', 'true')
   })
-  it('keeps the time in the middle over a zoom', () => {
+  it('keeps the time an eighth from the left over a zoom', () => {
     const { again } = view()
-    scrollTo(1200 - 412)
+    scrollTo(1200 - 824 / 8)
     again({ hourWidth: 240 })
-    expect(region().scrollLeft).toBe(2400 - 412)
+    expect(region().scrollLeft).toBe(2400 - 824 / 8)
   })
 
   // As a phone that is turned: 1000 px wide and 700 px, of which 176 are heads.
-  describe('keeps the time in the middle over another width', () => {
+  describe('keeps the time an eighth from the left over another width', () => {
     // Not under 640 px, where the heads get narrow.
     let width = 1000
     beforeEach(() => {
@@ -472,14 +472,14 @@ describe('the position', () => {
       width = to
       fireEvent.scroll(region())
     }
-    /** The hours from the start of the range to the middle. */
-    const middle = (hourWidth: number) => (region().scrollLeft + (width - 176) / 2) / hourWidth
+    /** The hours from the start of the range to an eighth from the left. */
+    const eighth = (hourWidth: number) => (region().scrollLeft + (width - 176) / 8) / hourWidth
 
     for (const first of ['the width', 'hourWidth', 'both at once'])
       it(`and zoom, however often, with ${first} first`, () => {
         const { again } = view({ hourWidth: 180 })
         scrollTo(1000)
-        const at = middle(180)
+        const at = eighth(180)
         const turn = (w: number, h: number) => {
           if (first === 'both at once') {
             width = w
@@ -491,7 +491,7 @@ describe('the position', () => {
         }
         for (let n = 0; n < 3; n++) {
           turn(700, 240)
-          expect(middle(240)).toBeCloseTo(at)
+          expect(eighth(240)).toBeCloseTo(at)
           turn(1000, 180)
           expect(region().scrollLeft).toBeCloseTo(1000)
         }
@@ -501,7 +501,7 @@ describe('the position', () => {
       view({ range: next })
       scrollTo(1000)
       resize(700)
-      expect(region().scrollLeft).toBe(1150)
+      expect(region().scrollLeft).toBe(1000 + 824 / 8 - 524 / 8)
       scrollTo(0)
       resize(1000)
       expect(region().scrollLeft).toBe(0)
@@ -512,12 +512,76 @@ describe('the position', () => {
       for (let n = 0; n < 2; n++) {
         zoom(again, 240)
         resize(700)
-        expect(middle(240)).toBeCloseTo(412 / 180)
+        expect(eighth(240)).toBeCloseTo(824 / 8 / 180)
         zoom(again, 180)
         resize(1000)
         expect(region().scrollLeft).toBe(0)
       }
     })
+
+    it('but not against a position that was set as the width changed', () => {
+      view()
+      scrollTo(1000)
+      width = 700
+      scrollTo(2200)
+      expect(region().scrollLeft).toBe(2200)
+      // From then on that is the place that comes back.
+      act(() => region().dispatchEvent(new Event('scroll')))
+      resize(1000)
+      resize(700)
+      expect(region().scrollLeft).toBe(2200)
+    })
+
+    it('but not against a scroll that goes on', () => {
+      view()
+      let x = 0
+      const write = vi.fn((v: number) => void (x = v))
+      Object.defineProperty(region(), 'scrollLeft', { configurable: true, get: () => x, set: write })
+      scrollTo(1000)
+      write.mockClear()
+      // A scroll that has moved twice, and a width that changes between two of its steps.
+      scrollTo(1100)
+      scrollTo(1200)
+      write.mockClear()
+      resize(700)
+      expect(write).not.toHaveBeenCalled()
+      scrollTo(1300)
+      resize(800)
+      expect(region().scrollLeft).toBe(1300)
+    })
+
+    it('with another range in the same draw', () => {
+      const days = { from: range.from, to: next.to }
+      const later = { from: new Date(START + HOUR), to: next.to }
+      const { again } = view({ range: days, hourWidth: 180 })
+      scrollTo(1000)
+      const at = eighth(180)
+      for (let n = 0; n < 3; n++) {
+        width = 700
+        again({ range: later, hourWidth: 240 })
+        expect(eighth(240)).toBeCloseTo(at - 1)
+        width = 1000
+        again({ range: days, hourWidth: 180 })
+        expect(region().scrollLeft).toBeCloseTo(1000)
+      }
+    })
+  })
+
+  it('keeps the time of a hidden view whose range changes', () => {
+    let width = 1000
+    Object.defineProperty(Element.prototype, 'clientWidth', { configurable: true, get: () => width })
+    const moved = (hours: number) => ({ from: new Date(START + hours * HOUR), to: new Date(START + 48 * HOUR) })
+    const { again } = view({ range: moved(0) })
+    let x = 0
+    // Hidden, a view has no position. Shown again, the browser has its old one.
+    Object.defineProperty(region(), 'scrollLeft', { configurable: true, get: () => (width ? x : 0), set: (v: number) => void (width && (x = v)) })
+    scrollTo(2500)
+    width = 0
+    fireEvent.scroll(region())
+    again({ range: moved(2) })
+    width = 1000
+    fireEvent.scroll(region())
+    expect(region().scrollLeft).toBe(2500 - 2 * 120)
   })
 })
 

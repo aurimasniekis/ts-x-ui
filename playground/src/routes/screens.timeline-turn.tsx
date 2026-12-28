@@ -21,7 +21,8 @@ function close(today: number): TimelineEvent[] {
 function Turned() {
   const [today] = React.useState(() => Math.floor(Date.now() / DAY) * DAY)
   const [events] = React.useState(() => close(today))
-  const range = React.useMemo(() => ({ from: new Date(today), to: new Date(today + DAY) }), [today])
+  const [later, setLater] = React.useState(false)
+  const range = React.useMemo(() => ({ from: new Date(today + (later ? 120 * MINUTE : 0)), to: new Date(today + DAY) }), [today, later])
   const landscape = useMediaQuery('(orientation: landscape)')
   const [chosen, setChosen] = React.useState<number>()
   const [tolerance, setTolerance] = React.useState(0)
@@ -36,6 +37,9 @@ function Turned() {
         </Button>
         <Button size="sm" aria-pressed={tolerance > 0} onClick={() => setTolerance((t) => (t ? 0 : 1))}>
           Tolerate a minute
+        </Button>
+        <Button size="sm" aria-pressed={later} onClick={() => setLater((l) => !l)}>
+          Two hours later
         </Button>
       </div>
       <TimelineView label="Departures" timeZone="UTC" rows={rows} events={events} range={range} hourWidth={chosen ?? (landscape ? 240 : 180)} rowHeight={48} tolerance={tolerance} />
