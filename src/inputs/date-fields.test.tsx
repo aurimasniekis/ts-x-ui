@@ -347,28 +347,25 @@ describe('the seconds of a TimeInput', () => {
     expect(at()).not.toHaveAttribute('step')
   })
 
-  it('stay while a time is typed, and are forgotten when all of it is deleted', async () => {
+  it('stay while a time is typed, and are forgotten when it is emptied', async () => {
     const user = userEvent.setup()
     render(<Time seen={() => {}} />)
     half(true)
     set('')
     expect(at()).toHaveAttribute('step', '1')
-    set('10:00:00')
-    expect(at()).toHaveAttribute('step', '1')
-    set('')
-    await user.click(screen.getByRole('button', { name: 'Outside' }))
-    expect(at()).toHaveAttribute('step', '1')
-    set('10:00:00')
-    // As "Reset" in a picker does it, or a key that empties every part.
     half(false)
+    set('10:00:00')
+    expect(at()).toHaveAttribute('step', '1')
+    half(true)
     set('')
+    // Another value from outside, while the field is partly filled.
+    await user.click(screen.getByRole('button', { name: 'Outside' }))
     expect(at()).not.toHaveAttribute('step')
   })
 
   it('stay when the application keeps the value, until it empties it', async () => {
     const user = userEvent.setup()
     render(<Time seen={() => {}} keeps />)
-    half(true)
     set('')
     expect(at()).toHaveValue('09:30:15')
     expect(at()).toHaveAttribute('step', '1')

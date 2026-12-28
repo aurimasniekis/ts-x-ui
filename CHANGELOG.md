@@ -5,6 +5,21 @@ below 1.0, a minor version can break things; such changes are marked.
 
 ## Unreleased
 
+### Breaking
+
+- **Call `holdIncomplete(form)` before you send from a form of your own** with a
+  date, time or number in it. `DateInput`, `TimeInput`, `DateTimeInput` and
+  `NumberInput`, and so the fields made of them, no longer call `onValueChange`
+  while they are only partly filled. A form that sends without asking sends the
+  last whole value while the field shows a half-empty one; before, it got
+  `undefined`.
+
+### Added
+
+- `holdIncomplete(form)` says whether a field is partly filled, shows why and
+  moves the focus there. Call it before you send from a form of your own. See
+  [Partly filled fields](docs/forms.md#partly-filled-fields).
+
 ### Fixed
 
 - A toast is above an open dialog, drawer, popover and command palette, and
@@ -23,6 +38,14 @@ below 1.0, a minor version can break things; such changes are marked.
   `onFocus` of an element of your own inside a toast is no longer called.
 - With the focus outside its field, such as in `renderFooter`, `Escape` closes
   the list of a `Combobox`.
+- `DateInput`, `TimeInput`, `DateTimeInput` and `NumberInput` no longer report
+  `undefined` while they are only partly filled: `onValueChange` comes when the
+  field is whole or empty, and the value stays until then.
+- A date, time or number field that is only partly filled is no longer sent as
+  empty, which removed the stored value without a word. `FormRoot`,
+  `SectionForm` and the library's forms send nothing until it is complete or
+  empty, and say so at the field. The same holds for an unreadable
+  `DurationInput`.
 - With reduced motion, the arrow keys of a virtual `DataTable` keep the
   focused row in view. It could end up far above or below what is shown.
 - With reduced motion, `TerminalScreen`, and so the live and recorded

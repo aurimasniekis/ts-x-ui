@@ -4,6 +4,7 @@ import { ArrowDown, ArrowUp, Plus, X } from 'lucide-react'
 import { cn } from '../core/cn.js'
 import { Button, IconButton, type ButtonProps } from '../components/button.js'
 import { Notice } from '../components/feedback.js'
+import { holdIncomplete, restoreIncomplete } from '../core/incomplete.js'
 import { fieldContext, formContext, useFormContext } from './context.js'
 import * as fields from './fields.js'
 import { firstError, submitTo, type SubmitErrors } from './submit.js'
@@ -16,6 +17,12 @@ export function FormRoot({ className, onSubmit, children, ...props }: React.Comp
       noValidate
       className={cn('flex flex-col gap-(--space-form)', className)}
       onSubmit={(e) => {
+        // Before anything else: a partly filled field has no value, which would be sent as none.
+        if (holdIncomplete(e.currentTarget)) {
+          e.preventDefault()
+          e.stopPropagation()
+          return
+        }
         onSubmit?.(e)
         if (e.defaultPrevented) return
         e.preventDefault()
@@ -58,7 +65,14 @@ export function ResetButton({ children = 'Discard', disabled, ...props }: Button
   const form = useFormContext()
   const idle = useStore(form.store, (s) => s.isDefaultValue || s.isSubmitting)
   return (
-    <Button disabled={disabled || idle} {...props} onClick={() => form.reset()}>
+    <Button
+      disabled={disabled || idle}
+      {...props}
+      onClick={(e) => {
+        form.reset()
+        if (e.currentTarget.form) restoreIncomplete(e.currentTarget.form)
+      }}
+    >
       {children}
     </Button>
   )

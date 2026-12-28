@@ -5,6 +5,7 @@ import { useOverlayEscape } from '../core/overlay-stack.js'
 import { useIsMobile } from '../core/platform.js'
 import { cn } from '../core/cn.js'
 import { usePortalContainer } from '../theme/context.js'
+import { Apart } from './incomplete-field.js'
 import { splitParts, useComponentProps, useParts, type Customizable } from '../theme/parts.js'
 import { IconButton } from './button.js'
 import { OverlayContext, useOverlayRoot, useReturnFocus, useTriggerRef, WhileOpen, type OverlayRootProps } from './overlay-root.js'
@@ -99,57 +100,59 @@ export function DrawerContent(given: DrawerContentProps) {
 
   const slide = side === 'left' ? 'left-0 data-[state=closed]:animate-fade-out data-[state=open]:animate-fade-in' : 'right-0 data-[state=closed]:animate-sheet-right-out data-[state=open]:animate-sheet-right-in'
   return (
-    <D.Portal container={container}>
-      {part('overlay', D.Overlay, { className: 'fixed inset-0 z-50 bg-scrim data-[state=closed]:animate-fade-out data-[state=open]:animate-fade-in' })}
-      {part(
-        'root',
-        D.Content,
-        {
-          ...(description ? {} : { 'aria-describedby': undefined }),
-          ...props,
-          ...returnFocus,
-          ref: contentRef,
-          onEscapeKeyDown: (e: KeyboardEvent) => e.preventDefault(),
-          style: mobile ? undefined : { width: `min(${typeof width === 'number' ? `${width}px` : width}, 100vw)` },
-          className: cn(
-            'fixed z-50 flex flex-col bg-dialog text-primary shadow-float outline-none',
-            mobile
-              ? 'inset-x-0 bottom-[var(--keyboard-inset,0px)] max-h-[min(92dvh,calc(var(--visual-height,100dvh)-8px))] rounded-t-xl transition-[bottom] data-[state=closed]:animate-sheet-up-out data-[state=open]:animate-sheet-up-in'
-              : cn('inset-y-0', slide),
-          ),
-        },
-        <div key="top" className={cn('shrink-0', mobile && 'touch-none select-none')} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}>
-          {mobile && part('handle', 'div', { className: 'flex justify-center pt-2 pb-1', 'aria-hidden': true }, <span className="h-1 w-9 rounded-full bg-strong" />)}
-          <WhileOpen open={open}>
-            {bare ? (
-              <D.Title className="sr-only">{title}</D.Title>
-            ) : (
-              part(
-                'header',
-                'div',
-                { className: cn('flex items-start gap-3 px-5 pb-3', mobile ? 'pt-2' : 'pt-5') },
-                leading ? <div className="mt-0.5 shrink-0">{leading}</div> : null,
-                <div className="min-w-0 flex-1">
-                  {part('title', D.Title, { className: 'text-[15px] leading-6 font-semibold tracking-[-0.01em] text-primary' }, title)}
-                  {description ? part('description', D.Description, { className: 'mt-0.5 text-[13px] leading-5 text-muted' }, description) : null}
-                </div>,
-                <div className="-mt-1 -mr-1.5 flex shrink-0 items-center gap-1">
-                  {actions}
-                  <D.Close asChild>
-                    <IconButton label="Close" icon={<X />} size="icon-sm" tooltip={false} />
-                  </D.Close>
-                </div>,
-              )
-            )}
-          </WhileOpen>
-        </div>,
-        part('body', 'div', { className: 'min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-5' }, children),
-        footer
-          ? part('footer', 'div', { className: 'flex shrink-0 flex-col-reverse gap-2 border-t border-subtle px-5 pt-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] sm:flex-row sm:items-center sm:justify-end' }, footer)
-          : null,
-        !footer && mobile ? <div className="h-[env(safe-area-inset-bottom)] shrink-0" aria-hidden="true" /> : null,
-      )}
-    </D.Portal>
+    <Apart>
+      <D.Portal container={container}>
+        {part('overlay', D.Overlay, { className: 'fixed inset-0 z-50 bg-scrim data-[state=closed]:animate-fade-out data-[state=open]:animate-fade-in' })}
+        {part(
+          'root',
+          D.Content,
+          {
+            ...(description ? {} : { 'aria-describedby': undefined }),
+            ...props,
+            ...returnFocus,
+            ref: contentRef,
+            onEscapeKeyDown: (e: KeyboardEvent) => e.preventDefault(),
+            style: mobile ? undefined : { width: `min(${typeof width === 'number' ? `${width}px` : width}, 100vw)` },
+            className: cn(
+              'fixed z-50 flex flex-col bg-dialog text-primary shadow-float outline-none',
+              mobile
+                ? 'inset-x-0 bottom-[var(--keyboard-inset,0px)] max-h-[min(92dvh,calc(var(--visual-height,100dvh)-8px))] rounded-t-xl transition-[bottom] data-[state=closed]:animate-sheet-up-out data-[state=open]:animate-sheet-up-in'
+                : cn('inset-y-0', slide),
+            ),
+          },
+          <div key="top" className={cn('shrink-0', mobile && 'touch-none select-none')} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}>
+            {mobile && part('handle', 'div', { className: 'flex justify-center pt-2 pb-1', 'aria-hidden': true }, <span className="h-1 w-9 rounded-full bg-strong" />)}
+            <WhileOpen open={open}>
+              {bare ? (
+                <D.Title className="sr-only">{title}</D.Title>
+              ) : (
+                part(
+                  'header',
+                  'div',
+                  { className: cn('flex items-start gap-3 px-5 pb-3', mobile ? 'pt-2' : 'pt-5') },
+                  leading ? <div className="mt-0.5 shrink-0">{leading}</div> : null,
+                  <div className="min-w-0 flex-1">
+                    {part('title', D.Title, { className: 'text-[15px] leading-6 font-semibold tracking-[-0.01em] text-primary' }, title)}
+                    {description ? part('description', D.Description, { className: 'mt-0.5 text-[13px] leading-5 text-muted' }, description) : null}
+                  </div>,
+                  <div className="-mt-1 -mr-1.5 flex shrink-0 items-center gap-1">
+                    {actions}
+                    <D.Close asChild>
+                      <IconButton label="Close" icon={<X />} size="icon-sm" tooltip={false} />
+                    </D.Close>
+                  </div>,
+                )
+              )}
+            </WhileOpen>
+          </div>,
+          part('body', 'div', { className: 'min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-5' }, children),
+          footer
+            ? part('footer', 'div', { className: 'flex shrink-0 flex-col-reverse gap-2 border-t border-subtle px-5 pt-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] sm:flex-row sm:items-center sm:justify-end' }, footer)
+            : null,
+          !footer && mobile ? <div className="h-[env(safe-area-inset-bottom)] shrink-0" aria-hidden="true" /> : null,
+        )}
+      </D.Portal>
+    </Apart>
   )
 }
 
