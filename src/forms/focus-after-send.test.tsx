@@ -592,21 +592,57 @@ describe('a send after a refusal', () => {
     expect(field('Start')).toHaveAccessibleDescription('Needed')
   })
 
-  it.each(['onBlurAsync', 'onChangeAsync'])('is sent while %s of the form runs', async (cause) => {
+  const late = (ms: number) => () => new Promise<undefined>((done) => setTimeout(done, ms))
+  const settled = () => act(() => new Promise<void>((done) => setTimeout(done, 250)))
+
+  it.each(['onBlurAsync', 'onChangeAsync'])('takes one more press while %s of the form runs', async (cause) => {
     const user = userEvent.setup()
     const send = vi.fn(async (v: Times) => {
       if (!(v.start < v.end)) throw refused('body.end')
     })
     const server = serverSubmit(send, ['start', 'end'])
-    const check = () => new Promise<undefined>((done) => setTimeout(done, 100))
-    render(<Own options={{ ...server, validators: { ...server.validators, [cause]: check } }} />)
-    const settled = () => act(() => new Promise<void>((done) => setTimeout(done, 250)))
-    await user.click(save())
-    await settled()
+    render(<Own options={{ ...server, validators: { ...server.validators, [cause]: late(100) } }} />)
+    const pressAndWait = async () => {
+      await user.click(save())
+      await settled()
+    }
+    await pressAndWait()
     await retype(user, 'Start', '1')
+    await pressAndWait()
+    expect(send).toHaveBeenCalledTimes(1)
+    await pressAndWait()
+    expect(send).toHaveBeenCalledTimes(2)
+    expect(field('End')).not.toHaveAttribute('aria-invalid')
+  })
+
+  it('keeps a message of a change check at the first press, while a check of another field runs', async () => {
+    const user = userEvent.setup()
+    render(<Own options={{ validators: { onChange: order } }} own={{ onChangeAsync: late(100) }} />)
+    await retype(user, 'End', '2')
+    await user.type(field('Start'), '1')
     await user.click(save())
     await settled()
-    expect(send).toHaveBeenCalledTimes(2)
+    expect(field('End')).toHaveAccessibleDescription('End is before start')
+  })
+
+  it.each(['onChange', 'onBlur'])('keeps the message at a field at the first press, when %s of the form says one of the form too', async (cause) => {
+    const user = userEvent.setup()
+    render(<Own options={{ validators: { [cause]: () => ({ form: 'Look below', fields: { end: 'Too early' } }) } }} />)
+    await retype(user, 'End', '2')
+    await user.tab()
+    await press(user)
+    expect(field('End')).toHaveAccessibleDescription('Too early')
+  })
+
+  it('does not bring back a message of a change check after a correction during the send', async () => {
+    const user = userEvent.setup()
+    const check = later<string | undefined>()
+    render(<Own options={{ validators: { onChange: order } }} own={{ onSubmitAsync: () => check.promise }} />)
+    await retype(user, 'End', '2')
+    await user.click(save())
+    await retype(user, 'Start', '1')
+    await check.answer('Start is taken')
+    await frame()
     expect(field('End')).not.toHaveAttribute('aria-invalid')
   })
 

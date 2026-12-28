@@ -3,12 +3,6 @@
 import type { AnyFieldApi, AnyFormApi } from '@tanstack/react-form'
 
 /**
- * Where the form's validators put what they say of a field. A send runs them
- * all, and a slow one can get what a faster one said, so every place counts.
- */
-const KEYS = ['onChange', 'onBlur', 'onSubmit', 'onDynamic'] as const
-
-/**
  * handleSubmit that asks again. TanStack does not send while the form holds an
  * error, and what its validators and the server said may no longer be so:
  * another field was corrected, or the record that had the name is gone. A
@@ -23,26 +17,24 @@ export function askAgain(form: AnyFormApi): Promise<void> {
   if (form.state.isSubmitting) return form.handleSubmit()
   const validators: Record<string, unknown> = { ...form.options.validators }
   // TanStack looks at the fields before it asks the validators of the form, so theirs have to go.
-  const held = Object.keys(form.state.fieldMeta).flatMap((name) =>
-    KEYS.flatMap((key) => {
-      const meta = form.getFieldMeta(name)
-      const message: unknown = meta?.errorMap[key]
-      return message !== undefined && meta?.errorSourceMap[key] === 'form' ? [{ name, key, message, value: form.getFieldValue(name) as unknown }] : []
-    }),
-  )
-  const put = (name: string, key: (typeof KEYS)[number], message: unknown) =>
-    form.setFieldMeta(name, (m) => ({ ...m, errorMap: { ...m.errorMap, [key]: message }, errorSourceMap: { ...m.errorSourceMap, [key]: message === undefined ? undefined : 'form' } }))
+  const held = Object.keys(form.state.fieldMeta).flatMap((name) => {
+    const meta = form.getFieldMeta(name)
+    const message: unknown = meta?.errorMap.onSubmit
+    return message !== undefined && meta?.errorSourceMap.onSubmit === 'form' ? [{ name, message, value: form.getFieldValue(name) as unknown }] : []
+  })
+  const put = (name: string, message: unknown) =>
+    form.setFieldMeta(name, (m) => ({ ...m, errorMap: { ...m.errorMap, onSubmit: message }, errorSourceMap: { ...m.errorSourceMap, onSubmit: message === undefined ? undefined : 'form' } }))
   // What was said of the whole form does not stop the validators, and they
   // replace it. Without one, an application put it there, and it would stop the send.
   const whole = validators.onSubmit || validators.onSubmitAsync ? undefined : form.state.errorMap.onSubmit
-  for (const { name, key } of held) put(name, key, undefined)
+  for (const { name } of held) put(name, undefined)
   if (whole !== undefined) form.setErrorMap({ onSubmit: undefined })
 
-  const restore = (which: typeof held) => {
-    for (const { name, key, message, value } of which) {
+  const restore = () => {
+    for (const { name, message, value } of held) {
       // A row may have gone meanwhile, and a changed value is not the refused one.
       const meta = form.getFieldMeta(name)
-      if (meta && meta.errorMap[key] === undefined && Object.is(form.getFieldValue(name), value)) put(name, key, message)
+      if (meta && meta.errorMap.onSubmit === undefined && Object.is(form.getFieldValue(name), value)) put(name, message)
     }
   }
   // While an answer is awaited, the messages are back until it replaces them.
@@ -55,14 +47,14 @@ export function askAgain(form: AnyFormApi): Promise<void> {
     validating = form.state.isFormValidating
     if (asked || !began || !form.state.isSubmitting || form.state.isFieldsValidating) return
     asked = true
-    restore(held.filter(({ key }) => validators[`${key}Async`]))
+    if (validators.onSubmitAsync) restore()
   })
   return form.handleSubmit().finally(() => {
     watched.unsubscribe()
     // Stopped by a field's own validator: nobody else was asked, so what was said stands.
     const stopped = Object.values(form.state.fieldMeta).some((meta) => Object.entries((meta as { errorSourceMap: Record<string, string> }).errorSourceMap).some(([key, source]) => source === 'field' && (meta as { errorMap: Record<string, unknown> }).errorMap[key]))
     if (asked || !stopped) return
-    restore(held)
+    restore()
     if (whole !== undefined && form.state.errorMap.onSubmit === undefined) form.setErrorMap({ onSubmit: whole })
   })
 }

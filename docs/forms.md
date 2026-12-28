@@ -76,11 +76,23 @@ and a press on a button can then miss it, as the button moves.
 
 **The next send asks the server again**, also about a value that has not
 changed: another field may have been what was wrong, or the name may be free by
-now. With `FormRoot` and the library's own forms, what the form's validators and
-the server said does not stop the send. The message stays until the new answer,
-and a validator of the field itself runs again. Messages that your own
-`onSubmit` set with `form.setErrorMap` are cleared by the press, so set them
-again when they still hold.
+now. With `FormRoot` and the library's own forms, what the server and the form's
+`onSubmit` and `onSubmitAsync` validators said does not stop the send. The
+message stays until the new answer, and a validator of the field itself runs
+again. What the form's `onChange` and `onBlur` validators said stays and can
+stop the send, until they run again.
+
+After a refusal, a form with `serverSubmit` and a slow `onBlurAsync` or
+`onChangeAsync` validator of the whole form can need one more press: such a
+validator that answers after the server keeps the server's message as its own,
+and the first press only clears it.
+
+Messages that your own `onSubmit` set with `form.setErrorMap` are cleared by
+the press, so set them again when they still hold. Without an `onSubmit` or
+`onSubmitAsync` validator of the form, a message above it goes away for that
+time and the buttons move, so a double click can hit another one. Prefer
+`serverSubmit` or an `onSubmitAsync` validator, where the message stays in
+place.
 
 The messages at fields are not shown for a moment while a field's own
 `onSubmitAsync` validator runs, or when an `onBlurAsync` or `onChangeAsync`

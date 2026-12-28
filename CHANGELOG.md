@@ -48,8 +48,9 @@ below 1.0, a minor version can break things; such changes are marked.
   left, or changed: also when another field was what had to be corrected, or the
   name had become free. `FormRoot` and the users, tokens and webhooks forms now
   check and ask the server again at each send. The old messages stay until the
-  new answer, apart from the cases named in [Forms](docs/forms.md). A send of
-  your own with `form.handleSubmit()` has to clear them first.
+  new answer, apart from the cases named in [Forms](docs/forms.md), which also
+  says when a form with slow blur or change checks needs one more press. A send
+  of your own with `form.handleSubmit()` has to clear them first.
 - "Show password" now takes a touch over 44 px on touch screens. It looks as
   before.
 - On the sign-in page at 320 px with very large text, "Use a recovery code" now
