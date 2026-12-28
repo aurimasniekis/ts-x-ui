@@ -5,16 +5,29 @@ import { Button } from '@aurimasniekis/ts-x-ui'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { createFileRoute } from '@tanstack/react-router'
 
-// A server of its own, whose one session can be ended.
+// A server of its own, whose one session can be ended. With ?2fa in the address
+// a sign-in also wants a second factor: the code 123456, or any recovery code.
 let signedIn = true
-const me = () => ({ authenticated: signedIn, limited: false, user: signedIn ? { id: 'u1', username: 'ada', name: 'Ada' } : null, roles: [], permissions: [], two_factor_enabled: false, has_password: true, csrf_token: signedIn ? 'in' : 'out', providers: [] })
+let limited = false
+const secondFactor = () => new URLSearchParams(window.location.search).has('2fa')
+const me = () => ({ authenticated: signedIn, limited, user: signedIn ? { id: 'u1', username: 'ada', name: 'Ada' } : null, roles: [], permissions: [], two_factor_enabled: secondFactor(), has_password: true, csrf_token: signedIn ? 'in' : 'out', providers: [] })
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
 const client = createClient({
-  fetch: async (input) => {
+  fetch: async (input, init) => {
     const path = String(input).replace('/api/v1', '')
-    if (path === '/auth/login') signedIn = true
-    if (path === '/auth/me' || path === '/auth/login') return json(me())
+    if (path === '/auth/login') {
+      signedIn = true
+      limited = secondFactor()
+    }
+    if (path === '/auth/login/2fa') {
+      const { code } = JSON.parse(String(init?.body)) as { code?: string }
+      if (code !== undefined && code !== '123456') return json({ code: 'invalid_code', detail: 'that code did not work' }, 422)
+      limited = false
+    }
+    if (path === '/auth/logout') signedIn = limited = false
+    if (path === '/auth/me' || path === '/auth/login' || path === '/auth/login/2fa') return json(me())
     if (path === '/features') return json({ name: 'ts-x-ui', version: '1', features: {} })
+    if (limited) return json({ code: 'mfa_required', detail: 'the second factor is pending' }, 401)
     return signedIn ? json({}) : json({ code: 'unauthenticated', detail: 'sign in or send an API token' }, 401)
   },
 })
@@ -44,7 +57,7 @@ function NoteForm() {
   })
   return (
     <main className="flex max-w-sm flex-col gap-3 p-6">
-      <Button onClick={() => (signedIn = false)}>End the session</Button>
+      <Button onClick={() => (signedIn = limited = false)}>End the session</Button>
       <form.AppForm>
         <form.FormRoot>
           <form.FormErrors />
