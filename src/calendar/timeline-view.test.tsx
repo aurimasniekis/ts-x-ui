@@ -532,6 +532,16 @@ describe('the position', () => {
       expect(region().scrollLeft).toBe(2200)
     })
 
+    it('but not against a key press that has moved it back, before the browser shows the scroll', () => {
+      view()
+      // At the very end, where a move back of a pixel is not read as the reader's.
+      scrollTo(99_000)
+      fireEvent.keyDown(region(), { key: 'ArrowLeft' })
+      region().scrollLeft = 98_999
+      resize(700)
+      expect(region().scrollLeft).toBe(98_999)
+    })
+
     it('but not against a scroll that goes on', () => {
       view()
       let x = 0

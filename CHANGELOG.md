@@ -15,7 +15,8 @@ below 1.0, a minor version can break things; such changes are marked.
 - When `hourWidth` or the width of a `TimelineView` changes, the time an eighth
   from the left stays there, where the view opens. Before, a zoom kept the time
   in the middle and another width the time at the left edge. A view at the start
-  of its range stays there when only its width changes.
+  of its range stays there when only its width changes; a smooth `scrollTo`
+  started as the width changes can end early.
 
 ### Fixed
 

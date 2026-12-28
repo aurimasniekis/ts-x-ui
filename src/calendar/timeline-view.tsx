@@ -59,8 +59,9 @@ export interface TimelineViewProps extends Pick<CalendarOptions, 'timeZone' | 'h
    * From the first instant until before the second, such as `range` of useCalendar.
    * When it changes, the time at the left edge stays there if the new range has
    * it. When the width of the view changes with it, as on a turned phone, the
-   * time an eighth from the left stays instead. If the range moved on past that time, its new start is shown. Otherwise
-   * it starts as at first. See `follow` for how that differs with it.
+   * time an eighth from the left stays instead. If the range moved on past that
+   * time, its new start is shown. Otherwise it starts as at first. See `follow`
+   * for how that differs with it.
    */
   range: { from: Date; to: Date }
   /** Pixels for an hour (default 120). Small values show days instead of hours. */
@@ -308,14 +309,14 @@ function Grid({ part, ref, maxHeight = '44rem', rows, events, range: given, rowH
     const el = root.current
     if (!el) return
     const h = hand.current
-    // Only tells a slanted trackpad or finger from a script, which has neither.
+    // Only tells the reader's own scrolling, by wheel, finger or keys, from a script, which has none.
     let over: ReturnType<typeof setTimeout>
     const onInput = () => {
       h.input = true
       clearTimeout(over)
       over = setTimeout(() => (h.input = false), INPUT)
     }
-    const inputs = ['wheel', 'touchstart', 'touchmove'] as const
+    const inputs = ['wheel', 'touchstart', 'touchmove', 'keydown'] as const
     for (const type of inputs) el.addEventListener(type, onInput, { passive: true })
     el.addEventListener('scroll', onScrolled, { passive: true })
     return () => {

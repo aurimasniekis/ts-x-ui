@@ -185,8 +185,9 @@ the left stays there, where the view opens. So now stays in view when a panel
 opens beside it, and turning a phone and back ends where it began, also when
 `range` changes together with the width. A view at the start of its range stays
 there when only its width changes. A scroll that is going on while the width
-changes, and a position set together with it, are left as they are. A smooth
-`scrollTo` that starts in the very same task as such a change can be ended by it.
+changes, and a position set together with it, are left as they are. A smooth `scrollTo` that starts while the width is changing, for example while a
+panel slides open, can be ended by it. Start it when the width has settled, or set
+the position without `smooth`.
 
 **Following the clock.** With `follow` the view keeps `showTime`, or now without
 it, an eighth from the left: as the clock goes on, and when the range changes to
