@@ -94,11 +94,15 @@ export function fitFont(term: Terminal, box: HTMLElement) {
   const canvas = canvasOf(term)
   if (!canvas) return
   const style = getComputedStyle(box)
-  const have = canvas.getBoundingClientRect().width
-  const want = box.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
-  if (have <= 0 || want <= 0) return
-  const next = Math.max(MIN_FONT, Math.min(MAX_FONT, Math.floor(((term.options.fontSize * want) / have) * 2) / 2))
+  // What the terminal wrote, not what is drawn: with reduced motion the drawn width is 1 ms behind.
+  const have = () => parseFloat(canvas.style.width)
+  const want = () => box.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
+  // Not above zero: also when the terminal has written no width yet.
+  if (!(have() > 0 && want() > 0)) return
+  const next = Math.max(MIN_FONT, Math.min(MAX_FONT, Math.floor(((term.options.fontSize * want()) / have()) * 2) / 2))
   if (next !== term.options.fontSize) term.options.fontSize = next
+  // A cell is a whole number of px wide, so the width does not scale evenly with the font.
+  for (let size = next; size > MIN_FONT && have() > want(); ) term.options.fontSize = size -= 0.5
 }
 
 /** followCursor keeps the cursor's row in view as output arrives, unless the viewer scrolled away. Returns the cleanup. */

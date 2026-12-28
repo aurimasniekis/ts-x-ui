@@ -3,6 +3,15 @@
 This project follows [Semantic Versioning](https://semver.org). While it is
 below 1.0, a minor version can break things; such changes are marked.
 
+## Unreleased
+
+- Fixed: a virtual `DataTable` took every row for 36 px high. At density
+  `comfortable` the arrow keys could leave the focused row far out of view. It
+  now takes the row height of the density, also when the density changes. A
+  `rowHeight` of your own still wins.
+- Fixed: after a change of columns a terminal could stay one font step too wide,
+  and with reduced motion more than that.
+
 ## 0.4.0 (2026-12-28)
 
 ### Breaking

@@ -22,8 +22,10 @@ import { Route as ScreensNarrowRouteImport } from './routes/screens.narrow'
 import { Route as ScreensPulseRouteImport } from './routes/screens.pulse'
 import { Route as ScreensSessionRouteImport } from './routes/screens.session'
 import { Route as ScreensStorageRouteImport } from './routes/screens.storage'
+import { Route as ScreensTerminalFitRouteImport } from './routes/screens.terminal-fit'
 import { Route as ScreensTimelineRouteImport } from './routes/screens.timeline'
 import { Route as ScreensUsersRouteImport } from './routes/screens.users'
+import { Route as ScreensVirtualTableRouteImport } from './routes/screens.virtual-table'
 import { Route as ScreensZonesRouteImport } from './routes/screens.zones'
 import { Route as SettingsAppearanceRouteImport } from './routes/settings.appearance'
 import { Route as SettingsStorageRouteImport } from './routes/settings.storage'
@@ -95,6 +97,11 @@ const ScreensStorageRoute = ScreensStorageRouteImport.update({
   path: '/screens/storage',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ScreensTerminalFitRoute = ScreensTerminalFitRouteImport.update({
+  id: '/screens/terminal-fit',
+  path: '/screens/terminal-fit',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ScreensTimelineRoute = ScreensTimelineRouteImport.update({
   id: '/screens/timeline',
   path: '/screens/timeline',
@@ -103,6 +110,11 @@ const ScreensTimelineRoute = ScreensTimelineRouteImport.update({
 const ScreensUsersRoute = ScreensUsersRouteImport.update({
   id: '/screens/users',
   path: '/screens/users',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ScreensVirtualTableRoute = ScreensVirtualTableRouteImport.update({
+  id: '/screens/virtual-table',
+  path: '/screens/virtual-table',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ScreensZonesRoute = ScreensZonesRouteImport.update({
@@ -144,8 +156,10 @@ export interface FileRoutesByFullPath {
   '/screens/pulse': typeof ScreensPulseRoute
   '/screens/session': typeof ScreensSessionRoute
   '/screens/storage': typeof ScreensStorageRoute
+  '/screens/terminal-fit': typeof ScreensTerminalFitRoute
   '/screens/timeline': typeof ScreensTimelineRoute
   '/screens/users': typeof ScreensUsersRoute
+  '/screens/virtual-table': typeof ScreensVirtualTableRoute
   '/screens/zones': typeof ScreensZonesRoute
   '/settings/appearance': typeof SettingsAppearanceRoute
   '/settings/storage': typeof SettingsStorageRoute
@@ -166,8 +180,10 @@ export interface FileRoutesByTo {
   '/screens/pulse': typeof ScreensPulseRoute
   '/screens/session': typeof ScreensSessionRoute
   '/screens/storage': typeof ScreensStorageRoute
+  '/screens/terminal-fit': typeof ScreensTerminalFitRoute
   '/screens/timeline': typeof ScreensTimelineRoute
   '/screens/users': typeof ScreensUsersRoute
+  '/screens/virtual-table': typeof ScreensVirtualTableRoute
   '/screens/zones': typeof ScreensZonesRoute
   '/settings/appearance': typeof SettingsAppearanceRoute
   '/settings/storage': typeof SettingsStorageRoute
@@ -189,8 +205,10 @@ export interface FileRoutesById {
   '/screens/pulse': typeof ScreensPulseRoute
   '/screens/session': typeof ScreensSessionRoute
   '/screens/storage': typeof ScreensStorageRoute
+  '/screens/terminal-fit': typeof ScreensTerminalFitRoute
   '/screens/timeline': typeof ScreensTimelineRoute
   '/screens/users': typeof ScreensUsersRoute
+  '/screens/virtual-table': typeof ScreensVirtualTableRoute
   '/screens/zones': typeof ScreensZonesRoute
   '/settings/appearance': typeof SettingsAppearanceRoute
   '/settings/storage': typeof SettingsStorageRoute
@@ -213,8 +231,10 @@ export interface FileRouteTypes {
     | '/screens/pulse'
     | '/screens/session'
     | '/screens/storage'
+    | '/screens/terminal-fit'
     | '/screens/timeline'
     | '/screens/users'
+    | '/screens/virtual-table'
     | '/screens/zones'
     | '/settings/appearance'
     | '/settings/storage'
@@ -235,8 +255,10 @@ export interface FileRouteTypes {
     | '/screens/pulse'
     | '/screens/session'
     | '/screens/storage'
+    | '/screens/terminal-fit'
     | '/screens/timeline'
     | '/screens/users'
+    | '/screens/virtual-table'
     | '/screens/zones'
     | '/settings/appearance'
     | '/settings/storage'
@@ -257,8 +279,10 @@ export interface FileRouteTypes {
     | '/screens/pulse'
     | '/screens/session'
     | '/screens/storage'
+    | '/screens/terminal-fit'
     | '/screens/timeline'
     | '/screens/users'
+    | '/screens/virtual-table'
     | '/screens/zones'
     | '/settings/appearance'
     | '/settings/storage'
@@ -280,8 +304,10 @@ export interface RootRouteChildren {
   ScreensPulseRoute: typeof ScreensPulseRoute
   ScreensSessionRoute: typeof ScreensSessionRoute
   ScreensStorageRoute: typeof ScreensStorageRoute
+  ScreensTerminalFitRoute: typeof ScreensTerminalFitRoute
   ScreensTimelineRoute: typeof ScreensTimelineRoute
   ScreensUsersRoute: typeof ScreensUsersRoute
+  ScreensVirtualTableRoute: typeof ScreensVirtualTableRoute
   ScreensZonesRoute: typeof ScreensZonesRoute
   ComponentsIndexRoute: typeof ComponentsIndexRoute
   ScreensFocusPageRoute: typeof ScreensFocusPageRoute
@@ -380,6 +406,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ScreensStorageRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/screens/terminal-fit': {
+      id: '/screens/terminal-fit'
+      path: '/screens/terminal-fit'
+      fullPath: '/screens/terminal-fit'
+      preLoaderRoute: typeof ScreensTerminalFitRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/screens/timeline': {
       id: '/screens/timeline'
       path: '/screens/timeline'
@@ -392,6 +425,13 @@ declare module '@tanstack/react-router' {
       path: '/screens/users'
       fullPath: '/screens/users'
       preLoaderRoute: typeof ScreensUsersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/screens/virtual-table': {
+      id: '/screens/virtual-table'
+      path: '/screens/virtual-table'
+      fullPath: '/screens/virtual-table'
+      preLoaderRoute: typeof ScreensVirtualTableRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/screens/zones': {
@@ -461,8 +501,10 @@ const rootRouteChildren: RootRouteChildren = {
   ScreensPulseRoute: ScreensPulseRoute,
   ScreensSessionRoute: ScreensSessionRoute,
   ScreensStorageRoute: ScreensStorageRoute,
+  ScreensTerminalFitRoute: ScreensTerminalFitRoute,
   ScreensTimelineRoute: ScreensTimelineRoute,
   ScreensUsersRoute: ScreensUsersRoute,
+  ScreensVirtualTableRoute: ScreensVirtualTableRoute,
   ScreensZonesRoute: ScreensZonesRoute,
   ComponentsIndexRoute: ComponentsIndexRoute,
   ScreensFocusPageRoute: ScreensFocusPageRoute,

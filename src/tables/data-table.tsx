@@ -301,7 +301,17 @@ function Grid<T extends RowData>({ p, t, part, below, actionsOf }: GridProps<T>)
 
   // Virtual rows. An expanded row is as high as its details, once they are measured.
   const details = React.useRef(new Map<string, number>())
-  const estimate = p.rowHeight ?? 36
+  // The browser says how high the density's row is: a theme may give it in any unit.
+  const densityRow = React.useRef<HTMLDivElement>(null)
+  const [densityHeight, setDensityHeight] = React.useState(36)
+  React.useEffect(() => {
+    const el = densityRow.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(() => el.offsetHeight && setDensityHeight(el.offsetHeight))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [virtualHeight])
+  const estimate = p.rowHeight ?? densityHeight
   const virtual = useVirtualizer({
     count: virtualHeight ? t.rows.length : 0,
     getScrollElement: () => scroll.current,
@@ -616,6 +626,8 @@ function Grid<T extends RowData>({ p, t, part, below, actionsOf }: GridProps<T>)
             : null,
         ),
         below,
+        // As high as a row. Fixed, so that it makes nothing scroll.
+        virtualHeight ? <div key="density" ref={densityRow} aria-hidden="true" className="pointer-events-none invisible fixed h-(--table-row-height) w-0 transition-none" /> : null,
       )}
     </div>
   )
