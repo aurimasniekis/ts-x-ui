@@ -1,6 +1,6 @@
 import * as React from 'react'
 import { QueryClientProvider } from '@tanstack/react-query'
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { ApiError, ApiProvider, createClient, createQueryClient } from '../api/index.js'
@@ -243,25 +243,26 @@ describe("a send that a form of the library refuses", () => {
   const no = (field: string): [number, unknown] => [422, { code: 'validation_failed', title: 'Not valid', errors: [{ field: `body.${field}`, message: 'refused' }] }]
   const press = async (user: ReturnType<typeof userEvent.setup>, name: string) => {
     await user.click(await screen.findByRole('button', { name }))
-    await frame()
   }
+  // The server answers when it answers, so the focus is waited for.
+  const focused = (name: string) => waitFor(() => expect(field(name)).toHaveFocus())
 
   it('TokenForm', async () => {
     const user = show(<TokenForm onIssued={vi.fn()} onClose={vi.fn()} />)
     await press(user, 'Create token')
-    expect(field('Name *')).toHaveFocus()
+    await focused('Name *')
   })
 
   it('UserForm', async () => {
     const user = show(<UserForm onClose={vi.fn()} />)
     await press(user, 'Create user')
-    expect(field('Username *')).toHaveFocus()
+    await focused('Username *')
   })
 
   it('WebhookDialog', async () => {
     const user = show(<WebhookDialog onClose={vi.fn()} onCreated={vi.fn()} />)
     await press(user, 'Create webhook')
-    expect(field('Name *')).toHaveFocus()
+    await focused('Name *')
   })
 
   it('CredentialForm, before and after the server', async () => {
@@ -269,21 +270,21 @@ describe("a send that a form of the library refuses", () => {
     const source = { ...restCredentials(createClient(), '/credentials'), create: async () => Promise.reject(refused('body.host')) }
     const user = show(<CredentialForm source={source} provider={provider} onSaved={vi.fn()} onCancel={vi.fn()} />)
     await press(user, 'Add credential')
-    expect(field('Name *')).toHaveFocus()
+    await focused('Name *')
     await user.type(field('Name *'), 'x')
     await press(user, 'Add credential')
-    expect(field('Host')).toHaveFocus()
+    await focused('Host')
   })
 
   it('PasswordForm, before and after the server', async () => {
     const user = show(<PasswordForm />, { 'PUT /auth/password': no('new_password'), 'POST /auth/password': no('new_password') })
     await press(user, 'Change password')
-    expect(field('Current password')).toHaveFocus()
+    await focused('Current password')
     await user.type(field('Current password'), 'old')
     await user.type(field('New password'), 'long enough here')
     await user.type(field('Repeat the new password'), 'long enough here')
     await press(user, 'Change password')
-    expect(field('New password')).toHaveFocus()
+    await focused('New password')
   })
 
   it('LoginPage', async () => {
@@ -291,19 +292,19 @@ describe("a send that a form of the library refuses", () => {
     await user.click(await screen.findByLabelText('Password'))
     await user.type(field('Username'), 'ada')
     await press(user, 'Sign in')
-    expect(field('Password')).toHaveFocus()
+    await focused('Password')
   })
 
   it('BootstrapPage', async () => {
     const user = show(<BootstrapPage token="t" />)
     await press(user, 'Create administrator')
-    expect(field('Username *')).toHaveFocus()
+    await focused('Username *')
   })
 
   it('TOTPEnrollment', async () => {
     const user = show(<TOTPEnrollment enrollment={{ secret: 'ABCDEFGH', otpauth_uri: 'otpauth://totp/x' }} onEnabled={vi.fn()} onCancel={vi.fn()} />)
     await user.type(await screen.findByLabelText('Code from the app'), '123456')
     await press(user, 'Turn on')
-    expect(field('Code from the app')).toHaveFocus()
+    await focused('Code from the app')
   })
 })
