@@ -13,6 +13,7 @@ import { Field } from '../components/field.js'
 import { Notice } from '../components/feedback.js'
 import { PasswordInput } from '../components/input.js'
 import { RelativeTime, Timestamp } from '../components/time.js'
+import { useAlive } from '../core/form-record.js'
 import { clientName } from '../core/format.js'
 import { SectionedPage, SettingsList, SettingsRow, SettingsSection, type PageProps, type SettingsSectionProps } from '../settings/page.js'
 import { useRoles } from './access.js'
@@ -129,8 +130,9 @@ export function SingleSignOn({ error = new URLSearchParams(window.location.searc
   // A provider with a linked account has nothing to link again.
   const linkable = providers.filter((p) => !q.data?.some((i) => i.provider === p.id))
   const unlink = useAppMutation({ mutationFn: (i: LinkedIdentity) => adapter.unlinkIdentity(i.id), invalidate: [['identities'], ['session']], success: 'The account was unlinked.' })
-  // The browser leaves for the identity provider, which sends it back.
-  const link = useAppMutation({ mutationFn: (provider: string) => adapter.linkIdentity(provider, next), onSuccess: (r) => window.location.assign(r.url) })
+  // The browser leaves for the identity provider, which sends it back. Not once the page was left.
+  const alive = useAlive()
+  const link = useAppMutation({ mutationFn: (provider: string) => adapter.linkIdentity(provider, next), onSuccess: (r) => alive.current && window.location.assign(r.url) })
   if (providers.length === 0 && !q.data?.length && !error) return null
   const name = (i: LinkedIdentity | undefined) => i?.label || i?.provider || 'this account'
   return (

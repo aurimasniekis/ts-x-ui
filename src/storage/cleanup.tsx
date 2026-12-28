@@ -46,7 +46,12 @@ export interface CleanupDialogProps {
 }
 
 /** CleanupDialog removes old data of a category. It first counts what would go; only then can it be removed, and changing the age needs a new count. */
-export function CleanupDialog({ category, onClose, defaultDays = 90, title, description, children, confirmed = true, onCleaned }: CleanupDialogProps) {
+export function CleanupDialog(props: CleanupDialogProps) {
+  // Another category starts again.
+  return <OpenCleanupDialog key={props.category.id} {...props} />
+}
+
+function OpenCleanupDialog({ category, onClose, defaultDays = 90, title, description, children, confirmed = true, onCleaned }: CleanupDialogProps) {
   const { preview, run } = useCleanup(category)
   const [days, setDays] = React.useState<number | undefined>(defaultDays)
   const found = preview.isSuccess && preview.variables === days ? preview.data : undefined

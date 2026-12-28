@@ -49,6 +49,25 @@ below 1.0, a minor version can break things; such changes are marked.
 
 ### Fixed
 
+- "Change" in the lists of users, webhooks and credentials opens what was asked
+  for last. Opening another dialog, another row action or leaving the page drops
+  a load that still runs, also its error message. The row says that it is
+  loading.
+- `UserDialog`, `UserForm`, `WebhookDialog`, `CredentialDialog` and
+  `CredentialForm` keep the record they were opened for, with its version.
+  Another record starts them again, and so does a `SectionForm` for another
+  resource and a `CleanupDialog` for another category. Another source starts
+  `CredentialList`, `CredentialDialog` and `CredentialForm` again. A `UserForm`
+  or `CredentialForm` that stays after it saved takes the newer version it is
+  given then, unless something was typed since the save was sent.
+- `SectionForm` waits for the values of its resource while the query has only
+  placeholder data.
+- A dialog that was closed while it saved closes nothing that was opened later.
+  The secret of a new webhook is still shown, and an open form stays behind it.
+  `onSaved` and `onClose` are not called once the form is gone before its save
+  was answered.
+- `SingleSignOn` no longer leaves for the identity provider once its page was
+  left.
 - **An unknown code never breaks the sign-in page.** A `sso_error` of
   `__proto__` or `constructor` now gives the general text, as any other
   unknown code does. Pulse states, webhook deliveries, health states and MCP
