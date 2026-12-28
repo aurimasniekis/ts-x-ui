@@ -88,7 +88,7 @@ test('a bar fixed to the window does not hide the message', async ({ page }) => 
   // As the tab bar of the shell says it.
   await page.evaluate(() => {
     const bar = document.createElement('div')
-    bar.dataset.covers = 'bottom'
+    bar.dataset.tsxuiCovers = 'bottom'
     bar.style.cssText = 'position:fixed;inset:auto 0 0;height:120px;background:gray'
     document.body.append(bar)
   })
@@ -100,11 +100,11 @@ test('a bar fixed to the window does not hide the message', async ({ page }) => 
 })
 
 /** A field of the application, whose message is linked without Field and comes a moment later. */
-async function late(page: Page, height: number) {
+async function late(page: Page, height: number, delay = 200) {
   await open(page, 'Own')
   const dialog = page.getByRole('dialog')
   await expect(dialog).toBeVisible()
-  await dialog.getByLabel('Count').evaluate((el: HTMLInputElement, height) => {
+  await dialog.getByLabel('Count').evaluate((el: HTMLInputElement, { height, delay }) => {
     el.dataset.incomplete = 'x'
     el.addEventListener(
       'tsxui:incomplete',
@@ -119,12 +119,12 @@ async function late(page: Page, height: number) {
           note.textContent = 'Late message'
           el.after(note)
           el.setAttribute('aria-describedby', note.id)
-        }, 200)
+        }, delay)
       },
       { capture: true },
     )
     el.scrollIntoView({ block: 'end' })
-  }, height)
+  }, { height, delay })
   await dialog.getByRole('button', { name: 'Check' }).click()
   return dialog.getByLabel('Count')
 }
@@ -140,4 +140,111 @@ test('a message taller than the room leaves the field in view', async ({ page })
   await shows(field)
   // The field is at the top, so as much of the message as fits is below it.
   await expect.poll(() => field.evaluate((el) => el.getBoundingClientRect().top - el.closest('[role=dialog] .overflow-y-auto')!.getBoundingClientRect().top)).toBeLessThan(12)
+})
+
+test('scroll-padding keeps room for a bar of the application', async ({ page }) => {
+  await page.setViewportSize(phone)
+  await open(page)
+  await page.evaluate(() => {
+    const bar = document.createElement('div')
+    bar.style.cssText = 'position:fixed;inset:auto 0 0;height:120px;background:gray'
+    document.body.append(bar)
+    document.documentElement.style.scrollPaddingBottom = '120px'
+  })
+  const field = page.getByLabel('Last name')
+  await field.fill('')
+  await toTheEdge(field)
+  await field.press('Enter')
+  await shows(field, page.getByText('Enter a name.'))
+})
+
+/** Changes the page a few times within the second in which the focus is followed, as an application may. */
+async function stir(page: Page) {
+  for (let i = 0; i < 5; i++) {
+    await page.evaluate(() => document.body.append(document.createElement('i')))
+    await page.waitForTimeout(50)
+  }
+}
+
+// What names or explains the field can be where scrolling the field's box does not move it.
+for (const where of ['title', 'footer', 'stuck'] as const)
+  test(`a field in view stays when its label or message cannot be scrolled to: ${where}`, async ({ page }) => {
+    await open(page, 'Own')
+    const dialog = page.getByRole('dialog')
+    const field = dialog.getByLabel('Count')
+    await field.evaluate((el: HTMLInputElement, where) => {
+      const dialog = el.closest('[role=dialog]')!
+      const other = where === 'title' ? dialog.querySelector('h2')! : document.createElement('p')
+      other.id ||= 'elsewhere'
+      if (where === 'footer') dialog.append(other)
+      if (where === 'stuck') {
+        other.style.cssText = 'position:sticky;top:0;height:40px'
+        el.closest('.overflow-y-auto')!.prepend(other)
+      }
+      other.textContent ||= 'Elsewhere'
+      el.dataset.incomplete = 'x'
+      el.addEventListener(
+        'tsxui:incomplete',
+        (e) => {
+          e.stopImmediatePropagation()
+          e.preventDefault()
+          el.setAttribute(where === 'footer' ? 'aria-describedby' : 'aria-labelledby', other.id)
+        },
+        { capture: true },
+      )
+      el.scrollIntoView({ block: 'center' })
+    }, where)
+    // Its name may be what it is now labelled by.
+    const marked = dialog.locator('[data-incomplete=x]')
+    const before = await place(marked)
+    await dialog.getByRole('button', { name: 'Check' }).evaluate((b: HTMLElement) => b.click())
+    await expect(marked).toBeFocused()
+    await stir(page)
+    expect(await place(marked)).toBe(before)
+  })
+
+test('a column that sticks after the field does not count as covering it', async ({ page }) => {
+  await page.setViewportSize(phone)
+  await open(page)
+  // After the form, so only once that is there.
+  await expect(page.getByLabel('Last name')).toBeVisible()
+  await page.evaluate(() => {
+    const side = document.createElement('div')
+    side.style.cssText = 'position:sticky;top:0;height:600px'
+    document.querySelector('main')!.append(side)
+  })
+  const field = page.getByLabel('Last name')
+  await field.fill('')
+  await field.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+  const before = await place(field)
+  await field.press('Enter')
+  await expect(page.getByText('Enter a name.')).toBeVisible()
+  await stir(page)
+  expect(await place(field)).toBe(before)
+})
+
+for (const [size, viewport] of Object.entries(sizes))
+  for (const block of ['end', 'start'] as const)
+    test(`a group of radio buttons is seen with its label and message: ${size}, from the ${block}`, async ({ page }) => {
+      await page.setViewportSize(viewport)
+      await open(page, 'Choice')
+      const dialog = page.getByRole('dialog')
+      const chosen = dialog.getByRole('radio', { name: 'Large' })
+      await chosen.click()
+      const group = dialog.getByRole('radiogroup')
+      await group.evaluate((el, block) => el.scrollIntoView({ block }), block)
+      await dialog.getByRole('button', { name: 'Save' }).evaluate((b: HTMLElement) => b.click())
+      await shows(chosen, dialog.getByText('Plan', { exact: true }), dialog.getByText('Choose a smaller plan.'))
+    })
+
+test('text that comes without a key ends the waiting', async ({ page }) => {
+  const field = await late(page, 40, 600)
+  await expect(field).toBeFocused()
+  // As dictation does it.
+  await page.keyboard.insertText('1')
+  await field.evaluate((el) => (el.closest('.overflow-y-auto')!.scrollTop -= 100))
+  const before = await place(field)
+  await expect(page.locator('#late-note')).toBeAttached()
+  await page.waitForTimeout(100)
+  expect(await place(field)).toBe(before)
 })

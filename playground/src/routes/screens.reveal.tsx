@@ -1,13 +1,13 @@
 import * as React from 'react'
-import { Button, Dialog, DialogContent, Drawer, DrawerContent, Field, holdIncomplete, NumberInput } from '@aurimasniekis/ts-x-ui'
+import { Button, Dialog, DialogContent, Drawer, DrawerContent, Field, holdIncomplete, NumberInput, RadioGroup } from '@aurimasniekis/ts-x-ui'
 import { ApiProvider } from '@aurimasniekis/ts-x-ui/api'
 import { useAppForm } from '@aurimasniekis/ts-x-ui/forms'
 import { AccessProvider } from '@aurimasniekis/ts-x-ui/permissions'
-import { SectionForm, SettingsTextField, useSettings } from '@aurimasniekis/ts-x-ui/settings'
+import { SectionForm, SettingsField, SettingsTextField, useSettings } from '@aurimasniekis/ts-x-ui/settings'
 import { createFileRoute } from '@tanstack/react-router'
 import { mock, mockClient } from '../mock'
 
-mock('GET /settings/reveal', () => ({ last: 'x' }))
+mock('GET /settings/reveal', () => ({ last: 'x', plan: 'small' }))
 
 /** Long forms whose wrong field is near the end, for the browser tests: its message has to come into view. */
 export const Route = createFileRoute('/screens/reveal')({
@@ -23,14 +23,15 @@ export const Route = createFileRoute('/screens/reveal')({
 const lines = (n: number) => Array.from({ length: n }, (_, i) => <p key={i}>Line {i + 1}</p>)
 
 function Reveal() {
-  const [open, setOpen] = React.useState<'form' | 'own' | 'drawer'>()
-  const settings = useSettings<{ last: string }>('reveal')
+  const [open, setOpen] = React.useState<'form' | 'own' | 'drawer' | 'choice'>()
+  const settings = useSettings<{ last: string; plan: string }>('reveal')
   return (
     <main className="mx-auto flex max-w-md flex-col gap-4 p-6">
       <div className="flex gap-2">
         <Button onClick={() => setOpen('form')}>Form</Button>
         <Button onClick={() => setOpen('own')}>Own</Button>
         <Button onClick={() => setOpen('drawer')}>Drawer</Button>
+        <Button onClick={() => setOpen('choice')}>Choice</Button>
       </div>
       <Dialog open={open === 'form'} onOpenChange={() => setOpen(undefined)}>
         <DialogContent title="Long form">
@@ -45,6 +46,17 @@ function Reveal() {
           <LongForm />
         </DrawerContent>
       </Drawer>
+      <Dialog open={open === 'choice'} onOpenChange={() => setOpen(undefined)}>
+        <DialogContent title="Long choice">
+          <SectionForm settings={settings} noun="The settings" validate={(d): Record<string, string> => (d.plan === 'large' ? { plan: 'Choose a smaller plan.' } : {})}>
+            {lines(30)}
+            <SettingsField<string> name="plan" label="Plan">
+              {({ value, set, props }) => <RadioGroup {...props} label="Plan" value={value} onValueChange={set} options={[{ value: 'small', label: 'Small' }, { value: 'large', label: 'Large' }]} />}
+            </SettingsField>
+            {lines(20)}
+          </SectionForm>
+        </DialogContent>
+      </Dialog>
       <SectionForm settings={settings} noun="The settings" validate={(d): Record<string, string> => (d.last === '' ? { last: 'Enter a name.' } : {})}>
         {lines(30)}
         <SettingsTextField name="last" label="Last name" />

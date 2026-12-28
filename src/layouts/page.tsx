@@ -92,7 +92,7 @@ function CompactTitle({ title, target }: { title: string; target: React.RefObjec
     return () => io.disconnect()
   }, [target])
   return (
-    <div ref={bar} aria-hidden="true" data-covers="top" className={cn('fixed inset-x-0 top-0 z-30 border-b border-subtle bg-canvas/95 pt-[env(safe-area-inset-top)] backdrop-blur-xl backdrop-saturate-150', shown ? 'opacity-100' : 'pointer-events-none opacity-0')}>
+    <div ref={bar} aria-hidden="true" data-tsxui-covers="top" className={cn('fixed inset-x-0 top-0 z-30 border-b border-subtle bg-canvas/95 pt-[env(safe-area-inset-top)] backdrop-blur-xl backdrop-saturate-150', shown ? 'opacity-100' : 'pointer-events-none opacity-0')}>
       <div className="flex h-(--compact-header-height) items-center justify-center px-14">
         <span className="truncate text-[15px] font-semibold text-primary">{title}</span>
       </div>

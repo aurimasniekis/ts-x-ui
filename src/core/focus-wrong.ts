@@ -16,7 +16,8 @@ let stop: (() => void) | undefined
 export function focusWrong(field: HTMLElement) {
   stop?.()
   field.focus({ preventScroll: true })
-  if ((field.getRootNode() as Document | ShadowRoot).activeElement !== field) return
+  // A group, such as of radio buttons, hands the focus to one of its own.
+  if (!field.contains((field.getRootNode() as Document | ShadowRoot).activeElement)) return
   // Sideways, and boxes that only clip. Up and down is corrected below.
   field.scrollIntoView?.({ block: 'nearest', inline: 'nearest', behavior: 'instant' })
   reveal(field)
@@ -39,7 +40,11 @@ function follow(field: HTMLElement): () => void {
   // The keyboard of a phone, and a sheet that moves to stay above it.
   win.visualViewport?.addEventListener('resize', again)
   doc.addEventListener('transitionend', again, true)
-  const theirs = ['wheel', 'touchstart', 'pointerdown', 'keydown']
+  // `input` alone is what dictation and a paste from a menu give.
+  const theirs = ['wheel', 'touchstart', 'pointerdown', 'keydown', 'input']
+  const left = (e: FocusEvent) => {
+    if (!field.contains(e.relatedTarget as Node | null)) end()
+  }
   const end = () => {
     changes.disconnect()
     win.cancelAnimationFrame(frame)
@@ -47,11 +52,11 @@ function follow(field: HTMLElement): () => void {
     win.visualViewport?.removeEventListener('resize', again)
     doc.removeEventListener('transitionend', again, true)
     for (const type of theirs) doc.removeEventListener(type, end, true)
-    field.removeEventListener('blur', end)
+    field.removeEventListener('focusout', left)
   }
   const timer = win.setTimeout(end, SETTLE)
   for (const type of theirs) doc.addEventListener(type, end, true)
-  field.addEventListener('blur', end)
+  field.addEventListener('focusout', left)
   again()
   return end
 }
@@ -62,7 +67,9 @@ function reveal(field: HTMLElement) {
   const doc = field.ownerDocument
   const root = doc.documentElement
   const style = (el: Element) => doc.defaultView!.getComputedStyle(el)
-  const labels = [...((field as HTMLInputElement).labels ?? []), ...referred(field, 'aria-labelledby')]
+  // A group has no `labels`, but a label may still name it.
+  const named = (field as HTMLInputElement).labels ?? (field.id ? (field.getRootNode() as Document).querySelectorAll(`label[for="${CSS.escape(field.id)}"]`) : [])
+  const labels = [...named, ...referred(field, 'aria-labelledby')]
   const messages = [...referred(field, 'aria-describedby'), ...referred(field, 'aria-errormessage')]
   // Beside the path to the field: only there can something stick over it.
   let beside: Element[] = []
@@ -90,7 +97,13 @@ function scroll(box: Element, field: HTMLElement, labels: Element[], messages: E
   const number = (value: string) => parseFloat(value) || 0
 
   const own = field.getBoundingClientRect()
-  const rects = (els: Element[]) => els.map((e) => e.getBoundingClientRect()).filter((r) => r.height > 0)
+  // Only what this box can move: not what is outside it, or stuck apart from the field.
+  const moves = (e: Element) => {
+    if (!box.contains(e)) return false
+    for (let el: Element | null = e; el && el !== box; el = el.parentElement) if (!el.contains(field) && win.getComputedStyle(el).position === 'sticky') return false
+    return true
+  }
+  const rects = (els: Element[]) => els.filter(moves).map((e) => e.getBoundingClientRect()).filter((r) => r.height > 0)
   const first = Math.min(own.top, ...rects(labels).map((r) => r.top))
   const last = Math.max(own.bottom, ...rects(messages).map((r) => r.bottom))
 
@@ -108,16 +121,19 @@ function scroll(box: Element, field: HTMLElement, labels: Element[], messages: E
     if (css.position !== 'sticky') continue
     const r = el.getBoundingClientRect()
     if (!under(r)) continue
-    // Where it sticks, which is not where it is now.
-    if (css.bottom !== 'auto') bottom = Math.min(bottom, end - number(css.bottom) - (isPage ? 0 : number(style.paddingBottom)) - r.height)
-    else if (css.top !== 'auto') top = Math.max(top, start + number(css.top) + (isPage ? 0 : number(style.paddingTop)) + r.height)
+    // Where it sticks, which is not where it is now. A bar for the bottom can
+    // only lie over what comes before it, one for the top over what comes after.
+    const after = field.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING
+    if (after && css.bottom !== 'auto') bottom = Math.min(bottom, end - number(css.bottom) - (isPage ? 0 : number(style.paddingBottom)) - r.height)
+    else if (!after && css.top !== 'auto') top = Math.max(top, start + number(css.top) + (isPage ? 0 : number(style.paddingTop)) + r.height)
   }
-  // The bars of the library that are fixed to the window say so.
+  // The bars of the library that are fixed to the window say so. An application
+  // uses scroll-padding for its own.
   if (isPage)
-    for (const el of doc.querySelectorAll<HTMLElement>('[data-covers]')) {
+    for (const el of doc.querySelectorAll<HTMLElement>('[data-tsxui-covers]')) {
       const r = el.getBoundingClientRect()
       if (!under(r)) continue
-      if (el.dataset.covers === 'top') top = Math.max(top, r.bottom)
+      if (el.dataset.tsxuiCovers === 'top') top = Math.max(top, r.bottom)
       else bottom = Math.min(bottom, r.top)
     }
 
