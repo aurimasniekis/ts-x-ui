@@ -23,6 +23,7 @@ import { Route as ScreensIncompletePlacesRouteImport } from './routes/screens.in
 import { Route as ScreensLoginRouteImport } from './routes/screens.login'
 import { Route as ScreensNarrowRouteImport } from './routes/screens.narrow'
 import { Route as ScreensPulseRouteImport } from './routes/screens.pulse'
+import { Route as ScreensRefusedRouteImport } from './routes/screens.refused'
 import { Route as ScreensRevealRouteImport } from './routes/screens.reveal'
 import { Route as ScreensSessionRouteImport } from './routes/screens.session'
 import { Route as ScreensStorageRouteImport } from './routes/screens.storage'
@@ -107,6 +108,11 @@ const ScreensNarrowRoute = ScreensNarrowRouteImport.update({
 const ScreensPulseRoute = ScreensPulseRouteImport.update({
   id: '/screens/pulse',
   path: '/screens/pulse',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ScreensRefusedRoute = ScreensRefusedRouteImport.update({
+  id: '/screens/refused',
+  path: '/screens/refused',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ScreensRevealRoute = ScreensRevealRouteImport.update({
@@ -199,6 +205,7 @@ export interface FileRoutesByFullPath {
   '/screens/login': typeof ScreensLoginRoute
   '/screens/narrow': typeof ScreensNarrowRoute
   '/screens/pulse': typeof ScreensPulseRoute
+  '/screens/refused': typeof ScreensRefusedRoute
   '/screens/reveal': typeof ScreensRevealRoute
   '/screens/session': typeof ScreensSessionRoute
   '/screens/storage': typeof ScreensStorageRoute
@@ -230,6 +237,7 @@ export interface FileRoutesByTo {
   '/screens/login': typeof ScreensLoginRoute
   '/screens/narrow': typeof ScreensNarrowRoute
   '/screens/pulse': typeof ScreensPulseRoute
+  '/screens/refused': typeof ScreensRefusedRoute
   '/screens/reveal': typeof ScreensRevealRoute
   '/screens/session': typeof ScreensSessionRoute
   '/screens/storage': typeof ScreensStorageRoute
@@ -262,6 +270,7 @@ export interface FileRoutesById {
   '/screens/login': typeof ScreensLoginRoute
   '/screens/narrow': typeof ScreensNarrowRoute
   '/screens/pulse': typeof ScreensPulseRoute
+  '/screens/refused': typeof ScreensRefusedRoute
   '/screens/reveal': typeof ScreensRevealRoute
   '/screens/session': typeof ScreensSessionRoute
   '/screens/storage': typeof ScreensStorageRoute
@@ -295,6 +304,7 @@ export interface FileRouteTypes {
     | '/screens/login'
     | '/screens/narrow'
     | '/screens/pulse'
+    | '/screens/refused'
     | '/screens/reveal'
     | '/screens/session'
     | '/screens/storage'
@@ -326,6 +336,7 @@ export interface FileRouteTypes {
     | '/screens/login'
     | '/screens/narrow'
     | '/screens/pulse'
+    | '/screens/refused'
     | '/screens/reveal'
     | '/screens/session'
     | '/screens/storage'
@@ -357,6 +368,7 @@ export interface FileRouteTypes {
     | '/screens/login'
     | '/screens/narrow'
     | '/screens/pulse'
+    | '/screens/refused'
     | '/screens/reveal'
     | '/screens/session'
     | '/screens/storage'
@@ -389,6 +401,7 @@ export interface RootRouteChildren {
   ScreensLoginRoute: typeof ScreensLoginRoute
   ScreensNarrowRoute: typeof ScreensNarrowRoute
   ScreensPulseRoute: typeof ScreensPulseRoute
+  ScreensRefusedRoute: typeof ScreensRefusedRoute
   ScreensRevealRoute: typeof ScreensRevealRoute
   ScreensSessionRoute: typeof ScreensSessionRoute
   ScreensStorageRoute: typeof ScreensStorageRoute
@@ -502,6 +515,13 @@ declare module '@tanstack/react-router' {
       path: '/screens/pulse'
       fullPath: '/screens/pulse'
       preLoaderRoute: typeof ScreensPulseRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/screens/refused': {
+      id: '/screens/refused'
+      path: '/screens/refused'
+      fullPath: '/screens/refused'
+      preLoaderRoute: typeof ScreensRefusedRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/screens/reveal': {
@@ -642,6 +662,7 @@ const rootRouteChildren: RootRouteChildren = {
   ScreensLoginRoute: ScreensLoginRoute,
   ScreensNarrowRoute: ScreensNarrowRoute,
   ScreensPulseRoute: ScreensPulseRoute,
+  ScreensRefusedRoute: ScreensRefusedRoute,
   ScreensRevealRoute: ScreensRevealRoute,
   ScreensSessionRoute: ScreensSessionRoute,
   ScreensStorageRoute: ScreensStorageRoute,

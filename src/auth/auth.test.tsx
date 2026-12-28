@@ -212,6 +212,7 @@ describe('a recent sign-in', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Confirm it is you' })
     await user.type(within(dialog).getByLabelText('Password'), 'wrong{Enter}')
     expect(await within(dialog).findByText('The password is wrong')).toBeInTheDocument()
+    await waitFor(() => expect(within(dialog).getByLabelText('Password')).toHaveFocus())
     await user.clear(within(dialog).getByLabelText('Password'))
     await user.type(within(dialog).getByLabelText('Password'), 'right{Enter}')
     expect(await screen.findByText('done')).toBeInTheDocument()

@@ -16,6 +16,7 @@ import { EmptyState, Notice } from '../components/feedback.js'
 import { Field } from '../components/field.js'
 import { Spinner } from '../components/spinner.js'
 import { Input, PasswordInput } from '../components/input.js'
+import { useWatchSend } from '../core/focus-after-send.js'
 import { useAlive, useFormRecord } from '../core/form-record.js'
 import { firstError, submitTo } from '../forms/index.js'
 import { useNavigation } from '../navigation/adapter.js'
@@ -118,6 +119,7 @@ export function UserForm(props: UserDialogProps) {
 function OpenUserForm({ user: given, onClose, toInput = (i) => i, children, onSaved }: UserDialogProps & { onSaved: (version: string | undefined) => void }) {
   const [user] = React.useState(given)
   const alive = useAlive()
+  const watch = useWatchSend()
   const u = user?.data
   const self = useSession()?.user?.id === u?.id && !!u
   const { roles, strongest, query } = useRoles()
@@ -163,7 +165,8 @@ function OpenUserForm({ user: given, onClose, toInput = (i) => i, children, onSa
       onChange={() => setTypedSince(true)}
       onSubmit={(e) => {
         e.preventDefault()
-        void form.handleSubmit()
+        const answer = watch(e.currentTarget)
+        void form.handleSubmit().finally(() => answer(!form.state.isValid))
       }}
       className="flex flex-col gap-(--space-form)"
     >

@@ -12,6 +12,15 @@ below 1.0, a minor version can break things; such changes are marked.
 
 ### Changed
 
+- **A send that is refused now moves the focus to the first wrong field**, in
+  `FormRoot` and in the library's own forms and dialogs (users, tokens,
+  webhooks, credentials, password, sign-in, first administrator, two-factor and
+  confirming it is you), as `SectionForm` did. Before, it stayed on the button
+  and a screen reader said nothing. It happens for the errors of a validator and
+  for server errors shown at fields, not for a reader who went on meanwhile.
+  To keep the focus where it is with `FormRoot`, call `preventDefault` and
+  `stopPropagation` in its `onSubmit` and then `form.handleSubmit()`; see
+  [Forms](docs/forms.md).
 - When `hourWidth` or the width of a `TimelineView` changes, the time an eighth
   from the left stays there, where the view opens. Before, a zoom kept the time
   in the middle and another width the time at the left edge. A view at the start

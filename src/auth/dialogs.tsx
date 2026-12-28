@@ -5,6 +5,7 @@ import { Button } from '../components/button.js'
 import { Dialog, DialogContent, DialogFooter } from '../components/dialog.js'
 import { Field } from '../components/field.js'
 import { Input } from '../components/input.js'
+import { useWatchSend } from '../core/focus-after-send.js'
 import { useStore } from '../core/store.js'
 import { secondFactorProof } from './adapter.js'
 import { PageSessionContext } from './page.js'
@@ -37,6 +38,7 @@ export function ReauthForm({ kind, settle }: { kind: ReauthKind; settle: (ok: bo
   const [value, setValue] = React.useState('')
   const [error, setError] = React.useState<string>()
   const [busy, setBusy] = React.useState(false)
+  const watch = useWatchSend()
   const provider = me?.providers?.[0]
 
   if (kind === 'password' && me && !me.has_password)
@@ -58,15 +60,18 @@ export function ReauthForm({ kind, settle }: { kind: ReauthKind; settle: (ok: bo
     e.preventDefault()
     e.stopPropagation()
     if (!value || busy) return
+    const refused = watch(e.currentTarget as HTMLFormElement)
     setBusy(true)
     setError(undefined)
     try {
       const answer = await adapter.reauthenticate(kind === 'password' ? { password: value } : secondFactorProof(value))
       if (answer) store(answer)
+      refused(false)
       settle(true)
     } catch (err) {
       setError(errorMessage(err))
       setBusy(false)
+      refused(true)
     }
   }
   return (

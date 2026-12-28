@@ -10,6 +10,7 @@ import { CopyButton } from '../components/code-block.js'
 import { ConfirmDialog, Dialog, DialogContent } from '../components/dialog.js'
 import { Field } from '../components/field.js'
 import { Input } from '../components/input.js'
+import { useWatchSend } from '../core/focus-after-send.js'
 import { SettingsSection, type SettingsSectionProps } from '../settings/page.js'
 import type { Enrollment } from './adapter.js'
 import { useAuth } from './context.js'
@@ -61,6 +62,7 @@ export function RecoveryCodes({ codes, onDone, filename = 'recovery-codes.txt' }
 export function TOTPEnrollment({ enrollment, onEnabled, onCancel }: { enrollment: Enrollment; onEnabled: (recoveryCodes: string[]) => void; onCancel: () => void }) {
   const { adapter, store } = useAuth()
   const [code, setCode] = React.useState('')
+  const watch = useWatchSend()
   const digits = code.replace(/\s/g, '')
   const confirm = useAppMutation({
     mutationFn: () => adapter.confirmEnrollment(digits),
@@ -75,7 +77,9 @@ export function TOTPEnrollment({ enrollment, onEnabled, onCancel }: { enrollment
     <form
       onSubmit={(e) => {
         e.preventDefault()
-        if (/^\d{6}$/.test(digits)) confirm.mutate()
+        if (!/^\d{6}$/.test(digits)) return
+        const answer = watch(e.currentTarget)
+        confirm.mutate(undefined, { onSuccess: () => answer(false), onError: () => answer(true) })
       }}
       className="flex flex-col gap-5"
     >

@@ -4,14 +4,20 @@ import { ArrowDown, ArrowUp, Plus, X } from 'lucide-react'
 import { cn } from '../core/cn.js'
 import { Button, IconButton, type ButtonProps } from '../components/button.js'
 import { Notice } from '../components/feedback.js'
+import { useWatchSend } from '../core/focus-after-send.js'
 import { holdIncomplete, restoreIncomplete } from '../core/incomplete.js'
 import { fieldContext, formContext, useFormContext } from './context.js'
 import * as fields from './fields.js'
 import { firstError, submitTo, type SubmitErrors } from './submit.js'
 
-/** FormRoot is the <form>: it submits through TanStack Form and leaves the checks to it. Inside <form.AppForm>. */
+/**
+ * FormRoot is the <form>: it submits through TanStack Form and leaves the checks
+ * to it. A send that is refused moves the focus to the first wrong field, unless
+ * the reader has moved on. Inside <form.AppForm>.
+ */
 export function FormRoot({ className, onSubmit, children, ...props }: React.ComponentProps<'form'>) {
   const form = useFormContext()
+  const watch = useWatchSend()
   return (
     <form
       noValidate
@@ -28,7 +34,8 @@ export function FormRoot({ className, onSubmit, children, ...props }: React.Comp
         e.preventDefault()
         // A dialog's form inside another form must not submit both.
         e.stopPropagation()
-        void form.handleSubmit()
+        const answer = watch(e.currentTarget)
+        void form.handleSubmit().finally(() => answer(!form.state.isValid))
       }}
       {...props}
     >

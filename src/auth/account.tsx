@@ -13,6 +13,7 @@ import { Field } from '../components/field.js'
 import { Notice } from '../components/feedback.js'
 import { PasswordInput } from '../components/input.js'
 import { RelativeTime, Timestamp } from '../components/time.js'
+import { useWatchSend } from '../core/focus-after-send.js'
 import { useAlive } from '../core/form-record.js'
 import { clientName } from '../core/format.js'
 import { SectionedPage, SettingsList, SettingsRow, SettingsSection, type PageProps, type SettingsSectionProps } from '../settings/page.js'
@@ -26,6 +27,7 @@ export function PasswordForm({ minLength = 12, onChanged }: { minLength?: number
   const { adapter, me, store } = useAuth()
   const has = me?.has_password !== false
   const form = React.useRef<HTMLFormElement>(null)
+  const watch = useWatchSend()
   const [errors, setErrors] = React.useState<Record<string, string>>({})
   const change = useAppMutation({
     mutationFn: (v: { current_password?: string; new_password: string }) => adapter.changePassword(v),
@@ -49,7 +51,9 @@ export function PasswordForm({ minLength = 12, onChanged }: { minLength?: number
     if (next.length < minLength) bad.new_password = `At least ${minLength} characters`
     else if (next !== repeat) bad.repeat = 'The passwords are not the same'
     setErrors(bad)
-    if (Object.keys(bad).length === 0) change.mutate({ ...(has ? { current_password: current } : {}), new_password: next })
+    const answer = watch(e.currentTarget)
+    if (Object.keys(bad).length > 0) return answer(true)
+    change.mutate({ ...(has ? { current_password: current } : {}), new_password: next }, { onSuccess: () => answer(false), onError: () => answer(true) })
   }
   return (
     <form ref={form} noValidate onSubmit={submit} className="flex max-w-sm flex-col gap-(--space-form)">

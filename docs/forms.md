@@ -37,6 +37,34 @@ const form = useAppForm({
 </form.AppForm>
 ```
 
+**A send that is refused.** The focus goes to the first wrong field of the
+page, the first with `aria-invalid`, which is scrolled into view with its label
+and message. This is so for the errors of a validator, also a slow one, and for
+those of the server that are shown at fields. It does not move when:
+
+- only `FormErrors` has something to say, which announces it;
+- the form is checked while somebody types, or the send is accepted;
+- the reader went on during a slow check: they pressed, typed or scrolled, or
+  the focus went elsewhere. A dialog that the send itself opened, to confirm it
+  or to ask for the password, does not count.
+
+A field in a part that is hidden cannot take the focus, and nothing opens the
+part: the first wrong field that is shown gets it. A part that is not rendered
+while closed, as tabs are by default, has no field to find.
+
+`FormRoot`, `SectionForm` and the library's own forms do this. A send that you
+start yourself with `form.handleSubmit()`, from a button outside `FormRoot`,
+does not. A field that you focus in TanStack's `onSubmitInvalid` keeps the
+focus. To keep it where it is, send the form yourself:
+
+```tsx
+<form.FormRoot onSubmit={(e) => {
+  e.preventDefault()
+  e.stopPropagation()
+  void form.handleSubmit()
+}}>
+```
+
 `useAppForm` returns TanStack's own form: `form.Field`, `form.Subscribe`,
 validators and `form.store` work as its documentation says. `withForm` and
 `withFieldGroup` split large forms.

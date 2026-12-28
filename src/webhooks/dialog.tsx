@@ -13,6 +13,7 @@ import { Dialog, DialogContent, DialogFooter } from '../components/dialog.js'
 import { Notice } from '../components/feedback.js'
 import { Field } from '../components/field.js'
 import { Input, NumberInput } from '../components/input.js'
+import { useWatchSend } from '../core/focus-after-send.js'
 import { holdIncomplete } from '../core/incomplete.js'
 import { cn } from '../core/cn.js'
 import { useAlive } from '../core/form-record.js'
@@ -128,6 +129,7 @@ export function WebhookDialog(props: WebhookDialogProps) {
 function OpenWebhookDialog({ webhook: given, onClose, onCreated }: WebhookDialogProps) {
   const [webhook] = React.useState(given)
   const alive = useAlive()
+  const watch = useWatchSend()
   const client = useClient()
   const w = webhook?.data
   const save = useAppMutation({
@@ -157,7 +159,8 @@ function OpenWebhookDialog({ webhook: given, onClose, onCreated }: WebhookDialog
           onSubmit={(e) => {
             e.preventDefault()
             if (holdIncomplete(e.currentTarget)) return
-            void form.handleSubmit()
+            const answer = watch(e.currentTarget)
+            void form.handleSubmit().finally(() => answer(!form.state.isValid))
           }}
         >
           {conflict ? (
