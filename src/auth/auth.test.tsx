@@ -1,9 +1,9 @@
 import * as React from 'react'
-import { QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { QueryClientProvider, useQueryClient, type QueryClient } from '@tanstack/react-query'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
-import { ApiProvider, createClient, createQueryClient, useAppMutation, useClient } from '../api/index.js'
+import { ApiError, ApiProvider, createClient, createQueryClient, useAppMutation, useClient } from '../api/index.js'
 import { browserNavigation, NavigationProvider } from '../navigation/adapter.js'
 import { FeatureGate, PermissionGate } from '../permissions/index.js'
 import { AuthGuard, AuthProvider, goxAuth, LoginPage, safeNext, signInHref, useAuth, type AuthAdapter, type Me } from './index.js'
@@ -131,6 +131,50 @@ describe('AuthGuard', () => {
     expect(await screen.findByText(/may manage/)).toHaveTextContent('has jobs')
     expect(document.body).toHaveTextContent('not yours')
     for (const t of ['may run', 'has mcp', 'hidden']) expect(document.body).not.toHaveTextContent(t)
+  })
+})
+
+describe('features that failed and load again', () => {
+  const has = { name: 'Starter', version: '1', features: {} }
+  /** A page with typed text, shown although the features query failed, which is then asked again. */
+  async function askedAgain() {
+    let answer!: () => void
+    const info = vi
+      .fn()
+      .mockRejectedValueOnce(new ApiError(400, 'broken', 'No features'))
+      .mockImplementation(() => new Promise((resolve) => (answer = () => resolve(has))))
+    let qc!: QueryClient
+    function Draft() {
+      qc = useQueryClient()
+      return <input aria-label="Draft" />
+    }
+    const s = setup(
+      <AuthGuard>
+        <Draft />
+      </AuthGuard>,
+      { 'GET /auth/me': () => [200, ada] },
+      { adapter: (own) => ({ ...own, info }) },
+    )
+    await s.user.type(await screen.findByLabelText('Draft'), 'half written')
+    act(() => void qc.invalidateQueries({ queryKey: ['features'] }))
+    await waitFor(() => expect(info).toHaveBeenCalledTimes(2))
+    return { qc, info, answer: () => act(async () => answer()) }
+  }
+
+  it('leaves the page and what was typed', async () => {
+    const { answer } = await askedAgain()
+    expect(screen.getByLabelText('Draft')).toHaveValue('half written')
+    await answer()
+    expect(screen.getByLabelText('Draft')).toHaveValue('half written')
+  })
+
+  it('takes the page away when another user signs in', async () => {
+    const { qc, info, answer } = await askedAgain()
+    act(() => void qc.setQueryData(['session'], { ...ada, user: { id: 'u2', username: 'bob', name: 'Bob' } }))
+    await waitFor(() => expect(screen.queryByLabelText('Draft')).not.toBeInTheDocument())
+    await waitFor(() => expect(info).toHaveBeenCalledTimes(3))
+    await answer()
+    expect(await screen.findByLabelText('Draft')).toHaveValue('')
   })
 })
 
