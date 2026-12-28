@@ -93,7 +93,8 @@ export function TerminalScreen(given: TerminalScreenProps) {
       },
     },
     state === 'loading' ? <Skeleton key="loading" className="absolute inset-1.5" /> : null,
-    part('screen', 'div', { key: 'screen', ref: host, role: typing ? undefined : 'img', 'aria-label': typing ? undefined : 'Terminal output', className: 'w-fit outline-none' }),
+    // No transition on the canvas: with reduced motion it would get one of 1 ms, and after a change of columns the font would be fitted to the old width.
+    part('screen', 'div', { key: 'screen', ref: host, role: typing ? undefined : 'img', 'aria-label': typing ? undefined : 'Terminal output', className: 'w-fit outline-none [&_canvas]:transition-none' }),
   )
 }
 

@@ -5,12 +5,26 @@ below 1.0, a minor version can break things; such changes are marked.
 
 ## Unreleased
 
-- Fixed: a virtual `DataTable` took every row for 36 px high. At density
+### Fixed
+
+- A virtual `DataTable` took every row for 36 px high. At density
   `comfortable` the arrow keys could leave the focused row far out of view. It
   now takes the row height of the density, also when the density changes. A
   `rowHeight` of your own still wins.
-- Fixed: after a change of columns a terminal could stay one font step too wide,
-  and with reduced motion more than that.
+- After a change of columns a terminal could stay one font step too wide, and
+  with reduced motion more than that.
+- With reduced motion, the arrow keys of a virtual `DataTable` keep the
+  focused row in view. It could end up far above or below what is shown.
+- With reduced motion, `TerminalScreen`, and so the live and recorded
+  terminals, fits its font to a new number of columns. It was fitted to the old
+  width, and the terminal was cut off or too small.
+- With reduced motion, an item of a `SortableList` and a card of a `Board` no
+  longer flash in the wrong place when they are dropped.
+- With reduced motion, the lines of a `LogViewer` are no longer drawn over each
+  other or apart for a moment, and one that follows no longer stops just short
+  of the end.
+- With reduced motion, the text and the line numbers of `CodeEditor`, and of the
+  editors made of it, no longer come apart for a moment when it scrolls.
 
 ## 0.4.0 (2026-12-28)
 
