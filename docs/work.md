@@ -181,7 +181,9 @@ the rows, hours and events in it, and a little around them, are in the page;
 with `maxHeight="none"` that is every row. The keyboard reaches every event.
 Keep `rows` and `events` stable between renders. When `range` changes, the time
 at the left edge stays there if the new range has it. `showTime` scrolls to a
-time.
+time. When `hourWidth` or the width of the view changes, the time in the middle
+stays there, so turning a phone and back ends where it began. A view at the start
+of its range stays there when only its width changes.
 
 **Following the clock.** With `follow` the view keeps `showTime`, or now without
 it, an eighth from the left: as the clock goes on, and when the range changes to
@@ -236,6 +238,11 @@ overlap, or start together, get lanes of their own. A row grows by its lanes, or
 with `rowHeight` they share it: the rest is counted as "+2" in the head, and
 those on now are shown first. A row also opens when a refetch or the time
 hides the event with the focus, and stays open until "Less".
+
+**Small overlaps.** Times from real systems often overlap by a minute. With
+`tolerance={1}` an overlap of up to a minute takes no lane of its own: the earlier
+event is drawn shorter, up to where the later one begins. Its name, text and
+times stay the true ones. It is off by default.
 
 **Short events.** An event is as wide as its time, and at least 24 px (44 px on a
 touch screen) where the next one of its lane leaves the room. Else it ends where

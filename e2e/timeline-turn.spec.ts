@@ -1,0 +1,61 @@
+import type { Page } from '@playwright/test'
+import { expect, test } from './helpers'
+
+// Runs in every engine: they cut and round positions differently.
+const UPRIGHT = { width: 390, height: 844 }
+const SIDEWAYS = { width: 844, height: 390 }
+
+test.use({ viewport: UPRIGHT })
+
+const grid = (page: Page) => page.getByRole('region', { name: 'Departures' })
+const position = (page: Page) => grid(page).evaluate((el) => el.scrollLeft)
+/** Two frames: the browser has told about a size and a scroll, and the view has drawn. */
+const settled = (page: Page) => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+/** The hours from the start of the range to the middle of what is beside the heads. */
+const middle = (page: Page, hour: number) =>
+  grid(page).evaluate((el, hour) => (el.scrollLeft + (el.clientWidth - el.querySelector<HTMLElement>('[data-part=rowHead]')!.offsetWidth) / 2) / hour, hour)
+/** `first` says which of the two changes comes first. In both at once the screen zooms by itself. */
+async function turn(page: Page, to: typeof UPRIGHT, hour: number, first: string) {
+  const zoom = async () => {
+    if (first !== 'both at once') await page.getByRole('button', { name: `${hour} px` }).click()
+  }
+  if (first === 'hourWidth') await zoom()
+  if (first !== 'both at once') await settled(page)
+  await page.setViewportSize(to)
+  await settled(page)
+  if (first === 'the width') await zoom()
+  await settled(page)
+}
+
+for (const first of ['the width', 'hourWidth', 'both at once'])
+  test(`the same time comes back after turns, with ${first} first`, async ({ page }) => {
+    await page.goto('/screens/timeline-turn')
+    await expect.poll(() => position(page)).toBeGreaterThan(0)
+    // A zoom that was chosen stays when the screen turns.
+    if (first !== 'both at once') await page.getByRole('button', { name: '180 px' }).click()
+    await grid(page).evaluate((el) => void (el.scrollLeft = 1500))
+    await settled(page)
+    const at = await middle(page, 180)
+    for (let n = 0; n < 3; n++) {
+      await turn(page, SIDEWAYS, 240, first)
+      await expect.poll(async () => Math.abs((await middle(page, 240)) - at) * 240).toBeLessThanOrEqual(2)
+      await turn(page, UPRIGHT, 180, first)
+      await expect.poll(async () => Math.abs((await position(page)) - 1500)).toBeLessThanOrEqual(1)
+    }
+  })
+
+test('a tolerated overlap keeps one lane and draws the earlier event shorter', async ({ page }) => {
+  await page.goto('/screens/timeline-turn')
+  const event = (name: string) => grid(page).getByRole('button', { name: new RegExp(`^${name},`) })
+  const more = grid(page).getByRole('button', { name: '+1 more in Line 1' })
+  await expect(more).toBeVisible()
+  await expect(event('Second')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Tolerate a minute' }).click()
+  await expect(more).toHaveCount(0)
+  await expect(event('First')).toHaveAccessibleName('First, 09:00 – 10:00')
+  const [first, second] = [(await event('First').boundingBox())!, (await event('Second').boundingBox())!]
+  expect(second.y).toBeCloseTo(first.y, 0)
+  expect(first.x + first.width).toBeLessThanOrEqual(second.x + 0.5)
+  // An hour is 180 px: what is left of the first without its last minute.
+  expect(first.width).toBeCloseTo(177, 0)
+})

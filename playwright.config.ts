@@ -30,6 +30,8 @@ export default defineConfig({
     // Engines tell about scrolls and focus differently.
     { name: 'follow-firefox', testMatch: 'timeline-follow.spec.ts', use: { browserName: 'firefox' } },
     { name: 'follow-webkit', testMatch: 'timeline-follow.spec.ts', use: { browserName: 'webkit' } },
+    { name: 'turn-firefox', testMatch: 'timeline-turn.spec.ts', use: { browserName: 'firefox' } },
+    { name: 'turn-webkit', testMatch: 'timeline-turn.spec.ts', use: { browserName: 'webkit' } },
     // Engines differ in where a press leaves the focus.
     { name: 'toast-firefox', testMatch: ['toast.spec.ts', 'toast-focus.spec.ts'], use: { browserName: 'firefox' } },
     { name: 'toast-webkit', testMatch: ['toast.spec.ts', 'toast-focus.spec.ts'], use: { browserName: 'webkit' } },

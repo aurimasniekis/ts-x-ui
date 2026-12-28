@@ -16,14 +16,23 @@ const row = (id: string, more: Partial<TimelineRow> = {}): TimelineRow => ({ id,
 
 // jsdom lays nothing out: the view is 1000 px of which 176 are heads, and 452 px of which 52 are the header.
 let scroll: PropertyDescriptor[] = []
+const offsetWidth = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth')!
 const sizes = { clientWidth: 1000, clientHeight: 452, scrollWidth: 100_000 }
 beforeEach(() => {
   vi.useFakeTimers({ now: START + 0.5 * HOUR, toFake: ['Date', 'setInterval', 'clearInterval'] })
   scroll = Object.keys(sizes).map((k) => Object.getOwnPropertyDescriptor(Element.prototype, k)!)
   for (const [k, v] of Object.entries(sizes)) Object.defineProperty(Element.prototype, k, { configurable: true, get: () => v })
+  // Without a scrollbar both widths are one, also in tests that set their own.
+  Object.defineProperty(HTMLElement.prototype, 'offsetWidth', {
+    configurable: true,
+    get(this: HTMLElement) {
+      return this.clientWidth
+    },
+  })
 })
 afterEach(() => {
   Object.keys(sizes).forEach((k, i) => Object.defineProperty(Element.prototype, k, scroll[i]!))
+  Object.defineProperty(HTMLElement.prototype, 'offsetWidth', offsetWidth)
   vi.useRealTimers()
 })
 
@@ -298,6 +307,15 @@ describe('rows', () => {
     expect(has('a at 2.5')).toBe(false)
     expect(heights()[0]).toBe('60px')
   })
+  it('keep one lane over a tolerated overlap, with the true times', () => {
+    const close = [event('a', 1), event('a', 2 - 1 / 60, 1, { id: 'next', title: 'after' })]
+    const { again } = view({ events: close, rowHeight: 40 })
+    expect(screen.getByRole('button', { name: /^\+1 more in Room a$/ })).toBeInTheDocument()
+    again({ tolerance: 1 })
+    expect(screen.queryByRole('button', { name: /more in Room a$/ })).toBeNull()
+    expect(get('a at 1')).toHaveAccessibleName('a at 1, 01:00 – 02:00')
+    expect(parseFloat(get('a at 1').style.width)).toBeCloseTo(118)
+  })
   it('of a fixed height open for the keyboard', async () => {
     view({ events: overlap, rowHeight: 40 })
     focus('a at 1')
@@ -437,6 +455,69 @@ describe('the position', () => {
     scrollTo(1200 - 412)
     again({ hourWidth: 240 })
     expect(region().scrollLeft).toBe(2400 - 412)
+  })
+
+  // As a phone that is turned: 1000 px wide and 700 px, of which 176 are heads.
+  describe('keeps the time in the middle over another width', () => {
+    // Not under 640 px, where the heads get narrow.
+    let width = 1000
+    beforeEach(() => {
+      width = 1000
+      Object.defineProperty(Element.prototype, 'clientWidth', { configurable: true, get: () => width })
+    })
+    type Again = ReturnType<typeof view>['again']
+    const zoom = (again: Again, hourWidth: number) => again({ hourWidth })
+    // jsdom tells nobody about a size: the view reads it at a scroll.
+    const resize = (to: number) => {
+      width = to
+      fireEvent.scroll(region())
+    }
+    /** The hours from the start of the range to the middle. */
+    const middle = (hourWidth: number) => (region().scrollLeft + (width - 176) / 2) / hourWidth
+
+    for (const first of ['the width', 'hourWidth', 'both at once'])
+      it(`and zoom, however often, with ${first} first`, () => {
+        const { again } = view({ hourWidth: 180 })
+        scrollTo(1000)
+        const at = middle(180)
+        const turn = (w: number, h: number) => {
+          if (first === 'both at once') {
+            width = w
+            return zoom(again, h)
+          }
+          if (first === 'the width') resize(w)
+          zoom(again, h)
+          if (first === 'hourWidth') resize(w)
+        }
+        for (let n = 0; n < 3; n++) {
+          turn(700, 240)
+          expect(middle(240)).toBeCloseTo(at)
+          turn(1000, 180)
+          expect(region().scrollLeft).toBeCloseTo(1000)
+        }
+      })
+
+    it('without a zoom, and a view at the start of its range stays there', () => {
+      view({ range: next })
+      scrollTo(1000)
+      resize(700)
+      expect(region().scrollLeft).toBe(1150)
+      scrollTo(0)
+      resize(1000)
+      expect(region().scrollLeft).toBe(0)
+    })
+
+    it('from the start of its range, and back to it', () => {
+      const { again } = view({ range: next, hourWidth: 180 })
+      for (let n = 0; n < 2; n++) {
+        zoom(again, 240)
+        resize(700)
+        expect(middle(240)).toBeCloseTo(412 / 180)
+        zoom(again, 180)
+        resize(1000)
+        expect(region().scrollLeft).toBe(0)
+      }
+    })
   })
 })
 

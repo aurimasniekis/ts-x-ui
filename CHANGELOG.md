@@ -5,6 +5,22 @@ below 1.0, a minor version can break things; such changes are marked.
 
 ## Unreleased
 
+### Added
+
+- `TimelineView` takes `tolerance`, in minutes: events that overlap by no more
+  share a lane, and the earlier one is drawn shorter. Off by default.
+
+### Changed
+
+- When the width of a `TimelineView` changes, the time in the middle stays there,
+  as over a zoom. Before, the time at the left edge did. A view at the start of
+  its range stays there.
+
+### Fixed
+
+- Turning a phone and back, with another `hourWidth` for each way, moved a
+  `TimelineView` that does not follow.
+
 ## 0.5.0 (2026-12-28)
 
 ### Breaking
