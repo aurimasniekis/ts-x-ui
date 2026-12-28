@@ -6,6 +6,7 @@ import { claimLapse } from '../api/session-lapse.js'
 import { Button } from '../components/button.js'
 import { ConfirmDialog } from '../components/dialog.js'
 import { ErrorState, Notice, Skeleton } from '../components/feedback.js'
+import { holdIncomplete, restoreIncomplete } from '../core/incomplete.js'
 import { keepSecret, secretFields, type SecretValue } from '../inputs/index.js'
 import { useNavigation } from '../navigation/adapter.js'
 import { splitParts, useComponentProps, useParts, type Customizable } from '../theme/parts.js'
@@ -209,6 +210,8 @@ function Editor<T extends object, D extends Draft>(given: SectionFormProps<T, D>
     if (readOnly || save.isPending) return
     setFormError(undefined)
     const problems = validate?.(draft, base.data)
+    // A partly filled field takes the focus itself, or an earlier wrong one.
+    if (form.current && holdIncomplete(form.current)) return setErrors(problems ?? {})
     if (problems && Object.keys(problems).length) return showErrors(problems)
     try {
       const saved = await save.mutateAsync({ value: write(draft, base.data), etag: base.etag })
@@ -241,6 +244,7 @@ function Editor<T extends object, D extends Draft>(given: SectionFormProps<T, D>
   const discard = () => {
     // After a conflict, discarding takes the newer version.
     if (conflict) return take(query.data ?? base)
+    if (form.current) restoreIncomplete(form.current)
     setDraft(initial)
     setErrors({})
     setFormError(undefined)

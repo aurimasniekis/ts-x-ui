@@ -153,7 +153,8 @@ for (const hours of [24, 12] as const)
         const { field, stored } = await open(page, place)
         await start(field, `${place.day}T11:00`)
         await page.keyboard.press('Backspace')
-        expect([await field.inputValue(), await stored()]).toEqual(['', undefined])
+        // Partly filled is no new value: the last whole one stays.
+        expect([await field.inputValue(), await stored()]).toEqual(['', on(place, 11, 0).stored])
         // The date and the minutes are still there.
         await page.keyboard.type(two(9))
         const nine = on(place, 9, 0)

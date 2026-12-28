@@ -4,6 +4,7 @@ import { X } from 'lucide-react'
 import { cn } from '../core/cn.js'
 import { useOverlayEscape } from '../core/overlay-stack.js'
 import { usePortalContainer } from '../theme/context.js'
+import { Apart } from './incomplete-field.js'
 import { splitParts, useComponentProps, useParts, type Customizable } from '../theme/parts.js'
 import { Button, IconButton } from './button.js'
 import { OverlayContext, useOverlayRoot, useReturnFocus, useTriggerRef, WhileOpen, type OverlayRootProps } from './overlay-root.js'
@@ -52,51 +53,53 @@ export function DialogContent(given: DialogContentProps) {
   useOverlayEscape(open, () => dismissible && setOpen(false))
   const returnFocus = useReturnFocus(rest)
   return (
-    <D.Portal container={container}>
-      {part('overlay', D.Overlay, { className: 'fixed inset-0 z-50 bg-scrim data-[state=closed]:animate-fade-out data-[state=open]:animate-fade-in' })}
-      {part(
-        'root',
-        D.Content,
-        {
-          ...(description ? {} : { 'aria-describedby': undefined }),
-          ...rest,
-          ...returnFocus,
-          onEscapeKeyDown: (e: KeyboardEvent) => {
-            onEscapeKeyDown?.(e)
-            e.preventDefault() // core/overlay-stack closes the topmost overlay
+    <Apart>
+      <D.Portal container={container}>
+        {part('overlay', D.Overlay, { className: 'fixed inset-0 z-50 bg-scrim data-[state=closed]:animate-fade-out data-[state=open]:animate-fade-in' })}
+        {part(
+          'root',
+          D.Content,
+          {
+            ...(description ? {} : { 'aria-describedby': undefined }),
+            ...rest,
+            ...returnFocus,
+            onEscapeKeyDown: (e: KeyboardEvent) => {
+              onEscapeKeyDown?.(e)
+              e.preventDefault() // core/overlay-stack closes the topmost overlay
+            },
+            onInteractOutside: (e: Parameters<NonNullable<typeof onInteractOutside>>[0]) => {
+              onInteractOutside?.(e)
+              if (!dismissible) e.preventDefault()
+            },
+            className: cn(
+              'fixed z-50 flex flex-col overflow-hidden bg-dialog text-primary shadow-float outline-none',
+              // Phones: a sheet from the bottom, above the keyboard. Otherwise a centred card.
+              'inset-x-0 bottom-[var(--keyboard-inset,0px)] max-h-[min(92dvh,calc(var(--visual-height,100dvh)-8px))] rounded-t-xl pb-[env(safe-area-inset-bottom)] transition-[bottom] data-[state=closed]:animate-sheet-up-out data-[state=open]:animate-sheet-up-in',
+              'md:inset-x-auto md:top-[12vh] md:bottom-auto md:left-1/2 md:max-h-[76vh] md:w-[calc(100vw-2rem)] md:-translate-x-1/2 md:rounded-xl md:pb-0 md:transition-none md:data-[state=closed]:animate-pop-out md:data-[state=open]:animate-pop-in',
+              sizes[size],
+            ),
           },
-          onInteractOutside: (e: Parameters<NonNullable<typeof onInteractOutside>>[0]) => {
-            onInteractOutside?.(e)
-            if (!dismissible) e.preventDefault()
-          },
-          className: cn(
-            'fixed z-50 flex flex-col overflow-hidden bg-dialog text-primary shadow-float outline-none',
-            // Phones: a sheet from the bottom, above the keyboard. Otherwise a centred card.
-            'inset-x-0 bottom-[var(--keyboard-inset,0px)] max-h-[min(92dvh,calc(var(--visual-height,100dvh)-8px))] rounded-t-xl pb-[env(safe-area-inset-bottom)] transition-[bottom] data-[state=closed]:animate-sheet-up-out data-[state=open]:animate-sheet-up-in',
-            'md:inset-x-auto md:top-[12vh] md:bottom-auto md:left-1/2 md:max-h-[76vh] md:w-[calc(100vw-2rem)] md:-translate-x-1/2 md:rounded-xl md:pb-0 md:transition-none md:data-[state=closed]:animate-pop-out md:data-[state=open]:animate-pop-in',
-            sizes[size],
-          ),
-        },
-        <WhileOpen open={open}>
-          {bare ? (
-            <D.Title className="sr-only">{title}</D.Title>
-          ) : (
-            part(
-              'header',
-              'div',
-              { className: 'flex items-start justify-between gap-3 px-5 pt-5 pb-3' },
-              <div key="text" className="min-w-0">
-                {part('title', D.Title, { className: 'text-[15px] leading-6 font-semibold tracking-[-0.01em] text-primary' }, title)}
-                {description ? part('description', D.Description, { className: 'mt-1 text-[13px] leading-5 text-muted' }, description) : null}
-              </div>,
-              dismissible ? <D.Close key="close" asChild>{part('close', IconButton, { label: closeLabel, icon: <X />, size: 'icon-sm', className: '-mt-1 -mr-1.5', tooltip: false })}</D.Close> : null,
-            )
-          )}
-        </WhileOpen>,
-        part('body', 'div', { className: cn('min-h-0 flex-1 overflow-y-auto px-5', bare ? 'py-5' : 'pb-5') }, children),
-        footer ? part('footer', DialogFooter, { className: 'mt-0 border-t border-subtle px-5 py-3.5' }, footer) : null,
-      )}
-    </D.Portal>
+          <WhileOpen open={open}>
+            {bare ? (
+              <D.Title className="sr-only">{title}</D.Title>
+            ) : (
+              part(
+                'header',
+                'div',
+                { className: 'flex items-start justify-between gap-3 px-5 pt-5 pb-3' },
+                <div key="text" className="min-w-0">
+                  {part('title', D.Title, { className: 'text-[15px] leading-6 font-semibold tracking-[-0.01em] text-primary' }, title)}
+                  {description ? part('description', D.Description, { className: 'mt-1 text-[13px] leading-5 text-muted' }, description) : null}
+                </div>,
+                dismissible ? <D.Close key="close" asChild>{part('close', IconButton, { label: closeLabel, icon: <X />, size: 'icon-sm', className: '-mt-1 -mr-1.5', tooltip: false })}</D.Close> : null,
+              )
+            )}
+          </WhileOpen>,
+          part('body', 'div', { className: cn('min-h-0 flex-1 overflow-y-auto px-5', bare ? 'py-5' : 'pb-5') }, children),
+          footer ? part('footer', DialogFooter, { className: 'mt-0 border-t border-subtle px-5 py-3.5' }, footer) : null,
+        )}
+      </D.Portal>
+    </Apart>
   )
 }
 
