@@ -124,9 +124,12 @@ function scroll(box: Element, field: HTMLElement, labels: Element[], messages: E
     return true
   }
   const rects = (els: Element[]) => els.filter(moves).map((e) => e.getBoundingClientRect()).filter((r) => r.height > 0)
-  // A message can be above its field too, as that of a list above the button that adds to it.
-  const first = Math.min(own.top, ...rects([...labels, ...messages]).map((r) => r.top))
-  const last = Math.max(own.bottom, ...rects(messages).map((r) => r.bottom))
+  const texts = rects(messages)
+  // A message can be above its field, as that of a list above the button that adds
+  // to it. With one below, what is above only introduces the field.
+  const head = texts.some((r) => r.bottom > own.bottom) ? own.top : Math.min(own.top, ...texts.map((r) => r.top))
+  const first = Math.min(head, ...rects(labels).map((r) => r.top))
+  const last = Math.max(own.bottom, ...texts.map((r) => r.bottom))
 
   // The room there is in this box.
   const start = isPage ? 0 : box.getBoundingClientRect().top + box.clientTop
@@ -158,7 +161,7 @@ function scroll(box: Element, field: HTMLElement, labels: Element[], messages: E
       else bottom = Math.min(bottom, r.top)
     }
 
-  const by = distance({ first, field: own.top, last }, top, bottom)
+  const by = distance({ first, field: head, last }, top, bottom)
   if (by) box.scrollBy({ top: by, behavior: 'instant' })
 }
 

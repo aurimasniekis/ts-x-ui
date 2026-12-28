@@ -60,8 +60,9 @@ below 1.0, a minor version can break things; such changes are marked.
 - A sticky header cell of a table did not count as covering the wrong field
   below it, unless the whole `thead` was sticky.
 - A sign-in that failed after a click left the focus on the page body, on the
-  sign-in page and in the "Your session has ended" dialog. Whatever the reason,
-  it now goes to the password or the code.
+  sign-in page and in the "Your session has ended" dialog. It now goes to the
+  password or the code, whatever the reason, unless the server marks a field,
+  which then gets it. Nothing is focused while the form cannot be sent again.
 - A screen reader did not say the message of a `RadioGroup`, or of "Keep
   forever" in a `RetentionPolicyInput`, at the radio button that had the focus.
 - A wrong field whose message is above it, such as a list in `SchemaForm`, could

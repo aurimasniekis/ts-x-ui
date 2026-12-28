@@ -253,7 +253,10 @@ function Property({ name, schema: s, required, value, onChange, path }: { name: 
           {required && star}
         </legend>
         {hint && <p className="-mt-1 text-meta font-normal text-muted">{hint}</p>}
-        <ObjectFields schema={s} value={value} onChange={onChange} path={path} />
+        {/* The fieldset disables the controls; the fields have to know it too. */}
+        <Context.Provider value={{ ...env, disabled }}>
+          <ObjectFields schema={s} value={value} onChange={onChange} path={path} />
+        </Context.Provider>
         {error && <p className="text-meta font-normal text-danger-fg">{error}</p>}
       </fieldset>
     )

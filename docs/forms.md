@@ -67,16 +67,19 @@ field say that it is wrong, with its message:
 | a list of objects in `SchemaForm` | the button that adds a row |
 
 Where no part can take the focus, as with a list that is full or disabled, or
-token permissions with none to choose, the message is an alert.
+token permissions with none to choose, the message is an alert. `SchemaForm`
+does not see a `<fieldset disabled>` of your own around it: give it `disabled`
+too.
 
 A button of a field of your own should not have `aria-invalid`: give it
 `data-tsxui-wrong` and point its `aria-describedby` at the message.
 `data-tsxui-wrong="false"` does not count, so `data-tsxui-wrong={!!error}` works.
 
-On the sign-in form, a failed send marks no field or only some. When it has lost
-the focus, the focus goes back to the password or the code, whatever the reason:
-a wrong one, a server that cannot be reached, too many attempts. Nothing is
-focused while the form cannot be sent again, as with its button disabled.
+On the sign-in form, a field that the server marks takes the focus, as in any
+form. Else, when the send has lost the focus, it goes back to the password or
+the code, whatever the reason: a wrong one, a server that cannot be reached,
+too many attempts. Nothing is focused while the form cannot be sent again, as
+with its button disabled.
 
 A field in a part that is hidden cannot take the focus, and nothing opens the
 part: the first wrong field that is shown gets it. A part that is not rendered

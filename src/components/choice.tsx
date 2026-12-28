@@ -117,7 +117,8 @@ export interface RadioGroupProps<V extends string> extends GroupProps<V> {
 
 export function RadioGroup<V extends string>({ options, value, onValueChange, label, cards, columns, className, 'aria-describedby': describedBy, ...props }: RadioGroupProps<V>) {
   const id = React.useId()
-  const invalid = !!props['aria-invalid']
+  // With nothing to choose the group itself takes the focus, and keeps the message.
+  const invalid = !!props['aria-invalid'] && !props.disabled && options.some((o) => !o.disabled)
   return (
     <R.Root {...props} aria-describedby={invalid ? undefined : describedBy} aria-label={label} value={value ?? null} onValueChange={(v) => onValueChange(v as V)} className={cn('grid grid-cols-1 gap-2.5', className)} style={columns ? { gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` } : undefined}>
       {options.map((o) => (

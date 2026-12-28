@@ -9,6 +9,7 @@ import { CheckboxGroup, RadioGroup, Slider } from '../components/choice.js'
 import { Field } from '../components/field.js'
 import { DateRangeInput, KeyValueEditor, RetentionPolicyInput, SecretInput, type KeyValue } from '../inputs/index.js'
 import { useWatchSend } from '../core/focus-after-send.js'
+import { UserForm } from '../users/index.js'
 import { LoginForm, useLoginForm } from '../auth/index.js'
 import { SchemaForm, serverSubmit, useAppForm, type Schema } from './index.js'
 
@@ -136,6 +137,40 @@ it('keeps the hint of a radio group at the group while nothing is wrong', () => 
   expect(screen.getByRole('radio', { name: 'Push' })).not.toHaveAttribute('aria-describedby')
 })
 
+it.each([
+  ['has no options', [], false],
+  ['has every option disabled', options.map((o) => ({ ...o, disabled: true })), false],
+  ['is disabled', options, true],
+])('keeps the message at a radio group that %s', (_, choices, disabled) => {
+  render(<Field label="Plan" error="Choose one">{(p) => <RadioGroup {...p} options={choices} disabled={disabled} value={undefined} onValueChange={() => {}} />}</Field>)
+  expect(screen.getByRole('radiogroup')).toHaveAccessibleDescription('Choose one')
+})
+
+it('says at the empty role group of a new user that a role is missing', async () => {
+  const fetch = vi.fn((url: RequestInfo | URL) => {
+    const me = { authenticated: true, limited: false, user: { id: 'u', username: 'root' }, roles: [], permissions: [], providers: [], csrf_token: 'x' }
+    const body = String(url).endsWith('/access') ? { roles: [], permissions: [] } : String(url).endsWith('/auth/me') ? me : {}
+    return Promise.resolve(new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } }))
+  })
+  const user = userEvent.setup()
+  render(
+    <QueryClientProvider client={createQueryClient()}>
+      <ApiProvider client={createClient({ fetch })}>
+        <AuthProvider>
+          <UserForm onClose={() => {}} />
+        </AuthProvider>
+      </ApiProvider>
+    </QueryClientProvider>,
+  )
+  await user.type(await screen.findByLabelText(/^Username/), 'ada')
+  await user.type(screen.getByLabelText(/^Password/), 'a long enough password')
+  await user.click(screen.getByRole('button', { name: 'Create user' }))
+  await frames()
+  const group = screen.getByRole('radiogroup', { name: 'Role' })
+  expect(group).toHaveFocus()
+  expect(group).toHaveAccessibleDescription('Choose a role')
+})
+
 /** A form of an application: every send is refused. */
 function Refused({ children }: { children: React.ReactNode }) {
   const watch = useWatchSend()
@@ -195,6 +230,12 @@ describe('a SchemaForm that a send refused', () => {
   ])('announces the message of a list that is %s', (_, disabled) => {
     render(schemaForm({ steps: [{}] }, { steps: 'Too many' }, disabled))
     expect(screen.getByRole('alert')).toHaveTextContent('Too many')
+  })
+
+  it('announces the message of a list inside an object that is read only', () => {
+    const locked: Schema = { type: 'object', properties: { job: { type: 'object', title: 'Job', readOnly: true, properties: { steps: schema.properties!.steps! } } } }
+    render(<SchemaForm schema={locked} value={{ job: { steps: [] } }} errors={{ 'job.steps': 'Add one' }} onChange={() => {}} />)
+    expect(screen.getByRole('alert')).toHaveTextContent('Add one')
   })
 })
 
