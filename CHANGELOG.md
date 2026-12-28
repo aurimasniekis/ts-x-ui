@@ -5,6 +5,8 @@ below 1.0, a minor version can break things; such changes are marked.
 
 ## Unreleased
 
+## 0.5.0 (2026-12-28)
+
 ### Breaking
 
 - **Call `holdIncomplete(form)` before you send from a form of your own** with a
