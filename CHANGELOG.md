@@ -13,6 +13,9 @@ below 1.0, a minor version can break things; such changes are marked.
 
 ### Fixed
 
+- Date, time and number fields no longer report `undefined` while they are only
+  partly filled: `onValueChange` comes when the field is whole or empty, and the
+  value stays until then.
 - A date, time or number field that is only partly filled is no longer sent as
   empty, which removed the stored value without a word. `FormRoot`,
   `SectionForm` and the library's forms send nothing until it is complete or

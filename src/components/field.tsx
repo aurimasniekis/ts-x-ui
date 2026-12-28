@@ -42,7 +42,8 @@ export function Field(given: FieldProps) {
   const error = problem ?? other
   const part = useParts<FieldPart, { invalid: boolean }>('Field', custom, { invalid: !!error }, { orientation })
   const describedBy = error ? `${id}-err` : hint ? `${id}-hint` : undefined
-  const control: FieldControlProps = { id, 'aria-invalid': error ? true : undefined, 'aria-describedby': describedBy, required }
+  // An unfinished input marks itself: the other controls of the field are not wrong.
+  const control: FieldControlProps = { id, 'aria-invalid': other ? true : undefined, 'aria-describedby': describedBy, required }
   const horizontal = orientation === 'horizontal'
   const name = part(
     'label',

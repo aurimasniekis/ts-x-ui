@@ -4,6 +4,7 @@ import { Check, ChevronRight } from 'lucide-react'
 import { cn } from '../core/cn.js'
 import { rememberContextOrigin } from '../core/return-focus.js'
 import { usePortalContainer } from '../theme/context.js'
+import { Apart } from './incomplete-field.js'
 import { useThemeClasses } from '../theme/parts.js'
 import { KbdCombo } from './kbd.js'
 
@@ -30,9 +31,11 @@ export function DropdownMenuContent({ className, sideOffset = 6, align = 'start'
   const container = usePortalContainer()
   const themed = useThemeClasses('Menu')
   return (
-    <M.Portal container={container}>
-      <M.Content sideOffset={sideOffset} align={align} collisionPadding={8} className={cn(surface, 'max-h-(--radix-dropdown-menu-content-available-height) origin-(--radix-dropdown-menu-content-transform-origin)', themed, className)} {...props} />
-    </M.Portal>
+    <Apart>
+      <M.Portal container={container}>
+        <M.Content sideOffset={sideOffset} align={align} collisionPadding={8} className={cn(surface, 'max-h-(--radix-dropdown-menu-content-available-height) origin-(--radix-dropdown-menu-content-transform-origin)', themed, className)} {...props} />
+      </M.Portal>
+    </Apart>
   )
 }
 
@@ -88,9 +91,11 @@ export function DropdownMenuSubTrigger({ className, children, ...props }: React.
 export function DropdownMenuSubContent({ className, ...props }: React.ComponentProps<typeof M.SubContent>) {
   const container = usePortalContainer()
   return (
-    <M.Portal container={container}>
-      <M.SubContent sideOffset={4} collisionPadding={8} className={cn(surface, className)} {...props} />
-    </M.Portal>
+    <Apart>
+      <M.Portal container={container}>
+        <M.SubContent sideOffset={4} collisionPadding={8} className={cn(surface, className)} {...props} />
+      </M.Portal>
+    </Apart>
   )
 }
 
@@ -121,9 +126,11 @@ export const DropdownMenu = Object.assign((props: React.ComponentProps<typeof M.
 export function ContextMenuContent({ className, ...props }: React.ComponentProps<typeof C.Content>) {
   const container = usePortalContainer()
   return (
-    <C.Portal container={container}>
-      <C.Content collisionPadding={8} className={cn(surface, className)} {...props} />
-    </C.Portal>
+    <Apart>
+      <C.Portal container={container}>
+        <C.Content collisionPadding={8} className={cn(surface, className)} {...props} />
+      </C.Portal>
+    </Apart>
   )
 }
 

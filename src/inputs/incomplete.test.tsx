@@ -4,6 +4,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { ApiProvider, createClient, createQueryClient } from '../api/index.js'
+import { Dialog, DialogContent } from '../components/dialog.js'
 import { Field } from '../components/field.js'
 import { Input, NumberInput } from '../components/input.js'
 import { holdIncomplete } from '../core/incomplete.js'
@@ -13,7 +14,7 @@ import { AccessProvider } from '../permissions/index.js'
 import { SectionForm, SettingsTextField, useSettings } from '../settings/index.js'
 import { CleanupDialog } from '../storage/cleanup.js'
 import { WebhookDialog } from '../webhooks/index.js'
-import { DateInput, DateRangeInput, DateTimeInput } from './index.js'
+import { DateInput, DateRangeInput, DateTimeInput, type DateRange } from './index.js'
 
 const field = (label: string | RegExp) => screen.getByLabelText<HTMLInputElement>(label, { selector: 'input' })
 
@@ -314,5 +315,175 @@ describe('outside a form of the library', () => {
     partly(field('Off'), true)
     partly(field('Kept'), true)
     expect(holdIncomplete(screen.getByRole('form'))).toBe(false)
+  })
+})
+
+describe('what a message must not move', () => {
+  it.each([
+    ['with a button that does not send', <button key="b" type="button">Other</button>],
+    ['with a button of another form', <button key="b" type="submit" form="none">Other</button>],
+  ])('waits until a press is over, %s', async (_, button) => {
+    const user = userEvent.setup()
+    render(
+      <>
+        <DateInput aria-label="Day" value={undefined} onValueChange={() => {}} />
+        {button}
+      </>,
+    )
+    field('Day').focus()
+    partly(field('Day'), true)
+    const other = screen.getByRole('button', { name: 'Other' })
+    await user.pointer({ keys: '[MouseLeft>]', target: other })
+    await act(() => new Promise((done) => setTimeout(done, 5)))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    await user.pointer({ keys: '[/MouseLeft]', target: other })
+    expect(await screen.findByRole('alert')).toHaveTextContent('Complete the date, or clear it')
+  })
+
+  it('leaves it to the send where a button outside the form sends it', async () => {
+    const user = userEvent.setup()
+    render(
+      <>
+        <form id="away">
+          <DateInput aria-label="Day" value={undefined} onValueChange={() => {}} />
+        </form>
+        <button type="submit" form="away">
+          Save
+        </button>
+      </>,
+    )
+    field('Day').focus()
+    partly(field('Day'), true)
+    await user.tab()
+    await act(() => new Promise((done) => setTimeout(done, 5)))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+})
+
+describe('a field with several controls', () => {
+  it('marks and focuses the unfinished one, also the second time', async () => {
+    const user = userEvent.setup()
+    render(
+      <form
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault()
+          holdIncomplete(e.currentTarget)
+        }}
+      >
+        <Field label="Period">{(p) => <DateRangeInput {...p} value={{ from: '2030-01-01', to: '2030-01-31' }} onValueChange={() => {}} />}</Field>
+        <button>Save</button>
+      </form>,
+    )
+    partly(field('To'), true)
+    for (let i = 0; i < 2; i++) {
+      await user.click(save())
+      await waitFor(() => expect(field('To')).toHaveFocus())
+      expect(field(/Period|From/)).not.toHaveAttribute('aria-invalid')
+      expect(field('To')).toHaveAttribute('aria-invalid', 'true')
+    }
+  })
+})
+
+describe('a dialog inside a field', () => {
+  it('says it in the dialog', async () => {
+    const user = userEvent.setup()
+    render(
+      <Field label="Around">
+        <div>
+          <Dialog open>
+            <DialogContent title="Pick">
+              <DateInput aria-label="Day" value={undefined} onValueChange={() => {}} />
+            </DialogContent>
+          </Dialog>
+        </div>
+      </Field>,
+    )
+    field('Day').focus()
+    partly(field('Day'), true)
+    await user.keyboard('{Enter}')
+    expect(screen.getByRole('dialog')).toContainElement(screen.getByRole('alert'))
+    expect(field('Day')).toHaveAccessibleDescription('Complete the date, or clear it')
+  })
+})
+
+describe('the value while a field is partly filled', () => {
+  function Range({ seen }: { seen: (v: DateRange) => void }) {
+    const [value, setValue] = React.useState<DateRange>({ from: '2030-01-01', to: '2030-01-31' })
+    const [shown, setShown] = React.useState(true)
+    const change = (v: DateRange) => {
+      seen(v)
+      setValue(v)
+    }
+    return (
+      <>
+        {shown && <DateRangeInput value={value} onValueChange={change} />}
+        <button type="button" onClick={() => setShown((s) => !s)}>
+          Toggle
+        </button>
+        <button type="button" onClick={() => setValue({ from: '2031-05-05', to: undefined })}>
+          Outside
+        </button>
+      </>
+    )
+  }
+
+  it('stays the last whole one, also when the field goes away', async () => {
+    const user = userEvent.setup()
+    const seen = vi.fn()
+    render(<Range seen={seen} />)
+    halfEmpty(field('From'))
+    expect(seen).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Toggle' }))
+    await user.click(screen.getByRole('button', { name: 'Toggle' }))
+    expect(field('From')).toHaveValue('2030-01-01')
+  })
+
+  it('goes when the last part is taken away, which only a key tells', () => {
+    const seen = vi.fn()
+    render(<Range seen={seen} />)
+    halfEmpty(field('From'))
+    partly(field('From'), false)
+    fireEvent.keyUp(field('From'), { key: 'Backspace' })
+    expect(seen).toHaveBeenCalledExactlyOnceWith({ from: undefined, to: '2030-01-31' })
+  })
+
+  it('gives way to another one from outside', async () => {
+    const user = userEvent.setup()
+    render(<Range seen={() => {}} />)
+    halfEmpty(field('From'))
+    await user.click(screen.getByRole('button', { name: 'Outside' }))
+    expect(field('From')).toHaveValue('2031-05-05')
+  })
+
+  it('keeps a number while only a sign is typed', () => {
+    const seen = vi.fn()
+    render(<NumberInput aria-label="Size" value={5} onValueChange={seen} />)
+    fireEvent.change(field('Size'), { target: { value: '-' } })
+    expect(seen).not.toHaveBeenCalled()
+    expect(field('Size')).toHaveValue('-')
+    fireEvent.change(field('Size'), { target: { value: '' } })
+    expect(seen).toHaveBeenCalledExactlyOnceWith(undefined)
+  })
+
+  it('is shown again by Discard', async () => {
+    const user = userEvent.setup()
+    function Discarded() {
+      const form = useAppForm({ defaultValues: { name: 'a', day: '2030-01-15' } })
+      return (
+        <form.AppForm>
+          <form.FormRoot>
+            <form.AppField name="name">{(f) => <f.TextField label="Name" />}</form.AppField>
+            <form.AppField name="day">{(f) => <f.DateField label="Day" />}</form.AppField>
+            <form.ResetButton />
+          </form.FormRoot>
+        </form.AppForm>
+      )
+    }
+    render(<Discarded />)
+    await user.type(screen.getByLabelText('Name'), 'b')
+    halfEmpty(field('Day'))
+    await user.click(screen.getByRole('button', { name: 'Discard' }))
+    expect(field('Day')).toHaveValue('2030-01-15')
   })
 })

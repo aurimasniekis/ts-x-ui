@@ -4,7 +4,7 @@ import { cn } from '../core/cn.js'
 import { composeRefs } from '../core/compose.js'
 import { useComponentProps, useThemeClasses } from '../theme/parts.js'
 import { IconButton } from './button.js'
-import { useIncomplete } from './incomplete-field.js'
+import { useIncomplete, useRestore } from './incomplete-field.js'
 
 /** The look every field shares. */
 export const inputClass = cn(
@@ -99,18 +99,25 @@ export interface NumberInputProps extends Omit<InputProps, 'type' | 'value' | 'o
 }
 
 /** NumberInput keeps a number, not text: an empty field is undefined. */
-export function NumberInput({ value, onValueChange, integer, unit, step, ...props }: NumberInputProps) {
-  const [text, setText] = React.useState(value === undefined ? '' : String(value))
+export function NumberInput({ value, onValueChange, integer, unit, step, ref, ...props }: NumberInputProps) {
+  const written = value === undefined ? '' : String(value)
+  const [text, setText] = React.useState(written)
+  const [seen, setSeen] = React.useState(value)
+  const changed = !Object.is(value, seen)
+  if (changed) setSeen(value)
+  // A sign or a point alone is no number yet: the value stays the last one.
+  const unfinished = text !== '' && !Number.isFinite(Number(text))
   // Follow a value that was changed from outside, but leave "1." alone while typing.
-  if (value !== undefined ? Number(text) !== value || text === '' : text !== '' && Number.isFinite(Number(text))) setText(value === undefined ? '' : String(value))
+  if (unfinished ? changed : value !== undefined ? Number(text) !== value || text === '' : text !== '') setText(written)
+  const restore = useRestore(ref, () => setText(written))
   return (
     <Input
       {...props}
+      ref={restore.ref}
       type="text"
       inputMode={integer ? 'numeric' : 'decimal'}
       data-step={step}
-      // A sign or a point alone is no number yet.
-      data-incomplete={text !== '' && !Number.isFinite(Number(text)) ? 'Complete the number, or clear it' : undefined}
+      data-incomplete={unfinished ? 'Complete the number, or clear it' : undefined}
       value={text}
       trailing={unit ? <span className="pr-1.5">{unit}</span> : props.trailing}
       onChange={(e) => {
@@ -118,7 +125,8 @@ export function NumberInput({ value, onValueChange, integer, unit, step, ...prop
         if (!(integer ? /^-?\d*$/ : /^-?\d*\.?\d*$/).test(t)) return
         setText(t)
         const n = Number(t)
-        onValueChange(t === '' || t === '-' || t === '.' || !Number.isFinite(n) ? undefined : n)
+        if (t === '') onValueChange(undefined)
+        else if (Number.isFinite(n)) onValueChange(n)
       }}
     />
   )

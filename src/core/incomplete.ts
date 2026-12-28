@@ -14,6 +14,17 @@ const messages: Record<string, string> = {
   number: 'Complete the number, or clear it',
 }
 
+/** Sent to an input to show its value again, in place of what was partly typed. */
+export const RESTORE = 'tsxui:restore'
+
+/** Does for partly filled fields what a discard does for the others, also where the value stays as it was. */
+export function restoreIncomplete(container: HTMLElement) {
+  for (const input of container.querySelectorAll('input')) input.dispatchEvent(new Event(RESTORE))
+}
+
+/** A date or time field with a part missing. */
+export const partly = (input: HTMLInputElement) => !input.value && input.validity.badInput
+
 /** What is unfinished about an input; undefined when it is complete or empty. */
 export function incompleteText(input: HTMLInputElement): string | undefined {
   // Not what is disabled or read-only: nobody could finish it.

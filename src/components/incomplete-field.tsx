@@ -1,6 +1,6 @@
 import * as React from 'react'
 import { composeRefs } from '../core/compose.js'
-import { HELD, incompleteText } from '../core/incomplete.js'
+import { HELD, incompleteText, RESTORE } from '../core/incomplete.js'
 
 /** Where the inputs inside a field, or inside a group of them, send what is unfinished about them. */
 export interface Problems {
@@ -9,6 +9,11 @@ export interface Problems {
   report: (key: string, message: string | undefined) => void
 }
 export const ProblemContext = React.createContext<Problems | undefined>(undefined)
+
+/** Around what is shown in a portal: its inputs belong to no field outside it. */
+export function Apart({ children }: { children: React.ReactNode }) {
+  return <ProblemContext value={undefined}>{children}</ProblemContext>
+}
 
 /** useProblems collects for one such place; give `problems` to the ProblemContext. */
 export function useProblems(errorId: string): { problem: string | undefined; problems: Problems } {
@@ -23,8 +28,54 @@ export function useProblems(errorId: string): { problem: string | undefined; pro
   return { problem: Object.values(all)[0], problems: React.useMemo(() => ({ errorId, report }), [errorId, report]) }
 }
 
-/** Whether something can be pressed that sends the form, and would move away under a message that appears. */
-const canBeSent = (form: HTMLFormElement | null) => !!form?.querySelector(':is(button:not([type]), button[type=submit], input[type=submit]):not(:disabled)')
+/** Whether something can be pressed that sends the form. A button outside it with `form` counts too. */
+const canBeSent = (form: HTMLFormElement | null) => [...(form?.elements ?? [])].some((el) => el.matches(':is(button:not([type]), button[type=submit], input[type=submit]):not(:disabled)'))
+
+interface Press {
+  down: boolean
+  waiting: (() => void)[]
+}
+const presses = new WeakMap<Document, Press>()
+function pressIn(doc: Document): Press {
+  const known = presses.get(doc)
+  if (known) return known
+  const press: Press = { down: false, waiting: [] }
+  presses.set(doc, press)
+  doc.addEventListener('pointerdown', () => (press.down = true), true)
+  const up = () => {
+    press.down = false
+    for (const run of press.waiting.splice(0)) setTimeout(run)
+  }
+  for (const type of ['pointerup', 'pointercancel', 'contextmenu']) doc.addEventListener(type, up, true)
+  return press
+}
+
+/**
+ * Runs when no pointer is down and the click of a press has happened: a message
+ * that appears earlier moves what is pressed, and the click is lost. A tap takes
+ * the focus after the finger is lifted, so this always waits a turn.
+ */
+function afterPress(doc: Document, run: () => void) {
+  const press = pressIn(doc)
+  if (press.down) press.waiting.push(run)
+  else setTimeout(run)
+}
+
+/** useRestore calls `restore` when a discard asks the input to show its value again. */
+export function useRestore(ref: React.Ref<HTMLInputElement> | undefined, restore: () => void): { inner: React.RefObject<HTMLInputElement | null>; ref: React.RefCallback<HTMLInputElement> } {
+  const inner = React.useRef<HTMLInputElement>(null)
+  const latest = React.useRef(restore)
+  React.useLayoutEffect(() => {
+    latest.current = restore
+  })
+  React.useEffect(() => {
+    const el = inner.current
+    const run = () => latest.current()
+    el?.addEventListener(RESTORE, run)
+    return () => el?.removeEventListener(RESTORE, run)
+  }, [])
+  return { inner, ref: React.useMemo(() => composeRefs(inner, ref), [ref]) }
+}
 
 type Given = React.ComponentProps<'input'> & { 'data-incomplete'?: string | undefined }
 
@@ -58,6 +109,8 @@ export function useIncomplete({ ref, onBlur, onInput, onKeyDown, onKeyUp, 'data-
   React.useEffect(() => {
     const el = inner.current
     if (!el) return
+    // Before the first press, or it would not be known.
+    pressIn(el.ownerDocument)
     const held = (e: Event) => {
       e.preventDefault()
       setSaid(incompleteText(el))
@@ -93,8 +146,13 @@ export function useIncomplete({ ref, onBlur, onInput, onKeyDown, onKeyUp, 'data-
         onInput?.(e)
       },
       onBlur: (e: React.FocusEvent<HTMLInputElement>) => {
-        if (canBeSent(e.target.form)) look()
-        else say()
+        const el = e.target
+        afterPress(el.ownerDocument, () => {
+          // Back in the field: nothing appears while somebody types.
+          if ((el.getRootNode() as Document | ShadowRoot).activeElement === el) return
+          // Where something can send, the message waits for that, as other errors do.
+          setSaid((was) => (was || !canBeSent(el.form) ? incompleteText(el) : undefined))
+        })
         onBlur?.(e)
       },
     },

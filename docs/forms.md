@@ -236,8 +236,9 @@ of your own gets the zone as the argument of `range`.
 ## Partly filled fields
 
 A date or time with a part missing has no value, and neither has a number that is
-only `-` or `.`, or an unreadable duration. The input reports `undefined`, as
-for an empty field, so sending the form would remove what was stored.
+only `-` or `.`. The input does not report that: the value stays the last whole
+one until the field is complete or empty. An unreadable duration is reported as
+`undefined` with the reason, so sending it would remove what was stored.
 
 `FormRoot`, `SectionForm` and the library's own forms therefore send nothing
 while a field is like that, by the submit button or by Enter. The field says
@@ -265,10 +266,29 @@ the focus and returns `true` when nothing may be sent. Call it also before
 `<form>` without `noValidate` is refused by the browser itself, with its own
 words.
 
+**Steps, tabs and hidden fields.** Only fields that are on the page are asked. A
+field that goes away before the send, in a tab, a step or a popover, leaves the
+last whole value behind: what was partly typed is lost, and an unreadable
+duration is sent as none. A field that stays but is hidden holds the form with
+nothing to see. So check a part before you leave or hide it:
+
+```tsx
+<Button onClick={() => { if (!holdIncomplete(stepRef.current!)) setStep(step + 1) }}>
+  Next
+</Button>
+```
+
+For tabs, do the same in `onValueChange` of controlled `Tabs`. To check the whole
+form at the end, keep its fields shown, or check each step as it is left.
+
 **Without a send**, as when every change is saved or filters a list at once,
-there is nothing to hold back: `onValueChange(undefined)` comes as soon as a
-part is missing, and the input says so when it is left. Where that is too early,
-save with a button and `holdIncomplete`.
+there is nothing to hold back. The value stays as it was while a field is partly
+filled, and the input says why when it is left.
+
+A message that comes from leaving a field waits until a press is over, so the
+button being pressed does not move. An input in a `Dialog`, `Drawer`, `Popover`,
+`HoverCard` or menu reports there, not to a `Field` around it. A portal of your
+own should not hold inputs of an outer `Field`.
 
 ## Uploads
 

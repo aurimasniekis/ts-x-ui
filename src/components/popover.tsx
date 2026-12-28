@@ -2,6 +2,7 @@ import * as React from 'react'
 import { HoverCard as H, Popover as P } from 'radix-ui'
 import { cn } from '../core/cn.js'
 import { usePortalContainer } from '../theme/context.js'
+import { Apart } from './incomplete-field.js'
 import { useThemeClasses } from '../theme/parts.js'
 
 export const PopoverTrigger = P.Trigger
@@ -16,9 +17,11 @@ export function PopoverContent({ className, align = 'start', sideOffset = 6, ...
   const container = usePortalContainer()
   const themed = useThemeClasses('Popover')
   return (
-    <P.Portal container={container}>
-      <P.Content align={align} sideOffset={sideOffset} collisionPadding={8} className={cn(surface, 'origin-(--radix-popover-content-transform-origin)', themed, className)} {...props} />
-    </P.Portal>
+    <Apart>
+      <P.Portal container={container}>
+        <P.Content align={align} sideOffset={sideOffset} collisionPadding={8} className={cn(surface, 'origin-(--radix-popover-content-transform-origin)', themed, className)} {...props} />
+      </P.Portal>
+    </Apart>
   )
 }
 
@@ -29,9 +32,11 @@ export const HoverCardTrigger = H.Trigger
 export function HoverCardContent({ className, align = 'start', sideOffset = 6, ...props }: React.ComponentProps<typeof H.Content>) {
   const container = usePortalContainer()
   return (
-    <H.Portal container={container}>
-      <H.Content align={align} sideOffset={sideOffset} collisionPadding={8} className={cn(surface, className)} {...props} />
-    </H.Portal>
+    <Apart>
+      <H.Portal container={container}>
+        <H.Content align={align} sideOffset={sideOffset} collisionPadding={8} className={cn(surface, className)} {...props} />
+      </H.Portal>
+    </Apart>
   )
 }
 

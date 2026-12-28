@@ -133,3 +133,89 @@ test('a form of the application holds back with holdIncomplete', async ({ page }
   await page.getByRole('button', { name: 'Send' }).click()
   await expect(page.getByLabel('Sent')).toHaveText('1')
 })
+
+// Where the message or the field itself was in the way.
+
+const places = async (page: Page) => {
+  await page.goto('/screens/incomplete-places')
+}
+/** Takes the first part of a filled date away. */
+async function breakDay(page: Page, label: string) {
+  const day = page.getByLabel(label, { exact: true })
+  await day.focus()
+  await page.keyboard.press('Backspace')
+  expect(await day.evaluate((el: HTMLInputElement) => el.validity.badInput)).toBe(true)
+  return day
+}
+
+for (const [label, button] of [
+  ['Alone day', 'Count'],
+  ['Away day', 'Send away'],
+] as const) {
+  test(`the message of ${label} does not take a click on "${button}" away`, async ({ page }) => {
+    await places(page)
+    await breakDay(page, label)
+    await page.getByRole('button', { name: button }).click()
+    await expect(page.getByLabel('Clicks')).toHaveText('1')
+  })
+}
+
+test('nothing moves while a button is held, also when the press ends elsewhere', async ({ page }) => {
+  await places(page)
+  const day = await breakDay(page, 'Alone day')
+  const count = page.getByRole('button', { name: 'Count' })
+  const before = (await count.boundingBox())!
+  await page.mouse.move(before.x + before.width / 2, before.y + before.height / 2)
+  await page.mouse.down()
+  // Longer than the turn the message waits for.
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+  expect(await count.boundingBox()).toEqual(before)
+  await page.mouse.move(400, 10)
+  expect(await count.boundingBox()).toEqual(before)
+  await page.mouse.up()
+  await expect(day).toHaveAccessibleDescription('Complete the date, or clear it')
+  await expect(page.getByLabel('Clicks')).toHaveText('0')
+})
+
+test.describe('with a finger', () => {
+  test.use({ hasTouch: true })
+
+  test('the message does not take a tap away', async ({ page }) => {
+    await places(page)
+    const day = await breakDay(page, 'Alone day')
+    await page.getByRole('button', { name: 'Count' }).tap()
+    await expect(page.getByLabel('Clicks')).toHaveText('1')
+    // A tap moves the focus to a button only in some engines; without that there is nothing to say yet.
+    await day.blur()
+    await expect(day).toHaveAccessibleDescription('Complete the date, or clear it')
+  })
+})
+
+test('the focus goes to the unfinished day of a field with two, also at the second send', async ({ page }) => {
+  await places(page)
+  const to = await breakDay(page, 'To')
+  const send = page.getByRole('button', { name: 'Check period' })
+  for (let i = 0; i < 2; i++) {
+    await send.click()
+    await expect(to).toBeFocused()
+    await expect(to).toHaveAttribute('aria-invalid', 'true')
+    await expect(page.getByRole('form', { name: 'Range' }).locator('input').first()).not.toHaveAttribute('aria-invalid')
+  }
+})
+
+test('an input in a dialog inside a field says it in the dialog', async ({ page }) => {
+  await places(page)
+  await page.getByRole('button', { name: 'Pick' }).click()
+  const picked = await breakDay(page, 'Picked')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('dialog').getByRole('alert')).toHaveText('Complete the date, or clear it')
+  await expect(picked).toHaveAccessibleDescription('Complete the date, or clear it')
+})
+
+test('a field that goes away before the send keeps the stored value', async ({ page }) => {
+  await places(page)
+  await breakDay(page, 'Tabbed day')
+  await page.getByRole('tab', { name: 'What' }).click()
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByLabel('Sent')).toHaveText('{"name":"Review","day":"2030-01-15"}')
+})
