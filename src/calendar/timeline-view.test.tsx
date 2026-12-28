@@ -1,6 +1,8 @@
 import { act, createEvent, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import * as React from 'react'
+import { hydrateRoot } from 'react-dom/client'
+import { renderToString } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { NavigationProvider, type NavigationAdapter } from '../navigation/adapter.js'
 import { createTheme, ThemeProvider } from '../theme/index.js'
@@ -65,6 +67,29 @@ describe('what is drawn', () => {
     expect(within(shown[1]!).getByRole('group')).toHaveAccessibleName('Room 2, 24 events')
     expect(within(shown[1]!).getAllByRole('button').length).toBeLessThan(13)
     expect(region()).toHaveAccessibleDescription(/^120 rows, times in UTC/)
+  })
+  it('draws each event once as it opens, where it starts', () => {
+    const renderEvent = vi.fn((_: unknown, own: React.ReactNode) => own)
+    view({ renderEvent, rows: many, events: crowd, showTime: new Date(START + 20 * HOUR) })
+    expect(has('1 at 20')).toBe(true)
+    expect(renderEvent).toHaveBeenCalledTimes(screen.getAllByRole('button').length)
+  })
+  it('has its rows on the server, and hydrates them', async () => {
+    const failed = vi.fn()
+    const page = <TimelineView label="Rooms" timeZone="UTC" rows={rows} events={some} range={range} />
+    const host = document.body.appendChild(document.createElement('div'))
+    let root: ReturnType<typeof hydrateRoot> | undefined
+    // Removed also after a failure: the other tests look at the whole page.
+    try {
+      host.innerHTML = renderToString(page)
+      expect(within(host).getByRole('button', { name: /^a at 1,/ })).toBeInTheDocument()
+      root = await act(async () => hydrateRoot(host, page, { onRecoverableError: failed }))
+      expect(within(host).getByRole('button', { name: /^a at 1,/ })).toBeInTheDocument()
+      expect(failed).not.toHaveBeenCalled()
+    } finally {
+      act(() => root?.unmount())
+      host.remove()
+    }
   })
   it('follows the scroll', () => {
     view({ rows: many, events: crowd })

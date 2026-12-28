@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { itemsOf, prefsOf, timelineLabel, type CalendarEvent } from './model.js'
+import { itemsOf, prefsOf, timelineLabel, timelineTimes, zoneStands, type CalendarEvent } from './model.js'
 import { inView, MARGIN, MIN_HOUR_WIDTH, onAt, placeRow, placeRows, rowItems, rowsInView, rowTops, severalDays, tickStep, timelineDays, timelineTicks, type TimelineEvent, type TimeRange } from './timeline.js'
 import { dayStart } from './time.js'
 
@@ -455,5 +455,38 @@ describe('the label', () => {
 
   it('says an all-day event as the calendar does', () => {
     expect(label('2026-01-06', '2026-01-08', { allDay: true })).toBe('Run, Tue 6 Jan to Wed 7 Jan')
+  })
+})
+
+describe('the times of many events', () => {
+  // Changes of the clocks by an hour and by half of one, a skipped day, and zones without any.
+  it.each([
+    ['Europe/Vilnius', '2026-03-29'],
+    ['Europe/Vilnius', '2026-10-25'],
+    ['Australia/Lord_Howe', '2026-04-05'],
+    ['America/Santiago', '2026-04-05'],
+    ['America/Havana', '2026-11-01'],
+    ['Africa/Casablanca', '2026-02-15'],
+    ['Pacific/Apia', '2011-12-30'],
+    ['Asia/Kathmandu', '2026-01-01'],
+    ['UTC', '2026-12-31'],
+  ])('are the same with what is kept for their days as without: %s around %s', (tz, date) => {
+    const p = prefsOf({ timeZone: tz })
+    const middle = Date.parse(`${date}T00:00:00Z`)
+    const events = Array.from({ length: 24 * 8 * 2 }, (_, n) => {
+      const start = middle + (n / 2 - 96) * HOUR
+      return { id: `${n}`, title: 'Run', start, end: start + [0, 0.5, 1, 26][n % 4]! * HOUR }
+    })
+    const kept = zoneStands(tz)
+    // Nothing kept is how each time was worked out before.
+    for (const item of itemsOf(events, tz)) expect(timelineTimes(item, p, kept)).toEqual(timelineTimes(item, p, () => undefined))
+  })
+
+  it('takes no date apart for each of them', () => {
+    const p = prefsOf({ timeZone: VILNIUS })
+    const items = itemsOf(Array.from({ length: 200 }, (_, n) => ({ id: `${n}`, title: 'Run', start: at(n / 20), end: at(n / 20 + 0.5) })), VILNIUS)
+    const kept = zoneStands(VILNIUS)
+    // Four instants for each of its two days, with their offset and name.
+    expect(zoneReads(() => items.forEach((i) => timelineTimes(i, p, kept)))).toBeLessThanOrEqual(16)
   })
 })

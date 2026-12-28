@@ -1,6 +1,6 @@
 import type * as React from 'react'
 import { browserZone, validZone, zoneFormat as fmt, zoneLabel } from '../core/time-zone.js'
-import { repeated } from '../core/zoned.js'
+import { keyOfUTC, offset, repeated } from '../core/zoned.js'
 import { addDays, DAY_MINUTES, dayStart, daysBetween, keyAt, parseHHMM, parseKey, weekday, type DateKey, type WeekStart } from './time.js'
 
 /** CalendarEvent is what the views draw. */
@@ -167,20 +167,49 @@ export function eventLabel(i: Item, p: Prefs, startFirst = false): string {
 
 const labelOf = (e: CalendarEvent, title: string, when: string | false, day?: string) => [title, when, e.location, day, e.calendar, e.status && e.status !== 'confirmed' ? e.status : ''].filter(Boolean).join(', ')
 
+/** How a zone's clocks stand while they do not change. */
+export type Stand = { offset: number; label: string } | undefined
+
+/**
+ * zoneStands says for an instant how the clocks of a zone stand, where they do
+ * not change from the UTC day before it until the one after. Then no time there
+ * is shown twice. Asking the browser is slow and many events share their days,
+ * so keep the result for as long as the zone is the same.
+ */
+export function zoneStands(tz: string): (t: number) => Stand {
+  const days = new Map<number, Stand>()
+  return (t) => {
+    const day = Math.floor(t / DAY_MS)
+    if (days.has(day)) return days.get(day)
+    // At both ends of this day, and a day before and after them.
+    const stands = [-1, 0, 1, 2].map((n) => ({ offset: offset((day + n) * DAY_MS, tz), label: zoneLabel((day + n) * DAY_MS, tz) }))
+    const one = stands.every((s) => s.offset === stands[0]!.offset && s.label === stands[0]!.label) ? stands[0] : undefined
+    days.set(day, one)
+    return one
+  }
+}
+
 /**
  * The times of an event on a timeline, where no column says the day and time
  * passes evenly: with the dates when it leaves its day, the years when it leaves
  * its year, and the zone names when the clocks change inside it or show one of
  * its times twice. An event of 24 hours or more always has its days.
+ * `standAt` is zoneStands of the zone, to share between events.
  */
-export function timelineTimes({ startAt, endAt }: Item, p: Prefs): { start: string; end?: string; /** Of an event that stays in it. */ day?: DateKey } {
+export function timelineTimes({ startAt, endAt }: Item, p: Prefs, standAt = zoneStands(p.timeZone)): { start: string; end?: string; /** Of an event that stays in it. */ day?: DateKey } {
   const tz = p.timeZone
+  const dayOf = (t: number) => {
+    const stand = standAt(t)
+    return stand ? keyOfUTC(t + stand.offset) : keyAt(t, tz)
+  }
+  const nameAt = (t: number) => standAt(t)?.label ?? zoneLabel(t, tz)
+  const twice = (t: number) => !standAt(t) && repeated(t, tz)
   // The last instant of the event: one that ends at midnight stays in its day.
-  const [first, last] = [keyAt(startAt, tz), keyAt(Math.max(startAt, endAt - 1), tz)]
+  const [first, last] = [dayOf(startAt), dayOf(Math.max(startAt, endAt - 1))]
   // One of 24 hours can stay in a day of 25: without dates it would read "00:00 – 00:00".
   const leaves = endAt - startAt >= DAY_MS || first !== last
-  const zones = zoneLabel(startAt, tz) !== zoneLabel(endAt, tz) || repeated(startAt, tz) || repeated(endAt, tz)
-  const at = (t: number) => [leaves && datedDay(keyAt(t, tz), first, last), clock(t, p), zones && zoneLabel(t, tz)].filter(Boolean).join(' ')
+  const zones = nameAt(startAt) !== nameAt(endAt) || twice(startAt) || twice(endAt)
+  const at = (t: number) => [leaves && datedDay(dayOf(t), first, last), clock(t, p), zones && nameAt(t)].filter(Boolean).join(' ')
   return { start: at(startAt), end: endAt > startAt ? at(endAt) : undefined, day: leaves ? undefined : first }
 }
 

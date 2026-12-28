@@ -7,7 +7,7 @@ import { useMediaQuery } from '../core/platform.js'
 import { composeRefs, useControlled, useEvent } from '../hooks/index.js'
 import { NavLink } from '../navigation/adapter.js'
 import { splitParts, useComponentProps, useParts, type Customizable, type PartRenderer } from '../theme/parts.js'
-import { DAY_MINUTES, rangeTitle, shortDate, timelineLabel, timelineTimes, zoneLabel, type CalendarOptions, type Item, type Prefs } from './model.js'
+import { DAY_MINUTES, rangeTitle, shortDate, timelineLabel, timelineTimes, zoneLabel, zoneStands, type CalendarOptions, type Item, type Prefs } from './model.js'
 import { eventClass, eventStyle, EventTitle, useNow, useNowOf, usePrefs } from './parts.js'
 import { HOUR_MS, inView, MIN_HOUR_WIDTH, onAt, placeRow, placeRows, rowItems, rowsInView, rowTops, severalDays, SLIVER, tickStep, timelineDays, timelineTicks, xOf, type PlacedEvent, type TimelineEvent, type TimelineRowLayout, type TimeRange } from './timeline.js'
 import { keyAt, MINUTE } from './time.js'
@@ -175,6 +175,8 @@ interface RowSize {
 
 const NONE: ReadonlySet<string> = new Set()
 const plain = (_: unknown, own: React.ReactNode) => own
+/** For useSyncExternalStore: what never changes. */
+const never = () => () => {}
 
 interface GridProps extends Omit<TimelineViewProps, keyof Customizable<never> | 'className' | 'style'> {
   part: PartRenderer<TimelineViewPart>
@@ -192,6 +194,11 @@ function Grid({ part, ref, maxHeight = '44rem', rows, events, range: given, rowH
   const tolerance = minutes > 0 ? minutes * MINUTE : 0
   const size = useMediaQuery('(pointer: coarse)') ? COARSE : FINE
   const { view, at, read } = useView(root)
+  // A view that is made in the browser draws no rows before it is measured and at its
+  // start, or it would draw them for a usual size and for the left edge first. The
+  // server cannot measure and draws them, and hydration has to draw the same.
+  const inBrowser = React.useSyncExternalStore(never, () => true, () => false)
+  const [rowsDue, setRowsDue] = React.useState(!inBrowser)
   const narrow = view.width < NARROW
   const width = xOf(to, range, hourWidth)
 
@@ -257,7 +264,7 @@ function Grid({ part, ref, maxHeight = '44rem', rows, events, range: given, rowH
   const stopAt = current && current.placed.lane < sizes[current.row]!.lanes ? current : firstStop(layouts, sizes, rowsInView(tops, see.top, see.height, 0), see)
   // Rows with the focus stay drawn while they are scrolled away.
   const away = [stopAt?.row ?? -1, headRow === undefined ? -1 : rows.findIndex((r) => r.id === headRow)].filter((i) => i >= 0 && (i < first || i >= end))
-  const drawn = [...new Set([...Array.from({ length: end - first }, (_, n) => first + n), ...away])].sort((a, b) => a - b)
+  const drawn = rowsDue ? [...new Set([...Array.from({ length: end - first }, (_, n) => first + n), ...away])].sort((a, b) => a - b) : []
 
   // ---- Scrolling ----
 
@@ -340,8 +347,8 @@ function Grid({ part, ref, maxHeight = '44rem', rows, events, range: given, rowH
     // Where the view opens depends on its width, as the heads do: not before that is measured.
     if (!el || !view.measured) return
     const old = shown.current
-    // A view that was never shown has no position yet: it opens when it is.
-    if (!old && !el.clientWidth) return
+    // A view that was never shown has no position yet: it opens when it is. It has its rows meanwhile.
+    if (!old && !el.clientWidth) return setRowsDue(true)
     // A new zoom can arrive before the new width is read, on which the heads depend: after that.
     // So can another range as a hidden view is shown, before its position is read.
     if (el.clientWidth && (el.clientWidth !== view.width || view.hidden)) return read()
@@ -417,6 +424,7 @@ function Grid({ part, ref, maxHeight = '44rem', rows, events, range: given, rowH
     const exact = keep === undefined && !followed && !same
     if (!theirs && (exact || Math.abs(el.scrollLeft - Math.max(0, left)) >= 1)) el.scrollLeft = Math.max(0, left)
     read()
+    setRowsDue(true)
     own.current = { left: at.current.left, content: el.scrollWidth }
     // The view's own way is no part of a gesture that goes on.
     hand.current.last = at.current
@@ -609,9 +617,10 @@ function Grid({ part, ref, maxHeight = '44rem', rows, events, range: given, rowH
   // Times are slow to write, and the label and the box of an event both say them.
   const timesOf = React.useMemo(() => {
     const made = new WeakMap<Item, ReturnType<typeof timelineTimes>>()
+    const standAt = zoneStands(prefs.timeZone)
     return (item: Item) => {
       let times = made.get(item)
-      if (!times) made.set(item, (times = timelineTimes(item, prefs)))
+      if (!times) made.set(item, (times = timelineTimes(item, prefs, standAt)))
       return times
     }
   }, [prefs])
