@@ -1,6 +1,6 @@
 import * as React from 'react'
-import { QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiProvider, createClient, createQueryClient, errorMessage, useAppMutation, useClient } from '../api/index.js'
@@ -11,6 +11,7 @@ import { FileDropzone, useFileUpload } from '../inputs/index.js'
 import { browserNavigation, NavigationProvider } from '../navigation/adapter.js'
 import { toast, Toaster } from '../notifications/index.js'
 import { SectionForm, SettingsTextField, useSettings } from '../settings/index.js'
+import { DataTable } from '../tables/index.js'
 import { AuthGuard, AuthProvider, SessionExpiredDialog, useAuth, type AuthProviderProps } from './index.js'
 
 const REFUSED = 'sign in or send an API token'
@@ -536,5 +537,42 @@ describe('an error that is passed on late', () => {
     await screen.findByRole('button', { name: 'Save' })
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+})
+
+/** A table that reloads when asked. */
+function Notes() {
+  const client = useClient()
+  const queries = useQueryClient()
+  const q = useQuery({ queryKey: ['notes'], queryFn: async () => (await client.request('/notes'), [{ id: 'a' }]), retry: false })
+  return (
+    <>
+      <button type="button" onClick={() => void queries.invalidateQueries({ queryKey: ['notes'] })}>
+        Reload
+      </button>
+      <DataTable label="Notes" columns={[{ id: 'id', header: 'Id', cell: (r: { id: string }) => r.id }]} rows={q.data} rowId={(r) => r.id} error={q.error} onRetry={() => q.refetch()} />
+    </>
+  )
+}
+
+describe('a reload that was refused because the session ended', () => {
+  it('shows no notice behind the sign-in dialog, and no toast after it', async () => {
+    const t = setup(<Notes />)
+    await screen.findByRole('cell', { name: 'a' })
+    t.s.end()
+    await t.user.click(screen.getByRole('button', { name: 'Reload' }))
+    await t.dialog()
+    await act(async () => {})
+    expect(screen.queryByText('These rows may be out of date.')).toBeNull()
+    await t.signIn()
+    expect(t.toasts()).toEqual([])
+  })
+
+  it('shows the notice when the dialog goes away without a sign-in', async () => {
+    const t = setup(<Notes />, { expiredDialog: null })
+    await screen.findByRole('cell', { name: 'a' })
+    t.s.answers.push([401, { code: 'unauthenticated', detail: REFUSED }])
+    await t.user.click(screen.getByRole('button', { name: 'Reload' }))
+    expect(await screen.findByText('These rows may be out of date.')).toBeInTheDocument()
   })
 })

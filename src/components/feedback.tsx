@@ -1,8 +1,8 @@
 import * as React from 'react'
-import { CircleCheck, CircleExclamationPoint, Info, RefreshCw, TriangleExclamationPoint } from 'lucide-react'
+import { CircleCheck, CircleExclamationPoint, Info, TriangleExclamationPoint } from 'lucide-react'
 import { cn } from '../core/cn.js'
 import { splitParts, useComponentProps, useParts, useThemeClasses, type Customizable } from '../theme/parts.js'
-import { Button } from './button.js'
+import { RetryButton } from './retry-button.js'
 
 /** Skeleton is a shimmering placeholder block; size it with classes. */
 export function Skeleton({ className, ...props }: React.ComponentProps<'div'>) {
@@ -68,7 +68,8 @@ export interface ErrorStateProps extends Omit<React.ComponentProps<'div'>, 'titl
   title?: React.ReactNode
   /** Messages of ApiError are shown; other errors are only called unexpected, since their text is for developers. */
   error?: unknown
-  onRetry?: () => void
+  /** Return the promise of the load to show that it runs. */
+  onRetry?: () => unknown
   retryLabel?: string
 }
 
@@ -91,10 +92,8 @@ export function ErrorState(given: ErrorStateProps) {
       ? part(
           'actions',
           'div',
-          { className: 'mt-5' },
-          <Button key="retry" onClick={onRetry}>
-            <RefreshCw aria-hidden="true" /> {retryLabel}
-          </Button>,
+          { className: 'mt-5 flex flex-col items-center gap-2' },
+          <RetryButton key="retry" onRetry={onRetry} label={retryLabel} />,
         )
       : null,
   )

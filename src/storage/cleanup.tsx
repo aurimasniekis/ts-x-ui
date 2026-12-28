@@ -72,13 +72,19 @@ function OpenCleanupDialog({ category, onClose, defaultDays = 90, title, descrip
             e.preventDefault()
             if (holdIncomplete(e.currentTarget)) return
             if (bad || run.isPending || preview.isPending) return
-            if (!found) return preview.mutate(days)
+            if (!found) {
+              // The error of the removal that failed goes with the new count.
+              run.reset()
+              return preview.mutate(days)
+            }
             if (found.count > 0 && confirmed)
               run.mutate(days, {
                 onSuccess: (r) => {
                   onCleaned?.(r)
                   onClose()
                 },
+                // Some of what was counted may be gone, so the count is wrong now.
+                onError: () => preview.reset(),
               })
           }}
         >

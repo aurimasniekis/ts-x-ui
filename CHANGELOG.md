@@ -9,10 +9,23 @@ below 1.0, a minor version can break things; such changes are marked.
 
 - `DataTable` said nothing when a reload failed while it showed rows. It now
   keeps them and shows a notice above them, with a retry button when there is
-  `onRetry`. The notice is the `error` part.
+  `onRetry`. **An application that already passes `error` gets this notice
+  too:** remove a message of your own for a failed reload, or there are two.
+  The notice is the `error` part, so `classNames.error`, its style and its
+  slot apply to it as well as to the large error. Give an `errorTitle` that is
+  also right above rows that are shown. No notice is shown while
+  `SessionExpiredDialog` asks to sign in again.
+- A failed next page of `loadMore` with `isFetchNextPageError`, as an infinite
+  query has it, is said beside "Load more", which tries again, and not by the
+  notice. `autoLoad` then waits; it asked for the page again without end.
+- When a retry works and takes the error, the notice or "Load more" away while
+  it has the focus, the focus goes to the table or the cards, not to the page.
+- "Try again" of `DataTable` and `ErrorState` shows that it runs and that it
+  failed again, when `onRetry` returns a promise, such as
+  `() => query.refetch()`. The pages of the library do.
 - A table whose first load or other search had failed stayed `aria-busy`.
 - `useCleanup` fetches the storage report again after a failed cleanup too,
-  which may have removed something.
+  which may have removed something. `CleanupDialog` then asks for a new count.
 
 ## 0.5.0 (2026-12-28)
 

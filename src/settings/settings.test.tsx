@@ -267,6 +267,24 @@ describe('storage', () => {
     await waitFor(() => expect(sent('GET', '/storage')).toHaveLength(2))
   })
 
+  it('asks for a new count after a cleanup failed, and keeps the error until then', async () => {
+    let checks = 0
+    const { user } = setup(<StoragePage />, {
+      'GET /storage': () => [200, storage],
+      'POST /storage/audit/cleanup': (b) => (b.dry_run ? [200, { count: checks++ ? 5 : 12, bytes: 512, dry_run: true }] : [500, { code: 'internal', title: 'Stopped halfway' }]),
+    })
+    await user.click(await screen.findByRole('button', { name: 'Clean up Audit log' }))
+    const dialog = await screen.findByRole('dialog')
+    await user.click(within(dialog).getByRole('button', { name: 'Check what would go' }))
+    await user.click(await within(dialog).findByRole('button', { name: 'Remove 12' }))
+    const check = await within(dialog).findByRole('button', { name: 'Check what would go' })
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('Stopped halfway')
+    expect(within(dialog).queryByText(/will be removed/)).toBeNull()
+    await user.click(check)
+    expect(await within(dialog).findByRole('button', { name: 'Remove 5' })).toBeInTheDocument()
+    expect(within(dialog).queryByRole('alert')).toBeNull()
+  })
+
   it('lets an application replace the cleanup, add actions and wrap a section', async () => {
     const Own = ({ category, onClose }: { category: StorageCategory; onClose: () => void }) => {
       const { run } = useCleanup(category)
@@ -563,4 +581,39 @@ describe('the other pages', () => {
     expect(document.body).toHaveTextContent('Bearer ${var.api_token}')
     expect(screen.queryByText('Data sources')).not.toBeInTheDocument()
   })
+})
+
+describe('a list whose load failed, on a page of the library', () => {
+  const event = (seq: number) => ({ seq, time: '2026-01-02T03:04:05Z', action: 'auth.login', outcome: 'success' })
+  const failed: [number, unknown] = [500, { code: 'internal', title: 'Broken' }]
+
+  it('says what is true above shown rows, and shows that the retry runs', async () => {
+    let broken = false
+    const { user, qc, sent } = setup(<AuditPage />, {
+      'GET /audit-events': () => (broken ? failed : [200, { items: [event(1)] }]),
+    })
+    await screen.findByRole('rowheader')
+    broken = true
+    await act(() => qc.refetchQueries())
+    expect(await screen.findByText('The audit log could not be reloaded')).toBeInTheDocument()
+    const before = sent('GET', '/audit-events?limit=50').length
+    await user.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByText('It failed again.', {}, { timeout: 10_000 })).toBeInTheDocument()
+    expect(sent('GET', '/audit-events?limit=50').length).toBeGreaterThan(before)
+  }, 20_000)
+
+  it('says at "Load more" that the next page failed', async () => {
+    let broken = true
+    const { user } = setup(<AuditPage />, {
+      'GET /audit-events?limit=50': () => [200, { items: [event(2)], next_cursor: 'next' }],
+      'GET /audit-events?cursor=next&limit=50': () => (broken ? failed : [200, { items: [event(1)] }]),
+    })
+    await user.click(await screen.findByRole('button', { name: 'Load more' }))
+    expect(await screen.findByText('More could not be loaded.', {}, { timeout: 10_000 })).toBeInTheDocument()
+    expect(screen.queryByText('These rows may be out of date.')).toBeNull()
+    broken = false
+    await user.click(screen.getByRole('button', { name: 'Load more' }))
+    await waitFor(() => expect(screen.getAllByRole('rowheader')).toHaveLength(2))
+    expect(screen.queryByText('More could not be loaded.')).toBeNull()
+  }, 20_000)
 })

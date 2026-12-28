@@ -45,7 +45,7 @@ function MyCleanup({ category, onClose }: CleanupDialogProps) {
 }
 ```
 
-`run` fetches the storage report again when it ends, also when it failed: a cleanup that stopped halfway has removed something.
+`run` fetches the storage report again when it ends, also when it failed: a cleanup that stopped halfway has removed something. `CleanupDialog` then drops its count, which may be wrong by now, and asks for a new one.
 
 `CleanupDialog` itself takes `children` and `confirmed`, for one more question before the removal. It always counts first, and another age needs another count.
 

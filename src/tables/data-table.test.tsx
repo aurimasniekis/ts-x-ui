@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { cells, DataTable, useDataTable, useTableURLState, type Column, type DataTableProps } from './index.js'
@@ -192,6 +192,85 @@ describe('DataTable', () => {
     // Other rows on their way are still loading.
     rerender(<Table rows={undefined} error={new Error('x')} busy />)
     expect(screen.getByRole('table')).toHaveAttribute('aria-busy', 'true')
+  })
+
+  it.each([
+    ['rows', {}],
+    ['no rows', { rows: [] }],
+    ['cards', { view: 'cards' as const, renderCard: (r: Item) => <p>{r.name}</p> }],
+    ['cards after no rows', { view: 'cards' as const, renderCard: (r: Item) => <p>{r.name}</p>, rows: undefined }],
+  ])('moves the focus to the table when a retry takes the error away: %s', async (name, props) => {
+    const { rerender } = render(<Table {...props} error={new Error('x')} onRetry={() => {}} />)
+    screen.getByRole('button', { name: /Try again/ }).focus()
+    rerender(<Table {...props} rows={name === 'no rows' ? [] : items} />)
+    const main = document.querySelector('[data-table-main]')
+    await waitFor(() => expect(main).toHaveFocus())
+    expect(main?.tagName).toBe(name.startsWith('cards') ? 'UL' : 'TABLE')
+  })
+
+  it('leaves the focus where it is when the notice goes away without it', async () => {
+    const { rerender } = render(<Table toolbar error={new Error('x')} onRetry={() => {}} />)
+    screen.getByRole('searchbox').focus()
+    rerender(<Table toolbar />)
+    await act(async () => {})
+    expect(screen.getByRole('searchbox')).toHaveFocus()
+  })
+
+  it('shows that a retry runs, runs it once, and says when it failed again', async () => {
+    let settle!: (result: { isError: boolean }) => void
+    const retry = vi.fn(() => new Promise<{ isError: boolean }>((resolve) => (settle = resolve)))
+    render(<Table error={new Error('x')} onRetry={retry} />)
+    const button = screen.getByRole('button', { name: 'Try again' })
+    await userEvent.click(button)
+    expect(button).toHaveTextContent('Trying again')
+    expect(button).toHaveAttribute('aria-disabled', 'true')
+    expect(button).not.toBeDisabled()
+    expect(screen.getByRole('status')).toHaveTextContent('Trying again')
+    await userEvent.keyboard('{Enter}')
+    expect(retry).toHaveBeenCalledOnce()
+    await act(async () => settle({ isError: true }))
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('It failed again.'))
+    expect(button).toHaveTextContent('Try again')
+    expect(button).not.toHaveAttribute('aria-disabled')
+    expect(button).toHaveFocus()
+    await userEvent.click(button)
+    expect(retry).toHaveBeenCalledTimes(2)
+  })
+
+  it('says at "Load more" that a next page failed, and waits for the reader', async () => {
+    const seen: (() => void)[] = []
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(private tell: (entries: { isIntersecting: boolean }[]) => void) {}
+        observe = () => seen.push(() => this.tell([{ isIntersecting: true }]))
+        disconnect = () => {}
+      },
+    )
+    const fetchNextPage = vi.fn()
+    const more = { hasNextPage: true, fetchNextPage }
+    const failed = { ...more, isFetchNextPageError: true }
+    const table = (loadMore: DataTableProps<Item>['loadMore'], error?: Error) => <Table autoLoad loadMore={loadMore} error={error} onRetry={() => {}} />
+    const { rerender } = render(table(more))
+    expect(seen).toHaveLength(1)
+    rerender(table(failed, new Error('x')))
+    expect(seen).toHaveLength(1)
+    expect(screen.queryByText('These rows may be out of date.')).toBeNull()
+    expect(screen.getByRole('alert')).toHaveTextContent('More could not be loaded.')
+    const button = screen.getByRole('button', { name: 'Load more' })
+    await userEvent.click(button)
+    expect(fetchNextPage).toHaveBeenCalledOnce()
+    // While it runs the message goes, so that a second failure is new; the button keeps the focus.
+    rerender(table({ ...failed, isFetchingNextPage: true }, new Error('x')))
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(button).toHaveAttribute('aria-disabled', 'true')
+    expect(button).toHaveFocus()
+    await userEvent.keyboard('{Enter}')
+    expect(fetchNextPage).toHaveBeenCalledOnce()
+    // The last page arrived.
+    rerender(table({ ...more, hasNextPage: false }))
+    await waitFor(() => expect(screen.getByRole('table')).toHaveFocus())
+    vi.unstubAllGlobals()
   })
 
   it('draws cards, with the same rows', async () => {

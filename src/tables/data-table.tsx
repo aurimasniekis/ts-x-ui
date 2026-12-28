@@ -1,18 +1,21 @@
 import * as React from 'react'
 import type { RowData } from '@tanstack/react-table'
 import { useVirtualizer } from '@tanstack/react-virtual'
-import { ArrowDown, ArrowDownUp, ArrowUp, ChevronLeft, ChevronRight, Columns3, Ellipsis, Pin, PinOff, RefreshCw, SearchX, X } from 'lucide-react'
+import { ArrowDown, ArrowDownUp, ArrowUp, ChevronLeft, ChevronRight, Columns3, Ellipsis, Pin, PinOff, SearchX, X } from 'lucide-react'
 import { cn } from '../core/cn.js'
 import { formatCount } from '../core/format.js'
 import { useIsMobile } from '../core/platform.js'
 import { Button, IconButton } from '../components/button.js'
 import { Checkbox } from '../components/choice.js'
 import { EmptyState, ErrorState, Notice, Skeleton } from '../components/feedback.js'
+import { RetryButton } from '../components/retry-button.js'
+import { Spinner } from '../components/spinner.js'
 import { NativeSelect, SearchInput, type InputProps } from '../components/input.js'
 import { DropdownMenu } from '../components/menu.js'
 import { Popover } from '../components/popover.js'
 import type { Density } from '../theme/create-theme.js'
 import { splitParts, useComponentProps, useParts, type Customizable, type PartRenderer } from '../theme/parts.js'
+import { KeepFocus, useAskedToSignIn } from './failed-load.js'
 import { columnName, isEmptyFilter, type Column, type RowAction } from './types.js'
 import { columnValue, compareValues, useDataTable, type DataTableInstance, type DataTableOptions } from './use-data-table.js'
 
@@ -45,6 +48,8 @@ export interface BulkContext<T> {
 interface MoreRows {
   hasNextPage?: boolean
   isFetchingNextPage?: boolean
+  /** The last fetch of a next page failed. */
+  isFetchNextPageError?: boolean
   fetchNextPage: () => unknown
 }
 
@@ -69,7 +74,8 @@ export interface DataTableViewProps<T> extends Customizable<DataTablePart, { loa
   /** A failed load. Without rows it takes their place; with rows it is a notice above them. */
   error?: unknown
   errorTitle?: string
-  onRetry?: () => void
+  /** Return the promise of the load to show that it runs, such as `() => query.refetch()`. */
+  onRetry?: () => unknown
   /** Other rows are on their way: the old ones are dimmed. */
   busy?: boolean
   /** Placeholder rows while loading (default 6). */
@@ -182,10 +188,19 @@ function DataTableView<T extends RowData>(props: DataTableViewProps<T> & { table
   const nothing = !t.loading && t.rows.length === 0
   // A reload failed: the rows that were loaded before stay, also when a search finds none of them.
   const stale = !!p.error && t.table.getCoreRowModel().rows.length > 0
+  // Only a next page is missing: that is said at "Load more", which tries again.
+  const failedMore = !!p.loadMore?.isFetchNextPageError
   const context = React.useMemo<Ctx>(() => ({ t: t as unknown as Ctx['t'], part }), [t, part])
 
   let state0: React.ReactNode
-  if (p.error && !stale && (t.loading || nothing)) state0 = part('error', 'div', {}, <ErrorState title={p.errorTitle ?? 'The list could not be loaded'} error={p.error} onRetry={p.onRetry} className="py-10" />)
+  if (p.error && !stale && (t.loading || nothing)) state0 = part(
+      'error',
+      'div',
+      {},
+      <KeepFocus>
+        <ErrorState title={p.errorTitle ?? 'The list could not be loaded'} error={p.error} onRetry={p.onRetry} className="py-10" />
+      </KeepFocus>,
+    )
   else if (nothing && t.filter.filtered)
     state0 = part('empty', 'div', {}, p.emptyFiltered ?? <EmptyState icon={SearchX} title="Nothing matches" action={<Button onClick={t.filter.clear}>Clear search and filters</Button>} className="py-10" />)
   else if (nothing) state0 = part('empty', 'div', {}, p.empty ?? <EmptyState title="Nothing here yet" className="py-10" />)
@@ -196,15 +211,15 @@ function DataTableView<T extends RowData>(props: DataTableViewProps<T> & { table
       {part(
         'root',
         'div',
-        { className: 'flex min-w-0 flex-col gap-3', ...(density && { 'data-density': density }), ...(rowHeight && { style: { '--table-row-height': `${rowHeight}px` } }) },
+        { 'data-table-root': '', className: 'flex min-w-0 flex-col gap-3', ...(density && { 'data-density': density }), ...(rowHeight && { style: { '--table-row-height': `${rowHeight}px` } }) },
         p.toolbar ? p.toolbar === true ? <Toolbar><Search placeholder={p.searchPlaceholder} /><ColumnMenu className="ml-auto" /></Toolbar> : part('toolbar', 'div', { className: toolbarClass }, p.toolbar) : null,
         p.bulkActions ? <BulkActions>{p.bulkActions as (s: BulkContext<never>) => React.ReactNode}</BulkActions> : null,
-        stale ? part('error', 'div', {}, <StaleNotice title={p.errorTitle} error={p.error} onRetry={p.onRetry} />) : null,
+        stale && !failedMore ? <Stale part={part} title={p.errorTitle} error={p.error} onRetry={p.onRetry} /> : null,
         cards && !state0
           ? part(
               'cards',
               'ul',
-              { 'aria-label': label, 'aria-busy': busy || t.loading || undefined, className: cn('flex flex-col gap-2 transition-opacity', busy && 'opacity-60') },
+              { 'data-table-main': '', 'aria-label': label, 'aria-busy': busy || (t.loading && !p.error) || undefined, className: cn('flex flex-col gap-2 transition-opacity', busy && 'opacity-60') },
               t.loading
                 ? Array.from({ length: p.loadingRows ?? 6 }, (_, i) => (
                     <li key={i}>
@@ -220,32 +235,43 @@ function DataTableView<T extends RowData>(props: DataTableViewProps<T> & { table
           : cards
             ? state0
             : <Grid p={p as never} t={t as never} part={part} below={state0} actionsOf={actionsOf as never} />,
-        <More more={p.loadMore} auto={p.autoLoad} />,
+        <More part={part} more={p.loadMore} auto={p.autoLoad} error={p.error} />,
         (t.paging.enabled && !p.embedded) || p.cursor ? <Pagination pageSizes={p.pageSizes} cursor={p.cursor} /> : null,
       )}
     </Context.Provider>
   )
 }
 
-function StaleNotice({ title = 'The list could not be reloaded', error, onRetry }: { title?: string; error: unknown; onRetry?: () => void }) {
+interface StaleProps {
+  part: PartRenderer<DataTablePart>
+  title?: string
+  error: unknown
+  onRetry?: () => unknown
+}
+
+function Stale({ part, ...props }: StaleProps) {
+  if (useAskedToSignIn(props.error)) return null
+  return part(
+    'error',
+    'div',
+    {},
+    <KeepFocus>
+      <StaleNotice {...props} />
+    </KeepFocus>,
+  )
+}
+
+function StaleNotice({ title = 'The list could not be reloaded', error, onRetry }: Omit<StaleProps, 'part'>) {
   // As in ErrorState, only a message that was written for people is shown.
   const { expected, message } = error as { expected?: boolean; message?: string }
   return (
-    <Notice
-      tone="warning"
-      role="alert"
-      icon
-      title={title}
-      actions={
-        onRetry && (
-          <Button size="sm" className="pointer-coarse:h-11" onClick={onRetry}>
-            <RefreshCw aria-hidden="true" /> Try again
-          </Button>
-        )
-      }
-    >
-      {expected && message ? <p>{message}</p> : null}
-      <p>These rows may be out of date.</p>
+    <Notice tone="warning" icon actions={onRetry && <RetryButton size="sm" className="pointer-coarse:h-11" onRetry={onRetry} label="Try again" />}>
+      {/* The alert is the text alone: the button's changes would say all of it again. */}
+      <div role="alert">
+        <p className="font-medium">{title}</p>
+        {expected && message ? <p>{message}</p> : null}
+        <p>These rows may be out of date.</p>
+      </div>
     </Notice>
   )
 }
@@ -572,18 +598,20 @@ function Grid<T extends RowData>({ p, t, part, below, actionsOf }: GridProps<T>)
           ...(scrolls && { role: 'region', 'aria-label': `${label}, scrollable`, tabIndex: 0 }),
           onKeyDown,
           style: virtualHeight ? { height: virtualHeight } : { maxHeight: p.maxHeight },
-          className: 'overflow-auto rounded-lg border border-subtle bg-table',
+          className: 'overflow-auto rounded-lg border border-subtle bg-table has-[>table:focus-visible]:outline-2 has-[>table:focus-visible]:outline-offset-2 has-[>table:focus-visible]:outline-(--focus-ring)',
         },
         part(
           'table',
           'table',
           {
             key: 'table',
+            'data-table-main': '',
             'aria-label': label,
             'aria-busy': busy || (t.loading && !p.error) || undefined,
             'aria-rowcount': virtualHeight ? t.rows.length + 1 : undefined,
             style: sized ? { tableLayout: 'fixed' } : undefined,
-            className: 'w-full border-separate border-spacing-0 text-[13px]',
+            // Focused, the area around it shows the outline: the header would cover one on the table.
+            className: 'w-full border-separate border-spacing-0 text-[13px] focus-visible:outline-none',
           },
           part(
             'head',
@@ -966,26 +994,34 @@ function Pagination({ pageSizes = [25, 50, 100], cursor, className }: { pageSize
   )
 }
 
-function More({ more, auto }: { more: MoreRows | undefined; auto: boolean | undefined }) {
+function More({ part, more, auto, error }: { part: PartRenderer<DataTablePart>; more: MoreRows | undefined; auto: boolean | undefined; error: unknown }) {
   const end = React.useRef<HTMLDivElement>(null)
   const latest = React.useRef(more)
   React.useEffect(() => {
     latest.current = more
   })
-  const { hasNextPage, isFetchingNextPage } = more ?? {}
+  const { hasNextPage, isFetchingNextPage, isFetchNextPageError: failed } = more ?? {}
   React.useEffect(() => {
-    if (!auto || !hasNextPage || isFetchingNextPage || !end.current || typeof IntersectionObserver === 'undefined') return
+    // After a failure the reader decides: the end that is in view would ask without end.
+    if (!auto || !hasNextPage || isFetchingNextPage || failed || !end.current || typeof IntersectionObserver === 'undefined') return
     const io = new IntersectionObserver(([e]) => e?.isIntersecting && void latest.current?.fetchNextPage(), { rootMargin: '300px' })
     io.observe(end.current)
     return () => io.disconnect()
-  }, [auto, hasNextPage, isFetchingNextPage])
+  }, [auto, hasNextPage, isFetchingNextPage, failed])
+  const askedToSignIn = useAskedToSignIn(failed ? error : undefined)
   if (!more || !hasNextPage) return null
   return (
-    <div ref={end} className="flex justify-center">
-      <Button loading={isFetchingNextPage} onClick={() => void more.fetchNextPage()}>
-        Load more
-      </Button>
-    </div>
+    <KeepFocus>
+      <div ref={end} className="flex flex-wrap items-center justify-center gap-3">
+        {/* Gone while it tries, so that a second failure is announced too. */}
+        {failed && !isFetchingNextPage && !askedToSignIn ? part('error', 'p', { role: 'alert', className: 'text-[13px] text-danger-fg' }, 'More could not be loaded.') : null}
+        {/* Not `loading`: a disabled button loses the focus. */}
+        <Button aria-busy={isFetchingNextPage || undefined} aria-disabled={isFetchingNextPage || undefined} onClick={() => !isFetchingNextPage && void more.fetchNextPage()}>
+          {isFetchingNextPage && <Spinner className="text-current" size={14} />}
+          Load more
+        </Button>
+      </div>
+    </KeepFocus>
   )
 }
 
