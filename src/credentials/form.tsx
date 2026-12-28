@@ -9,6 +9,7 @@ import { Notice } from '../components/feedback.js'
 import { Field } from '../components/field.js'
 import { Input, NativeSelect, NumberInput, Textarea } from '../components/input.js'
 import { holdIncomplete } from '../core/incomplete.js'
+import { useWatchSend } from '../core/focus-after-send.js'
 import { useAlive, useFormRecord } from '../core/form-record.js'
 import { hasSecret, keepSecret, SecretInput, secretFields, type SecretValue } from '../inputs/index.js'
 import type { Credential, CredentialField, CredentialProvider, CredentialSource } from './types.js'
@@ -112,6 +113,7 @@ export function CredentialForm(props: CredentialFormProps) {
 function OpenCredentialForm({ source, provider, credential: given, onSaved, onCancel, onVersionSaved }: CredentialFormProps & { onVersionSaved: (version: string | undefined) => void }) {
   const [credential] = React.useState(given)
   const alive = useAlive()
+  const watch = useWatchSend()
   const c = credential?.data
   const [name, setName] = React.useState(c?.name ?? '')
   const [values, setValues] = React.useState(() => initialValues(provider, c))
@@ -151,11 +153,13 @@ function OpenCredentialForm({ source, provider, credential: given, onSaved, onCa
         e.preventDefault()
         const bad = problems(provider, name, values, c)
         setErrors(bad)
-        if (holdIncomplete(e.currentTarget) || Object.keys(bad).length > 0) return
+        if (holdIncomplete(e.currentTarget)) return
+        const answer = watch(e.currentTarget)
+        if (Object.keys(bad).length > 0) return answer(true)
         setSent(typed)
         setStored(false)
         onVersionSaved(undefined)
-        save.mutate(credentialBody(provider, name, values))
+        save.mutate(credentialBody(provider, name, values), { onSuccess: () => answer(false), onError: () => answer(true) })
       }}
     >
       {message && <Notice tone="danger">{message}</Notice>}

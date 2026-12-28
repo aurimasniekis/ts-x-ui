@@ -6,7 +6,7 @@ import { claimLapse } from '../api/session-lapse.js'
 import { Button } from '../components/button.js'
 import { ConfirmDialog } from '../components/dialog.js'
 import { ErrorState, Notice, Skeleton } from '../components/feedback.js'
-import { focusWrong } from '../core/focus-wrong.js'
+import { useWatchSend } from '../core/focus-after-send.js'
 import { holdIncomplete, restoreIncomplete } from '../core/incomplete.js'
 import { keepSecret, secretFields, type SecretValue } from '../inputs/index.js'
 import { useNavigation } from '../navigation/adapter.js'
@@ -133,6 +133,7 @@ function Editor<T extends object, D extends Draft>(given: SectionFormProps<T, D>
   const useBlocker = ownBlocker ?? adapter.useBlocker ?? useUnloadBlocker
   const qc = useQueryClient()
   const form = React.useRef<HTMLFormElement>(null)
+  const watch = useWatchSend()
 
   const read = (v: T): D => {
     const d: Draft = { ...((toDraft ? toDraft(v) : v) as Draft) }
@@ -188,15 +189,6 @@ function Editor<T extends object, D extends Draft>(given: SectionFormProps<T, D>
     setErrors((e) => (e[name] ? Object.fromEntries(Object.entries(e).filter(([k]) => k !== name)) : e))
   }, [])
 
-  const showErrors = (e: FormErrors) => {
-    setErrors(e)
-    // The first field with a problem takes the focus, so it is seen and read out.
-    requestAnimationFrame(() => {
-      const wrong = form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')
-      if (wrong) focusWrong(wrong)
-    })
-  }
-
   const save = useAppMutation({
     mutationFn: async ({ value, etag }: { value: T; etag: string }) => {
       const saved = await put(value, etag)
@@ -216,14 +208,20 @@ function Editor<T extends object, D extends Draft>(given: SectionFormProps<T, D>
     const problems = validate?.(draft, base.data)
     // A partly filled field takes the focus itself, or an earlier wrong one.
     if (form.current && holdIncomplete(form.current)) return setErrors(problems ?? {})
-    if (problems && Object.keys(problems).length) return showErrors(problems)
+    // The first field with a problem takes the focus, so it is seen and read out.
+    const answer = form.current ? watch(form.current) : undefined
+    if (problems && Object.keys(problems).length) {
+      setErrors(problems)
+      return answer?.(true)
+    }
     try {
       const saved = await save.mutateAsync({ value: write(draft, base.data), etag: base.etag })
+      answer?.(false)
       take(saved)
       onSaved?.(saved.data)
     } catch (e) {
       // Signed in again: the draft is still there, to be saved.
-      if (await claimLapse(e)) return
+      if (await claimLapse(e)) return answer?.(false)
       if (e instanceof ApiError && e.status === 412) {
         setConflict(true)
         setFormError(`Someone else changed ${noun.charAt(0).toLowerCase() + noun.slice(1)} after you opened this page. Reload to see their version, then make your change again.`)
@@ -236,8 +234,10 @@ function Editor<T extends object, D extends Draft>(given: SectionFormProps<T, D>
           else rest.push(`${k}: ${message}`)
         }
         if (rest.length) setFormError(rest.join('; '))
-        showErrors(mapped)
+        setErrors(mapped)
+        return answer?.(true)
       } else setFormError(errorMessage(e))
+      answer?.(false)
     }
   }
 

@@ -41,11 +41,16 @@ export default defineConfig({
     // Engines scroll to a focused field differently.
     { name: 'reveal-firefox', testMatch: 'reveal.spec.ts', use: { browserName: 'firefox' } },
     { name: 'reveal-webkit', testMatch: 'reveal.spec.ts', use: { browserName: 'webkit' } },
+    // Engines differ in whether a button that is pressed takes the focus.
+    { name: 'refused-firefox', testMatch: 'refused.spec.ts', use: { browserName: 'firefox' } },
+    { name: 'refused-webkit', testMatch: 'refused.spec.ts', use: { browserName: 'webkit' } },
     // Engines differ in what becomes of the focus when its element goes.
     { name: 'failed-load-firefox', testMatch: 'failed-load.spec.ts', use: { browserName: 'firefox' } },
     { name: 'failed-load-webkit', testMatch: 'failed-load.spec.ts', use: { browserName: 'webkit' } },
     { name: 'session-firefox', testMatch: 'session.spec.ts', use: { browserName: 'firefox' } },
     { name: 'session-webkit', testMatch: 'session.spec.ts', use: { browserName: 'webkit' } },
+    // WebKit takes a tap on the browser's own clear button of a search field.
+    { name: 'field-ends-webkit', testMatch: 'field-ends.spec.ts', use: { browserName: 'webkit' } },
   ],
   webServer: { command: 'vite build && vite preview --port 4180 --strictPort --host 127.0.0.1', cwd: 'playground', env: { PATH: `${path.resolve('node_modules/.bin')}:${process.env.PATH}` }, url: 'http://127.0.0.1:4180', reuseExistingServer: !process.env.CI, timeout: 60_000 },
 })

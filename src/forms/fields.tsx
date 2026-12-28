@@ -8,6 +8,7 @@ import { Combobox, MultiSelect, type ComboboxProps, type MultiSelectProps } from
 import { KeyValueEditor, TagsInput, type KeyValue, type KeyValueEditorProps, type TagsInputProps } from '../inputs/lists.js'
 import { ColorInput, CronInput, SecretInput, URLInput, type SecretInputProps, type SecretValue, type TextInputProps } from '../inputs/text.js'
 import { DateInput, DateTimeInput, DurationInput, RetentionPolicyInput, TimeInput, TimezoneSelect, type DateInputProps, type DateTimeInputProps, type DurationInputProps, type RetentionPolicyInputProps } from '../inputs/time.js'
+import { leaveField } from '../core/refusal.js'
 import { useFieldContext } from './context.js'
 import { firstError } from './submit.js'
 
@@ -26,7 +27,7 @@ export function useBoundField<T>() {
   const field = useFieldContext<T>()
   const value = useStore(field.store, (s) => s.value)
   const error = useStore(field.store, (s) => firstError(s.meta.errors))
-  return { field, value, error, set: (v: T) => field.handleChange(v), blur: () => field.handleBlur() }
+  return { field, value, error, set: (v: T) => field.handleChange(v), blur: () => leaveField(field) }
 }
 
 /** splitField separates what belongs to the Field from what belongs to the control. */

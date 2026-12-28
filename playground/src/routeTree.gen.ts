@@ -17,12 +17,14 @@ import { Route as ComponentsIndexRouteImport } from './routes/components.index'
 import { Route as ComponentsIdRouteImport } from './routes/components.$id'
 import { Route as ScreensCalendarRouteImport } from './routes/screens.calendar'
 import { Route as ScreensFailedLoadRouteImport } from './routes/screens.failed-load'
+import { Route as ScreensFieldEndsRouteImport } from './routes/screens.field-ends'
 import { Route as ScreensFrameRouteImport } from './routes/screens.frame'
 import { Route as ScreensIncompleteRouteImport } from './routes/screens.incomplete'
 import { Route as ScreensIncompletePlacesRouteImport } from './routes/screens.incomplete-places'
 import { Route as ScreensLoginRouteImport } from './routes/screens.login'
 import { Route as ScreensNarrowRouteImport } from './routes/screens.narrow'
 import { Route as ScreensPulseRouteImport } from './routes/screens.pulse'
+import { Route as ScreensRefusedRouteImport } from './routes/screens.refused'
 import { Route as ScreensRevealRouteImport } from './routes/screens.reveal'
 import { Route as ScreensSessionRouteImport } from './routes/screens.session'
 import { Route as ScreensStorageRouteImport } from './routes/screens.storage'
@@ -79,6 +81,11 @@ const ScreensFailedLoadRoute = ScreensFailedLoadRouteImport.update({
   path: '/screens/failed-load',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ScreensFieldEndsRoute = ScreensFieldEndsRouteImport.update({
+  id: '/screens/field-ends',
+  path: '/screens/field-ends',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ScreensFrameRoute = ScreensFrameRouteImport.update({
   id: '/screens/frame',
   path: '/screens/frame',
@@ -107,6 +114,11 @@ const ScreensNarrowRoute = ScreensNarrowRouteImport.update({
 const ScreensPulseRoute = ScreensPulseRouteImport.update({
   id: '/screens/pulse',
   path: '/screens/pulse',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ScreensRefusedRoute = ScreensRefusedRouteImport.update({
+  id: '/screens/refused',
+  path: '/screens/refused',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ScreensRevealRoute = ScreensRevealRouteImport.update({
@@ -193,12 +205,14 @@ export interface FileRoutesByFullPath {
   '/components/$id': typeof ComponentsIdRoute
   '/screens/calendar': typeof ScreensCalendarRoute
   '/screens/failed-load': typeof ScreensFailedLoadRoute
+  '/screens/field-ends': typeof ScreensFieldEndsRoute
   '/screens/frame': typeof ScreensFrameRoute
   '/screens/incomplete': typeof ScreensIncompleteRoute
   '/screens/incomplete-places': typeof ScreensIncompletePlacesRoute
   '/screens/login': typeof ScreensLoginRoute
   '/screens/narrow': typeof ScreensNarrowRoute
   '/screens/pulse': typeof ScreensPulseRoute
+  '/screens/refused': typeof ScreensRefusedRoute
   '/screens/reveal': typeof ScreensRevealRoute
   '/screens/session': typeof ScreensSessionRoute
   '/screens/storage': typeof ScreensStorageRoute
@@ -224,12 +238,14 @@ export interface FileRoutesByTo {
   '/components/$id': typeof ComponentsIdRoute
   '/screens/calendar': typeof ScreensCalendarRoute
   '/screens/failed-load': typeof ScreensFailedLoadRoute
+  '/screens/field-ends': typeof ScreensFieldEndsRoute
   '/screens/frame': typeof ScreensFrameRoute
   '/screens/incomplete': typeof ScreensIncompleteRoute
   '/screens/incomplete-places': typeof ScreensIncompletePlacesRoute
   '/screens/login': typeof ScreensLoginRoute
   '/screens/narrow': typeof ScreensNarrowRoute
   '/screens/pulse': typeof ScreensPulseRoute
+  '/screens/refused': typeof ScreensRefusedRoute
   '/screens/reveal': typeof ScreensRevealRoute
   '/screens/session': typeof ScreensSessionRoute
   '/screens/storage': typeof ScreensStorageRoute
@@ -256,12 +272,14 @@ export interface FileRoutesById {
   '/components/$id': typeof ComponentsIdRoute
   '/screens/calendar': typeof ScreensCalendarRoute
   '/screens/failed-load': typeof ScreensFailedLoadRoute
+  '/screens/field-ends': typeof ScreensFieldEndsRoute
   '/screens/frame': typeof ScreensFrameRoute
   '/screens/incomplete': typeof ScreensIncompleteRoute
   '/screens/incomplete-places': typeof ScreensIncompletePlacesRoute
   '/screens/login': typeof ScreensLoginRoute
   '/screens/narrow': typeof ScreensNarrowRoute
   '/screens/pulse': typeof ScreensPulseRoute
+  '/screens/refused': typeof ScreensRefusedRoute
   '/screens/reveal': typeof ScreensRevealRoute
   '/screens/session': typeof ScreensSessionRoute
   '/screens/storage': typeof ScreensStorageRoute
@@ -289,12 +307,14 @@ export interface FileRouteTypes {
     | '/components/$id'
     | '/screens/calendar'
     | '/screens/failed-load'
+    | '/screens/field-ends'
     | '/screens/frame'
     | '/screens/incomplete'
     | '/screens/incomplete-places'
     | '/screens/login'
     | '/screens/narrow'
     | '/screens/pulse'
+    | '/screens/refused'
     | '/screens/reveal'
     | '/screens/session'
     | '/screens/storage'
@@ -320,12 +340,14 @@ export interface FileRouteTypes {
     | '/components/$id'
     | '/screens/calendar'
     | '/screens/failed-load'
+    | '/screens/field-ends'
     | '/screens/frame'
     | '/screens/incomplete'
     | '/screens/incomplete-places'
     | '/screens/login'
     | '/screens/narrow'
     | '/screens/pulse'
+    | '/screens/refused'
     | '/screens/reveal'
     | '/screens/session'
     | '/screens/storage'
@@ -351,12 +373,14 @@ export interface FileRouteTypes {
     | '/components/$id'
     | '/screens/calendar'
     | '/screens/failed-load'
+    | '/screens/field-ends'
     | '/screens/frame'
     | '/screens/incomplete'
     | '/screens/incomplete-places'
     | '/screens/login'
     | '/screens/narrow'
     | '/screens/pulse'
+    | '/screens/refused'
     | '/screens/reveal'
     | '/screens/session'
     | '/screens/storage'
@@ -383,12 +407,14 @@ export interface RootRouteChildren {
   ComponentsIdRoute: typeof ComponentsIdRoute
   ScreensCalendarRoute: typeof ScreensCalendarRoute
   ScreensFailedLoadRoute: typeof ScreensFailedLoadRoute
+  ScreensFieldEndsRoute: typeof ScreensFieldEndsRoute
   ScreensFrameRoute: typeof ScreensFrameRoute
   ScreensIncompleteRoute: typeof ScreensIncompleteRoute
   ScreensIncompletePlacesRoute: typeof ScreensIncompletePlacesRoute
   ScreensLoginRoute: typeof ScreensLoginRoute
   ScreensNarrowRoute: typeof ScreensNarrowRoute
   ScreensPulseRoute: typeof ScreensPulseRoute
+  ScreensRefusedRoute: typeof ScreensRefusedRoute
   ScreensRevealRoute: typeof ScreensRevealRoute
   ScreensSessionRoute: typeof ScreensSessionRoute
   ScreensStorageRoute: typeof ScreensStorageRoute
@@ -462,6 +488,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ScreensFailedLoadRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/screens/field-ends': {
+      id: '/screens/field-ends'
+      path: '/screens/field-ends'
+      fullPath: '/screens/field-ends'
+      preLoaderRoute: typeof ScreensFieldEndsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/screens/frame': {
       id: '/screens/frame'
       path: '/screens/frame'
@@ -502,6 +535,13 @@ declare module '@tanstack/react-router' {
       path: '/screens/pulse'
       fullPath: '/screens/pulse'
       preLoaderRoute: typeof ScreensPulseRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/screens/refused': {
+      id: '/screens/refused'
+      path: '/screens/refused'
+      fullPath: '/screens/refused'
+      preLoaderRoute: typeof ScreensRefusedRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/screens/reveal': {
@@ -636,12 +676,14 @@ const rootRouteChildren: RootRouteChildren = {
   ComponentsIdRoute: ComponentsIdRoute,
   ScreensCalendarRoute: ScreensCalendarRoute,
   ScreensFailedLoadRoute: ScreensFailedLoadRoute,
+  ScreensFieldEndsRoute: ScreensFieldEndsRoute,
   ScreensFrameRoute: ScreensFrameRoute,
   ScreensIncompleteRoute: ScreensIncompleteRoute,
   ScreensIncompletePlacesRoute: ScreensIncompletePlacesRoute,
   ScreensLoginRoute: ScreensLoginRoute,
   ScreensNarrowRoute: ScreensNarrowRoute,
   ScreensPulseRoute: ScreensPulseRoute,
+  ScreensRefusedRoute: ScreensRefusedRoute,
   ScreensRevealRoute: ScreensRevealRoute,
   ScreensSessionRoute: ScreensSessionRoute,
   ScreensStorageRoute: ScreensStorageRoute,
