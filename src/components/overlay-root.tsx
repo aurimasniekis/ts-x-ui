@@ -1,6 +1,6 @@
 import * as React from 'react'
 import { composeRefs } from '../core/compose.js'
-import { currentPlace, dialogPlaces, returnFocus, type Place } from '../core/return-focus.js'
+import { currentPlace, dialogPlaces, placeBeforeToast, returnFocus, type Place } from '../core/return-focus.js'
 
 interface OverlayState {
   open: boolean
@@ -59,12 +59,15 @@ export function useReturnFocus({ onFocus, onCloseAutoFocus }: ContentProps): Req
     },
     onCloseAutoFocus: (e) => {
       onCloseAutoFocus?.(e)
-      if (e.defaultPrevented || !place) return
+      if (e.defaultPrevented) return
       const surface = e.target as HTMLElement
+      const at = document.activeElement
+      // The toasts give it back themselves, once the toast goes or is left.
+      if (placeBeforeToast(at)) return e.preventDefault()
+      if (!place) return
       // Strict mode runs this once for a dialog that stays.
       if (surface.isConnected && surface.dataset.state === 'open') return
       // Somewhere else by now, such as in the dialog that replaced this one.
-      const at = document.activeElement
       if (at && at !== document.body && !surface.contains(at)) return
       // A trigger of its own wins: Radix gives the focus back to it.
       const own = trigger?.current

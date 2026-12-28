@@ -14,6 +14,11 @@ below 1.0, a minor version can break things; such changes are marked.
   CSS that reaches the toasts through an element around `<Toaster />`, such as
   `#root [data-sonner-toaster]`, no longer matches. See
   [Dialogs and toasts](docs/application.md).
+- A dialog opened by a toast's button keeps the focus, and gives it back to
+  where it was before the toast. The focus went back to the page under it.
+  `onFocus` of an element of your own inside a toast is no longer called.
+- With the focus outside its field, such as in `renderFooter`, `Escape` closes
+  the list of a `Combobox`.
 - With reduced motion, the arrow keys of a virtual `DataTable` keep the
   focused row in view. It could end up far above or below what is shown.
 - With reduced motion, `TerminalScreen`, and so the live and recorded

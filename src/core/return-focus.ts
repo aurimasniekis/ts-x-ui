@@ -30,10 +30,12 @@ interface Row {
 const DIALOG = '[role=dialog], [role=alertdialog]'
 const ROW = 'tr, li, [role=row], [role=listitem]'
 const FOCUSABLE = 'a[href], button, input, select, textarea, [tabindex]'
+/** The attribute of the element that toasts are drawn in. */
+export const TOASTS = 'data-txu-toasts'
 /** Time enough for a list to be loaded again. */
 const WATCH_MS = 5000
 
-/** Remembered on the surface of each dialog, for a dialog opened from inside it. */
+/** Remembered on the surface of each dialog, for a dialog opened from inside it, and on the element of the toasts. */
 export const dialogPlaces = new WeakMap<Element, Place>()
 
 let contextOrigin: HTMLElement | null = null
@@ -72,9 +74,15 @@ function rowOf(element: HTMLElement): Row | undefined {
   return { element: row, others: [...rows.slice(i + 1), ...rows.slice(0, i).reverse()], at, count: controls.length }
 }
 
+/** Where the focus was before it went to a toast, when `at` is in one. A toast goes by itself, so it is no place to come back to. */
+export const placeBeforeToast = (at: Element | null | undefined): Place | undefined => dialogPlaces.get(at?.closest(`[${TOASTS}]`) as Element)
+
 function placeOf(element: HTMLElement, before?: Place, href = location.href): Place {
   return { element, href, before, row: rowOf(element), surface: element.closest<HTMLElement>(DIALOG) }
 }
+
+/** The place of an element that has or had the focus. */
+export const placeAt = (element: HTMLElement): Place => placeOf(element, around(element))
 
 /** The button of a menu or popover, which says what it controls. */
 const controller = (surface: Element) => (surface.id ? document.querySelector<HTMLElement>(`[aria-controls="${surface.id}"]`) : null)
@@ -83,6 +91,11 @@ const controller = (surface: Element) => (surface.id ? document.querySelector<HT
 export function currentPlace(): Place | undefined {
   undone = undefined
   let element = focused()
+  if (element?.closest(`[${TOASTS}]`)) {
+    const place = placeBeforeToast(element)
+    if (!place?.element.isConnected) return place
+    element = place.element
+  }
   // An item of a menu goes away with its menu: what opened the menu stays.
   for (let menu = element?.closest('[role=menu]'); menu; menu = element?.closest('[role=menu]')) {
     // A button with an id of its own is not the one the menu is labelled by, and a menu
@@ -93,7 +106,7 @@ export function currentPlace(): Place | undefined {
   // Safari does not focus a button that is clicked: the focus stays on the page's
   // main area, which is not what opened anything.
   if (!element || element.matches('main, [role=main]')) return undefined
-  return placeOf(element, around(element))
+  return placeAt(element)
 }
 
 /** Where to go when the dialog or popover around an element is gone with it. */
@@ -103,7 +116,7 @@ function around(element: HTMLElement): Place | undefined {
   const known = dialogPlaces.get(surface)
   if (known) return known
   const trigger = controller(surface) // A popover.
-  return trigger && !surface.contains(trigger) ? placeOf(trigger, around(trigger)) : undefined
+  return trigger && !surface.contains(trigger) ? placeAt(trigger) : undefined
 }
 
 function focus(el: HTMLElement): boolean {

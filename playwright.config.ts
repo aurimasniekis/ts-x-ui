@@ -25,8 +25,8 @@ export default defineConfig({
     { name: 'follow-firefox', testMatch: 'timeline-follow.spec.ts', use: { browserName: 'firefox' } },
     { name: 'follow-webkit', testMatch: 'timeline-follow.spec.ts', use: { browserName: 'webkit' } },
     // Engines differ in where a press leaves the focus.
-    { name: 'toast-firefox', testMatch: 'toast.spec.ts', use: { browserName: 'firefox' } },
-    { name: 'toast-webkit', testMatch: 'toast.spec.ts', use: { browserName: 'webkit' } },
+    { name: 'toast-firefox', testMatch: ['toast.spec.ts', 'toast-focus.spec.ts'], use: { browserName: 'firefox' } },
+    { name: 'toast-webkit', testMatch: ['toast.spec.ts', 'toast-focus.spec.ts'], use: { browserName: 'webkit' } },
   ],
   webServer: { command: 'vite build && vite preview --port 4180 --strictPort --host 127.0.0.1', cwd: 'playground', env: { PATH: `${path.resolve('node_modules/.bin')}:${process.env.PATH}` }, url: 'http://127.0.0.1:4180', reuseExistingServer: !process.env.CI, timeout: 60_000 },
 })

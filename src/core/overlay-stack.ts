@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { placeBeforeToast } from './return-focus.js'
 
 /**
  * One Escape handler for every open overlay (dialog, sheet, palette).
@@ -27,7 +28,10 @@ function ownedByPopup(target: HTMLElement | null): boolean {
 
 export function handleEscape(e: KeyboardEvent): boolean {
   if (e.key !== 'Escape' || e.isComposing || e.defaultPrevented) return false
-  if (ownedByPopup(e.target as HTMLElement | null)) return false
+  const target = e.target as HTMLElement | null
+  // On a toast, Escape goes where it went before the focus came there.
+  const before = target instanceof Element ? placeBeforeToast(target)?.element : undefined
+  if (ownedByPopup(before?.isConnected ? before : target)) return false
   const top = stack[stack.length - 1]
   if (!top) return false
   e.preventDefault()

@@ -147,8 +147,11 @@ A toast is above an open dialog, drawer, popover and the command palette.
 Wherever you put `<Toaster />`, it draws into the body, or into the portal
 element of a nested theme. Using a toast closes nothing. `Alt`+`T`
 (`Option`+`T` on a Mac) takes the keyboard to the toasts, `Tab` goes on to their
-buttons, and the focus returns when you leave them. `Escape` still closes what
-is open. A toaster of your own, such as Sonner's, does none of this.
+buttons, and the focus returns when you leave them or the toast goes. Focus that
+a button of a toast moves, such as into a dialog it opens, stays there; that
+dialog gives it back to where it was before the toast. `Escape` still closes what
+is open. An `onFocus` of your own inside a toast is not called. A toaster of your
+own, such as Sonner's, does none of this.
 
 In tests, wrap the component in `<TimeZoneProvider timeZone="UTC">` and its
 times do not depend on the computer.

@@ -1,7 +1,8 @@
+import * as React from 'react'
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { Dialog } from '../components/dialog.js'
+import { ConfirmDialog, Dialog } from '../components/dialog.js'
 import { Input } from '../components/input.js'
 import { ThemeProvider } from '../theme/provider.js'
 import { toast, Toaster } from './index.js'
@@ -80,5 +81,49 @@ describe('Toaster', () => {
     await waitFor(() => expect(screen.queryByText('Second')).toBeNull())
     expect(screen.getByText('First')).toBeDefined()
     await waitFor(() => expect(document.activeElement).toBe(title))
+  })
+
+  it('leaves the focus in a dialog that its button opens, which gives it back to where it was before the toast', async () => {
+    const user = userEvent.setup()
+    function Page() {
+      const [asked, setAsked] = React.useState(false)
+      return (
+        <>
+          <Input aria-label="Search" />
+          <button type="button" onClick={() => toast('Deleted', { duration: Infinity, action: { label: 'Ask', onClick: () => setAsked(true) } })}>
+            Show
+          </button>
+          <ConfirmDialog open={asked} onOpenChange={setAsked} title="For good?" onConfirm={() => {}} />
+          <Toaster />
+        </>
+      )
+    }
+    render(<Page />)
+    await user.click(screen.getByText('Show'))
+    const ask = await screen.findByRole('button', { name: 'Ask' })
+    act(() => screen.getByLabelText('Search').focus())
+    await user.click(ask)
+    const cancel = await screen.findByRole('button', { name: 'Cancel' })
+    await waitFor(() => expect(screen.queryByText('Deleted')).toBeNull())
+    expect(document.activeElement).toBe(cancel)
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Search')))
+  })
+
+  it('leaves Escape to a popup that had the focus before the toast', async () => {
+    const onOpenChange = open()
+    say('Not saved')
+    const popup = document.body.appendChild(document.createElement('div'))
+    popup.setAttribute('role', 'listbox')
+    popup.tabIndex = -1
+    const action = await screen.findByRole('button', { name: 'Retry Not saved' })
+    // Not through the dialog's trap, which a popup of the library is part of.
+    act(() => void action.dispatchEvent(new FocusEvent('focusin', { bubbles: true, relatedTarget: popup })))
+    const escape = () => act(() => void action.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })))
+    escape()
+    expect(onOpenChange).not.toHaveBeenCalled()
+    popup.remove()
+    escape()
+    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false)
   })
 })
