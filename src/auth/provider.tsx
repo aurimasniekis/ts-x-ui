@@ -352,7 +352,8 @@ export function AuthProvider({ children, adapter: own, features, loginPath = '/s
       status,
       me,
       server: info.data,
-      ready: status !== 'loading' && status !== 'error' && (status !== 'signed-in' || !adapter.info || !info.isPending),
+      // isFetched: a query that failed is pending again while it loads again, and that must not take the page away.
+      ready: status !== 'loading' && status !== 'error' && (status !== 'signed-in' || !adapter.info || !info.isPending || info.isFetched),
       error: me ? undefined : session.error,
       retry: () => void refetch(),
       store,
@@ -362,7 +363,7 @@ export function AuthProvider({ children, adapter: own, features, loginPath = '/s
       loginPath,
       reauth,
     }),
-    [adapter, status, me, info.data, info.isPending, session.error, refetch, store, signOut, ended, left, loginPath, reauth],
+    [adapter, status, me, info.data, info.isPending, info.isFetched, session.error, refetch, store, signOut, ended, left, loginPath, reauth],
   )
   // An installation may have a name of its own.
   const given = useAppInfo()

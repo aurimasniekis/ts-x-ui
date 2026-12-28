@@ -22,6 +22,8 @@ below 1.0, a minor version can break things; such changes are marked.
 
 ### Fixed
 
+- A page of `AuthGuard` stays, with what was typed, while the features load
+  again.
 - A virtual `DataTable` took every row for 36 px high. At density
   `comfortable` the arrow keys could leave the focused row far out of view. It
   now takes the row height of the density. When the density changes, it keeps
