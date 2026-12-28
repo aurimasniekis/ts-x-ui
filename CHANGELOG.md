@@ -5,6 +5,19 @@ below 1.0, a minor version can break things; such changes are marked.
 
 ## Unreleased
 
+### Added
+
+- `TimelineView` takes `tolerance`, in minutes: events that overlap by no more
+  share a lane, and the earlier one is drawn shorter. Off by default.
+
+### Changed
+
+- When `hourWidth` or the width of a `TimelineView` changes, the time an eighth
+  from the left stays there, where the view opens. Before, a zoom kept the time
+  in the middle and another width the time at the left edge. A view at the start
+  of its range stays there when only its width changes; a smooth `scrollTo`
+  started as the width changes can end early.
+
 ### Fixed
 
 - A half-filled form was lost when somebody with two-factor sign-in signed in
@@ -18,6 +31,10 @@ below 1.0, a minor version can break things; such changes are marked.
 - The "Your session has ended" dialog could come back right after signing in,
   with live updates off behind it, when an earlier question who is signed in was
   answered late.
+- Turning a phone and back, with another `hourWidth` for each way, moved a
+  `TimelineView` that does not follow.
+- A hidden `TimelineView` whose `range` changed came back at the start of the
+  range.
 - `DataTable` said nothing when a reload failed while it showed rows. It now
   keeps them and shows a notice above them, with a retry button when there is
   `onRetry`. **An application that already passes `error` gets this notice
