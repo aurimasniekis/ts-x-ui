@@ -601,7 +601,9 @@ function Grid({ part, ref, maxHeight = '44rem', rows, events, range: given, rowH
       // What gets the focus does not end up below the header or the heads.
       style: { maxHeight, scrollPaddingTop: HEADER, scrollPaddingLeft: head },
     },
-    <div key="in" className={cn('relative transition-opacity', busy && 'opacity-60')} style={{ width: head + width, minWidth: '100%' }}>
+    // The view positions what has a style and reads the result at once. With reduced motion the stylesheet gives
+    // everything a 1 ms transition, and the old size would still be there.
+    <div key="in" className={cn('relative transition-opacity motion-reduce:[&_[style]]:transition-none', busy && 'opacity-60')} style={{ width: head + width, minWidth: '100%' }}>
       <p id={about} className="sr-only">
         {`${count(rows.length, 'row')}, times in ${zone}. Only what is in view can be read here. On an event, the arrow keys, Home and End reach all others.`}
       </p>
