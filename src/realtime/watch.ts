@@ -3,7 +3,8 @@
  * `position` gives the sequence number to resume from, `change` names a
  * resource that changed, `gap` says changes were missed for good, and `end`
  * that the session is over. A first connection may ask for the changes of the
- * last seconds with `within`; a `position` that has it too says they follow.
+ * last seconds with `within`; a `position` that has it too says they follow,
+ * and its `latest` is the newest change there was, so those up to it are marked.
  *
  * Reconnecting is done here instead of by the browser, to back off and to
  * stop when the session ended: a refused stream is a bare error to
@@ -26,6 +27,12 @@ export interface ChangeEvent {
   type: string
   id: string
   action: 'created' | 'updated' | 'deleted' | (string & {})
+  /**
+   * The change was recorded before the stream connected and is sent again
+   * because of `within`: not news for a toast or a sound. Never set by a server
+   * that does not send `latest` (go-x changefeed before 0.4.0).
+   */
+  replayed?: boolean
 }
 
 /** The part of EventSource that is used; tests pass a fake. */
@@ -88,6 +95,9 @@ export function createWatch(o: WatchOptions) {
   let timer: ReturnType<typeof setTimeout> | undefined
   let attempt = 0
   let last: number | undefined
+  // The newest change at the first position; a filter may keep that one from us.
+  // A reconnect sends no position, so it stays.
+  let replayedUpTo = 0
   let running = false
   // The question whose answer is waited for. Any other answer is out of date.
   let question: AbortController | undefined
@@ -109,17 +119,20 @@ export function createWatch(o: WatchOptions) {
     }
     on('open', online)
     on('position', (data) => {
-      const { seq, within } = JSON.parse(data) as { seq: number; within?: number }
+      const { seq, within, latest } = JSON.parse(data) as { seq: number; within?: number; latest?: number }
       last = seq
       online()
       if (!fresh) return
       fresh = false
+      replayedUpTo = latest ?? 0
       if (within === undefined || o.covers?.(within) === false) o.onStart?.()
     })
     on('change', (data) => {
       const c = JSON.parse(data) as ChangeEvent
+      // Numbers that start again, as from a restored server, are not replays.
+      if (last !== undefined && c.seq <= last) replayedUpTo = 0
       last = c.seq
-      o.onChange(c)
+      o.onChange(c.seq <= replayedUpTo ? { ...c, replayed: true } : c)
     })
     on('gap', () => o.onGap())
     on('end', () => failed(src))

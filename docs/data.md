@@ -148,10 +148,26 @@ const { state } = useRealtimeConnection()
 ```
 
 A listener of `useLiveEvent` also gets the replayed changes, so some can be
-from before the page was loaded. After a later start a change can come a second
-time; `seq` tells. Before a toast or a sound, check that the
-change is news: compare it with what the page shows, or look at `at`, the time
-the server recorded it (Unix milliseconds, by the server's clock).
+from before the page was loaded. **Check `replayed` before a toast or a sound:**
+
+```tsx
+useLiveEvent('ship', (e) => {
+  if (!e.replayed) toast.success('A ship changed')
+})
+```
+
+`replayed` is true for a change up to `latest`, the newest one there was when the
+stream connected, which go-x changefeed 0.4.0 sends in `position`. After a later
+start, such as `enabled` again, a change that the listener already got comes a
+second time and is marked too, as is one made while the stream was off. If the
+server cannot look back that far, a listener does not get those changes at all;
+the queries are fetched again. A change missed during a reconnect of an open
+stream is not marked: it counts as new.
+`createWatch` marks the same way if its `url` adds `within`.
+
+With an older server nothing is marked. There, compare the change with what the
+page shows, or look at `at`, the time the server recorded it (Unix milliseconds,
+by the server's clock).
 
 After a gap in the stream everything is invalidated, because changes may have
 been missed.

@@ -1,8 +1,9 @@
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
 import { act, render, screen } from '@testing-library/react'
+import type * as React from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiProvider, createClient } from '../api/index.js'
-import { applyChanges, RealtimeProvider, type Affected } from './index.js'
+import { applyChanges, RealtimeProvider, useLiveEvent, type Affected } from './index.js'
 import type { EventSourceLike } from './watch.js'
 
 class FakeSource implements EventSourceLike {
@@ -72,7 +73,7 @@ describe('what was fetched before the first position of the stream', () => {
   }
   const within = () => new URL(source().url, 'http://x').searchParams.get('within')
 
-  async function start(prepare?: (qc: QueryClient) => void) {
+  async function start(prepare?: (qc: QueryClient) => void, extra?: React.ReactNode) {
     load.mockClear()
     loadSession.mockClear()
     loadLater.mockClear()
@@ -91,6 +92,7 @@ describe('what was fetched before the first position of the stream', () => {
           <Ships />
           <Session />
           {later && <Later />}
+          {extra}
         </>
       )
       return (
@@ -209,13 +211,35 @@ describe('what was fetched before the first position of the stream', () => {
 
     it('fetches what a replayed change affects', async () => {
       await start()
-      covered()
+      act(() => source().emit('position', { seq: 4, within: Number(within()), latest: 5 }))
       server = 'new'
       change(5)
       await pass(200)
       expect(screen.getByText('ships new')).toBeInTheDocument()
       expect(load).toHaveBeenCalledTimes(2)
       expect(loadSession).toHaveBeenCalledTimes(1)
+    })
+
+    it('marks what a listener already got before a later start as replayed', async () => {
+      const got: [number, boolean | undefined][] = []
+      function Listener() {
+        useLiveEvent('ship', (e) => got.push([e.seq, e.replayed]))
+        return null
+      }
+      const view = await start(undefined, <Listener />)
+      act(() => source().emit('position', { seq: 4, within: Number(within()), latest: 4 }))
+      change(5)
+      view.switchOff()
+      view.switchOn()
+      await pass(1)
+      act(() => source().emit('position', { seq: 4, within: Number(within()), latest: 5 }))
+      change(5)
+      change(6)
+      expect(got).toEqual([
+        [5, undefined],
+        [5, true],
+        [6, undefined],
+      ])
     })
 
     it('fetches again when the position has no within, as from an older server', async () => {
