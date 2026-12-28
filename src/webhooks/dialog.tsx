@@ -14,7 +14,7 @@ import { Notice } from '../components/feedback.js'
 import { Field } from '../components/field.js'
 import { Input, NumberInput } from '../components/input.js'
 import { useWatchSend } from '../core/focus-after-send.js'
-import { leaveField } from '../core/leave-field.js'
+import { askAgain, leaveField } from '../core/refusal.js'
 import { holdIncomplete } from '../core/incomplete.js'
 import { cn } from '../core/cn.js'
 import { useAlive } from '../core/form-record.js'
@@ -161,7 +161,7 @@ function OpenWebhookDialog({ webhook: given, onClose, onCreated }: WebhookDialog
             e.preventDefault()
             if (holdIncomplete(e.currentTarget)) return
             const answer = watch(e.currentTarget)
-            void form.handleSubmit().finally(() => answer(!form.state.isValid))
+            void askAgain(form).finally(() => answer(!form.state.isValid))
           }}
         >
           {conflict ? (

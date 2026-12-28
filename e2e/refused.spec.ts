@@ -31,10 +31,10 @@ for (const where of ['page', 'dialog'])
     await save.click()
     await expect(name).toBeFocused()
     await save.click()
-    await expect(form.getByText('Sends 2, cancelled 0')).toBeVisible()
+    await expect(form.getByText('Asked 2, cancelled 0')).toBeVisible()
     await expect(name).toBeFocused()
     await form.getByRole('button', { name: 'Cancel' }).click()
-    await expect(form.getByText('Sends 2, cancelled 1')).toBeVisible()
+    await expect(form.getByText('Asked 2, cancelled 1')).toBeVisible()
     await expect(name).toHaveAccessibleDescription('Refused')
   })
 
@@ -42,6 +42,20 @@ for (const where of ['page', 'dialog'])
 test('a double click on the send button still moves the focus', async ({ page }) => {
   await page.getByRole('button', { name: 'Save' }).dblclick()
   await expect(page.getByLabel('Name')).toBeFocused()
+})
+
+// The messages stay while the server is asked again, or the button would move up
+// and the second click of the two would hit the one below.
+test('a double click on a second send still moves the focus', async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 1800 })
+  const save = page.getByRole('button', { name: 'Save' })
+  const name = page.getByLabel('Name')
+  await save.click()
+  await expect(name).toBeFocused()
+  await save.dblclick()
+  await expect(page.getByText('Asked 2, cancelled 0')).toBeVisible()
+  await expect(name).toHaveAccessibleDescription('Refused')
+  await expect(name).toBeFocused()
 })
 
 test('the focus stays with a reader who went on during the check', async ({ page }) => {

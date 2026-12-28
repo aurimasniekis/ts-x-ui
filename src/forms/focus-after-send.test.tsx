@@ -11,7 +11,7 @@ import { AccessProvider } from '../permissions/index.js'
 import { TokenForm } from '../tokens/index.js'
 import { UserForm } from '../users/index.js'
 import { WebhookDialog } from '../webhooks/index.js'
-import { serverSubmit, useAppForm, useBoundField } from './index.js'
+import { serverSubmit, submitTo, useAppForm, useBoundField } from './index.js'
 
 /** Until the frame in which the focus is moved has passed. */
 const frame = () => act(() => new Promise<void>((done) => requestAnimationFrame(() => setTimeout(done, 20))))
@@ -362,14 +362,177 @@ describe('a move that needs more than one try', () => {
   })
 })
 
+describe('a send after a refusal', () => {
+  interface Times {
+    start: string
+    end: string
+  }
+  const fields = ['start', 'end']
+  const ways = {
+    serverSubmit: (send: (v: Times) => Promise<unknown>) => serverSubmit(send, fields),
+    // Without canSubmitWhenInvalid, as an application may have it.
+    submitTo: (send: (v: Times) => Promise<unknown>) => ({ validators: { onSubmitAsync: ({ value }: { value: Times }) => submitTo(() => send(value), fields) } }),
+  }
+  function Range({ way, send, own }: { way: keyof typeof ways; send: (v: Times) => Promise<unknown>; own?: boolean }) {
+    const form = useAppForm({ defaultValues: { start: '5', end: '3' }, ...ways[way](send) })
+    return (
+      <form.AppForm>
+        <form.FormRoot>
+          <form.FormErrors />
+          <form.AppField name="start">{(f) => <f.TextField label="Start" />}</form.AppField>
+          <form.AppField name="end">{(f) => <f.TextField label="End" />}</form.AppField>
+          {own ? (
+            <button
+              type="button"
+              onClick={() => {
+                // As docs/forms.md says for a send of your own.
+                form.setErrorMap({ onSubmit: { fields: {} } })
+                void form.handleSubmit()
+              }}
+            >
+              Save
+            </button>
+          ) : (
+            <form.SubmitButton />
+          )}
+        </form.FormRoot>
+      </form.AppForm>
+    )
+  }
+
+  describe.each(['serverSubmit', 'submitTo'] as const)('with %s', (way) => {
+    it('asks once for each press when another field was what had to be corrected', async () => {
+      const user = userEvent.setup()
+      const send = vi.fn(async (v: Times) => {
+        if (!(v.start < v.end)) throw refused('body.end')
+      })
+      render(<Range way={way} send={send} />)
+      await user.click(save())
+      await frame()
+      await user.click(save())
+      await frame()
+      expect(send).toHaveBeenCalledTimes(2)
+      expect(field('End')).toHaveFocus()
+      await user.clear(field('Start'))
+      await user.type(field('Start'), '1')
+      await user.click(save())
+      await frame()
+      expect(send).toHaveBeenCalledTimes(3)
+      expect(field('End')).not.toHaveAttribute('aria-invalid')
+    })
+
+    it('asks again about a value that has not changed, which may be free by now', async () => {
+      const user = userEvent.setup()
+      const send = vi.fn(async () => {}).mockRejectedValueOnce(refused('body.end'))
+      render(<Range way={way} send={send} />)
+      await user.click(save())
+      await frame()
+      expect(field('End')).toHaveAccessibleDescription(/is wrong/)
+      await user.click(save())
+      await frame()
+      expect(send).toHaveBeenCalledTimes(2)
+      expect(field('End')).not.toHaveAttribute('aria-invalid')
+    })
+
+    it('asks again after a refusal of the form as a whole', async () => {
+      const user = userEvent.setup()
+      const send = vi.fn(async () => {}).mockRejectedValueOnce(new ApiError(409, 'conflict', 'Not now'))
+      render(<Range way={way} send={send} />)
+      await user.click(save())
+      await frame()
+      expect(screen.getByRole('alert')).toBeInTheDocument()
+      await user.click(save())
+      await frame()
+      expect(send).toHaveBeenCalledTimes(2)
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    })
+
+    it('can be sent again by a send of your own', async () => {
+      const user = userEvent.setup()
+      const send = vi.fn(async () => {}).mockRejectedValueOnce(refused('body.end'))
+      render(<Range way={way} send={send} own />)
+      await user.click(save())
+      await frame()
+      await user.click(save())
+      await frame()
+      expect(send).toHaveBeenCalledTimes(2)
+      expect(field('End')).not.toHaveAttribute('aria-invalid')
+    })
+  })
+
+  it('keeps the messages while the answer is awaited, and when a field stops the send', async () => {
+    const user = userEvent.setup()
+    const second = later()
+    const send = vi.fn(() => second.promise).mockRejectedValueOnce(refused('body.end'))
+    function Both() {
+      const form = useAppForm({ defaultValues: { start: '1', end: '3' }, ...serverSubmit(send, ['start', 'end']) })
+      return (
+        <form.AppForm>
+          <form.FormRoot>
+            <form.AppField name="start" validators={{ onSubmit: ({ value }) => (value ? undefined : 'Needed') }}>
+              {(f) => <f.TextField label="Start" />}
+            </form.AppField>
+            <form.AppField name="end">{(f) => <f.TextField label="End" />}</form.AppField>
+            <form.SubmitButton />
+          </form.FormRoot>
+        </form.AppForm>
+      )
+    }
+    render(<Both />)
+    await user.click(save())
+    await frame()
+    await user.clear(field('Start'))
+    await user.click(save())
+    await frame()
+    expect(send).toHaveBeenCalledTimes(1)
+    expect(field('End')).toHaveAccessibleDescription(/is wrong/)
+    await user.type(field('Start'), '1')
+    await user.click(save())
+    await frame()
+    expect(send).toHaveBeenCalledTimes(2)
+    expect(field('End')).toHaveAccessibleDescription(/is wrong/)
+    await second.answer()
+    expect(field('End')).not.toHaveAttribute('aria-invalid')
+  })
+
+  it('is still stopped by a validator of the field itself', async () => {
+    const user = userEvent.setup()
+    const send = vi.fn(async () => {})
+    function Own() {
+      const form = useAppForm({ defaultValues: { first: '' }, ...serverSubmit(send, ['first']) })
+      return (
+        <form.AppForm>
+          <form.FormRoot>
+            <form.AppField name="first" validators={{ onSubmit: ({ value }) => (value ? undefined : 'Needed') }}>
+              {(f) => <f.TextField label="First" />}
+            </form.AppField>
+            <form.SubmitButton />
+          </form.FormRoot>
+        </form.AppForm>
+      )
+    }
+    render(<Own />)
+    await user.click(save())
+    await frame()
+    await user.click(save())
+    await frame()
+    expect(send).not.toHaveBeenCalled()
+    expect(field('First')).toHaveAccessibleDescription('Needed')
+  })
+})
+
 /** The library's own forms do the same, FormRoot or not. */
 describe("a send that a form of the library refuses", () => {
   const me = { authenticated: true, limited: false, user: { id: 'u', username: 'ada', name: 'Ada' }, roles: [], permissions: [], two_factor_enabled: false, has_password: true, csrf_token: 'c', providers: [] }
+  const asked: string[] = []
   function show(ui: React.ReactNode, routes: Record<string, [number, unknown]> = {}) {
+    asked.length = 0
     const all: Record<string, [number, unknown]> = { 'GET /auth/me': [200, me], 'GET /setup': [200, { required: true }], 'GET /access': [200, { roles: [], permissions: [] }], 'GET /webhooks/event-types': [200, []], 'GET /features': [200, { name: 'S', version: '1', features: {} }], ...routes }
     const client = createClient({
       fetch: async (input, init) => {
-        const [status, body] = all[`${init?.method ?? 'GET'} ${String(input).replace('/api/v1', '')}`] ?? [404, { code: 'not_found', title: 'None' }]
+        const route = `${init?.method ?? 'GET'} ${String(input).replace('/api/v1', '')}`
+        asked.push(route)
+        const [status, body] = all[route] ?? [404, { code: 'not_found', title: 'None' }]
         return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': status < 400 ? 'application/json' : 'application/problem+json' } })
       },
     })
@@ -407,6 +570,22 @@ describe("a send that a form of the library refuses", () => {
     const user = show(<WebhookDialog onClose={vi.fn()} onCreated={vi.fn()} />)
     await press(user, 'Create webhook')
     await focused('Name *')
+  })
+
+  it.each([
+    ['TokenForm', () => <TokenForm onIssued={vi.fn()} onClose={vi.fn()} />, 'POST /auth/tokens', 'Create token', async () => {}],
+    ['UserForm', () => <UserForm onClose={vi.fn()} />, 'POST /users', 'Create user', async (user: ReturnType<typeof userEvent.setup>) => user.click(await screen.findByRole('radio', { name: 'Reader' }))],
+    ['WebhookDialog', () => <WebhookDialog onClose={vi.fn()} onCreated={vi.fn()} />, 'POST /webhooks', 'Create webhook', async (user: ReturnType<typeof userEvent.setup>) => user.type(field('Address *'), 'https://example.com/hook')],
+  ] as const)('%s asks the server at each press', async (_, form, route, button, fill) => {
+    const user = show(form(), { [route]: no(route === 'POST /users' ? 'display_name' : 'name'), 'GET /access': [200, { roles: [{ id: 'reader', label: 'Reader', permissions: [] }], permissions: [] }] })
+    await user.type(await screen.findByLabelText(route === 'POST /users' ? 'Name' : 'Name *'), 'taken')
+    if (route === 'POST /users') await user.type(field('Username *'), 'ada')
+    await fill(user)
+    for (const times of [1, 2]) {
+      await press(user, button)
+      await waitFor(() => expect(asked.filter((a) => a === route)).toHaveLength(times))
+      await focused(route === 'POST /users' ? 'Name' : 'Name *')
+    }
   })
 
   it('CredentialForm, before and after the server', async () => {

@@ -20,12 +20,12 @@ below 1.0, a minor version can break things; such changes are marked.
   for server errors shown at fields, not for a reader who went on meanwhile,
   which `SectionForm` now respects too. An application that moves the focus
   itself wins. To keep the focus where it is with `FormRoot`, call
-  `preventDefault` and `stopPropagation` in its `onSubmit` and then
-  `form.handleSubmit()`; see [Forms](docs/forms.md).
+  `preventDefault` and `stopPropagation` in its `onSubmit` and send it
+  yourself; see [Forms](docs/forms.md).
 - **Leaving a field no longer takes away what a refused send said of it.** The
   message stays until the value changes, in the bound fields, in
-  `useBoundField` and in the users, tokens and webhooks forms, so a refused
-  value is not sent to the server again until it changes. Before, the next
+  `useBoundField` and in the users, tokens and webhooks forms; the next send
+  asks again. Before, the next
   press on Save or Cancel could be lost, as the message went and the button
   moved. A field that calls TanStack's `handleBlur` itself still drops it.
 - `TimelineView` opens faster. Made in the browser, it now draws its first
@@ -39,6 +39,12 @@ below 1.0, a minor version can break things; such changes are marked.
 
 ### Fixed
 
+- Save did nothing after a server refusal until the refused field had been
+  visited and left, or changed: also when another field was what had to be
+  corrected, or the name had become free. `FormRoot` and the users, tokens and
+  webhooks forms now ask the server at each send, and the old messages stay until
+  it answers. A send of your own with `form.handleSubmit()` has to clear them
+  first, see [Forms](docs/forms.md).
 - A half-filled form was lost when somebody with two-factor sign-in signed in
   again in the "Your session has ended" dialog: after the password the page left
   for the sign-in page. The dialog now asks for the code, or a recovery code,

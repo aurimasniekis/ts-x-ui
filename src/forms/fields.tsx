@@ -8,7 +8,7 @@ import { Combobox, MultiSelect, type ComboboxProps, type MultiSelectProps } from
 import { KeyValueEditor, TagsInput, type KeyValue, type KeyValueEditorProps, type TagsInputProps } from '../inputs/lists.js'
 import { ColorInput, CronInput, SecretInput, URLInput, type SecretInputProps, type SecretValue, type TextInputProps } from '../inputs/text.js'
 import { DateInput, DateTimeInput, DurationInput, RetentionPolicyInput, TimeInput, TimezoneSelect, type DateInputProps, type DateTimeInputProps, type DurationInputProps, type RetentionPolicyInputProps } from '../inputs/time.js'
-import { leaveField } from '../core/leave-field.js'
+import { leaveField } from '../core/refusal.js'
 import { useFieldContext } from './context.js'
 import { firstError } from './submit.js'
 

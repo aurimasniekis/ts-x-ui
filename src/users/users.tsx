@@ -17,7 +17,7 @@ import { Field } from '../components/field.js'
 import { Spinner } from '../components/spinner.js'
 import { Input, PasswordInput } from '../components/input.js'
 import { useWatchSend } from '../core/focus-after-send.js'
-import { leaveField } from '../core/leave-field.js'
+import { askAgain, leaveField } from '../core/refusal.js'
 import { useAlive, useFormRecord } from '../core/form-record.js'
 import { firstError, submitTo } from '../forms/index.js'
 import { useNavigation } from '../navigation/adapter.js'
@@ -167,7 +167,7 @@ function OpenUserForm({ user: given, onClose, toInput = (i) => i, children, onSa
       onSubmit={(e) => {
         e.preventDefault()
         const answer = watch(e.currentTarget)
-        void form.handleSubmit().finally(() => answer(!form.state.isValid))
+        void askAgain(form).finally(() => answer(!form.state.isValid))
       }}
       className="flex flex-col gap-(--space-form)"
     >

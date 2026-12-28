@@ -19,7 +19,7 @@ import { Segmented } from '../components/tabs.js'
 import { RelativeTime, Timestamp } from '../components/time.js'
 import { Tooltip } from '../components/tooltip.js'
 import { useWatchSend } from '../core/focus-after-send.js'
-import { leaveField } from '../core/leave-field.js'
+import { askAgain, leaveField } from '../core/refusal.js'
 import { firstError, submitTo } from '../forms/index.js'
 import { usePermissions, type Grant } from '../permissions/index.js'
 import { SectionedPage, SettingsList, SettingsRow, SettingsSection, type PageProps, type SettingsSectionProps } from '../settings/page.js'
@@ -134,7 +134,7 @@ export function TokenForm({ onIssued, onClose, lifetimes = [7, 30, 90, 365] }: {
       onSubmit={(e) => {
         e.preventDefault()
         const answer = watch(e.currentTarget)
-        void form.handleSubmit().finally(() => answer(!form.state.isValid))
+        void askAgain(form).finally(() => answer(!form.state.isValid))
       }}
     >
       <form.Subscribe selector={(s) => firstError(s.errors)}>{(error) => error && <Notice tone="danger">{error}</Notice>}</form.Subscribe>

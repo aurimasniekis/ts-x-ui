@@ -63,15 +63,25 @@ form yourself:
 <form.FormRoot onSubmit={(e) => {
   e.preventDefault()
   e.stopPropagation()
+  // TanStack does not send while a field holds what the last send said of it.
+  form.setErrorMap({ onSubmit: { fields: {} } })
   void form.handleSubmit()
 }}>
 ```
 
 **The message of a refused send** stays until the value changes, also when the
-field is left, and the server is not asked about an unchanged refused value
-again. The fields here and `useBoundField`'s `blur` do this. A field
+field is left. The fields here and `useBoundField`'s `blur` do this. A field
 that calls TanStack's `field.handleBlur()` itself loses the message on leaving,
 and a press on a button can then miss it, as the button moves.
+
+**The next send asks the server again**, also about a value that has not
+changed: another field may have been what was wrong, or the name may be free by
+now. `FormRoot` and the library's own forms clear what the form's validators
+and the server said, and a validator of the field itself runs again. TanStack's
+own `form.handleSubmit()` does not send while a field holds such an error. If
+you call it yourself, from a button that is not of type `submit` or in an
+`onSubmit` that prevents the default, clear them first with
+`form.setErrorMap({ onSubmit: { fields: {} } })`.
 
 `useAppForm` returns TanStack's own form: `form.Field`, `form.Subscribe`,
 validators and `form.store` work as its documentation says. `withForm` and

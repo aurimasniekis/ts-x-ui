@@ -33,13 +33,13 @@ function Refused() {
 }
 
 function Server() {
-  const [sends, setSends] = React.useState(0)
+  const [asked, setAsked] = React.useState(0)
   const [cancelled, setCancelled] = React.useState(0)
-  const form = useAppForm({ defaultValues: { token: '', name: '', seats: '' }, ...serverSubmit(refuse, ['name', 'seats']) })
+  const form = useAppForm({ defaultValues: { token: '', name: '', seats: '' }, ...serverSubmit(() => (setAsked((n) => n + 1), refuse()), ['name', 'seats']) })
   const [advanced, setAdvanced] = React.useState(false)
   return (
     <form.AppForm>
-      <form.FormRoot onSubmit={() => setSends((n) => n + 1)}>
+      <form.FormRoot>
         {/* A section that is closed, but keeps its fields. */}
         <Button className="self-start" aria-expanded={advanced} onClick={() => setAdvanced(!advanced)}>
           Advanced
@@ -54,7 +54,7 @@ function Server() {
         <form.SubmitButton />
         <Button onClick={() => setCancelled((n) => n + 1)}>Cancel</Button>
         <p>
-          Sends {sends}, cancelled {cancelled}
+          Asked {asked}, cancelled {cancelled}
         </p>
       </form.FormRoot>
     </form.AppForm>

@@ -6,6 +6,7 @@ import { Button, IconButton, type ButtonProps } from '../components/button.js'
 import { Notice } from '../components/feedback.js'
 import { useWatchSend } from '../core/focus-after-send.js'
 import { holdIncomplete, restoreIncomplete } from '../core/incomplete.js'
+import { askAgain } from '../core/refusal.js'
 import { fieldContext, formContext, useFormContext } from './context.js'
 import * as fields from './fields.js'
 import { firstError, submitTo, type SubmitErrors } from './submit.js'
@@ -35,7 +36,7 @@ export function FormRoot({ className, onSubmit, children, ...props }: React.Comp
         // A dialog's form inside another form must not submit both.
         e.stopPropagation()
         const answer = watch(e.currentTarget)
-        void form.handleSubmit().finally(() => answer(!form.state.isValid))
+        void askAgain(form).finally(() => answer(!form.state.isValid))
       }}
       {...props}
     >

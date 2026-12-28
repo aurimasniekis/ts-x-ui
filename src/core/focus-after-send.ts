@@ -25,6 +25,7 @@ export function watchSend(form: HTMLElement) {
   const before = new Set(doc.querySelectorAll(DIALOG))
   // A dialog that the send itself opened, to confirm it or to ask for the
   // password: what is done there is a step of the send.
+  const sends = () => Array.from((form as HTMLFormElement).elements as HTMLCollectionOf<HTMLButtonElement>).filter((b) => b.type === 'submit')
   const asking = (at: EventTarget | null) => {
     const dialog = at instanceof win.Element ? at.closest(DIALOG) : null
     return dialog && !before.has(dialog) ? dialog : null
@@ -36,13 +37,11 @@ export function watchSend(form: HTMLElement) {
     if (key === 'Enter' && e.target === from) return true
     const point = e.type === 'touchstart' ? (e as TouchEvent).touches[0] : e.type === 'pointerdown' ? (e as PointerEvent) : undefined
     if (!point && key !== 'Enter' && key !== ' ') return false
-    return Array.from((form as HTMLFormElement).elements as HTMLCollectionOf<HTMLButtonElement>).some((button) => {
-      if (button.type !== 'submit') return false
-      if (button.contains(e.target as Node)) return true
-      if (!point) return false
-      const r = button.getBoundingClientRect()
-      return r.width > 0 && point.clientX >= r.left && point.clientX <= r.right && point.clientY >= r.top && point.clientY <= r.bottom
-    })
+    const buttons = sends()
+    if (buttons.some((b) => b.contains(e.target as Node))) return true
+    if (!point) return false
+    const on = (r: DOMRect) => r.width > 0 && point.clientX >= r.left && point.clientX <= r.right && point.clientY >= r.top && point.clientY <= r.bottom
+    return buttons.some((b) => on(b.getBoundingClientRect()))
   }
   let moved = false
   let frame = 0
