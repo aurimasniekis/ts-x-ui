@@ -52,6 +52,7 @@ export interface SecretOnceDialogProps {
 
 /** SecretOnceDialog shows a new secret, once. A click beside it does not close it, so the secret is not lost by accident. */
 export function SecretOnceDialog({ title = 'Copy it now', description = 'It is shown only once.', label, secret, children, doneLabel = 'I have copied it', onClose }: SecretOnceDialogProps) {
+  // A double click sends a second click too. Once the next secret is there it would close that one unseen, so only a single click closes this one.
   return (
     <Dialog open>
       <DialogContent title={title} description={description} size="lg" dismissible={false}>
@@ -60,7 +61,12 @@ export function SecretOnceDialog({ title = 'Copy it now', description = 'It is s
           {children}
         </div>
         <DialogFooter>
-          <Button variant="primary" onClick={onClose}>
+          <Button
+            variant="primary"
+            onClick={(e) => {
+              if (e.detail < 2) onClose()
+            }}
+          >
             {doneLabel}
           </Button>
         </DialogFooter>
