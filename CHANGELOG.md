@@ -23,7 +23,10 @@ below 1.0, a minor version can break things; such changes are marked.
   are in the page, for thousands of events, and the keyboard reaches all of them
   and shows the text of each.
   An event with `to` is a link. Any event can have a `className`, and the view's
-  `eventLabel` adds to their names.
+  `eventLabel` adds to their names. `renderEvent` also gets the size of the box.
+  With `follow` the view goes with the clock until the reader moves it
+  sideways, says so through `onFollowChange`, and goes back when `follow` is true
+  again.
   Overlapping events make a row grow, or with `rowHeight` share it, those on now
   first. Short events that follow each other stay in one lane and are drawn
   narrower where the next one leaves no room; see
