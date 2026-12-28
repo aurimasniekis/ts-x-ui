@@ -494,6 +494,26 @@ describe('a form that stays after it saved', () => {
   })
 })
 
+describe('a UserForm with a field of the application', () => {
+  it('keeps what was typed there since the save was sent', async () => {
+    const t = setup(null, { 'PUT /users/a': () => [200, alice, '"a2"'] })
+    const form = (etag: string) => (
+      <AuthProvider features={{}}>
+        <UserForm user={{ data: alice, etag }} onClose={() => {}}>
+          <input aria-label="Team" />
+        </UserForm>
+      </AuthProvider>
+    )
+    t.show(form('"a1"'))
+    await t.user.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(t.writes()).toHaveLength(1))
+    await act(async () => {})
+    await t.user.type(screen.getByLabelText('Team'), 'Blue')
+    t.show(form('"a2"'))
+    expect(screen.getByLabelText('Team')).toHaveValue('Blue')
+  })
+})
+
 describe('SectionForm', () => {
   const Demo = ({ section }: { section: string }) => (
     <SectionForm settings={useSettings<{ host: string }>(section)} noun="The settings">
