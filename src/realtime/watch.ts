@@ -47,8 +47,16 @@ export interface WatchOptions {
    * to fetch, before this call may be out of date: fetch it again. Later
    * connections continue with `after` and do not call this. Nor does one whose
    * `position` has `within`, because `url` asked for it: the changes follow.
+   * Unless `covers` says that they do not reach back far enough.
    */
   onStart?: () => void
+  /**
+   * Asked when such a connection's `position` has `within`. The server counts
+   * back from when the request reached it, which may be long after `url` was
+   * asked. false means that changes may be missing, and `onStart` is called.
+   * Without it, `within` is believed.
+   */
+  covers?: (within: number) => boolean
   onState?: (s: WatchState) => void
   /**
    * Whether the session still holds, asked before every reconnect. false is asked
@@ -106,7 +114,7 @@ export function createWatch(o: WatchOptions) {
       online()
       if (!fresh) return
       fresh = false
-      if (within === undefined) o.onStart?.()
+      if (within === undefined || o.covers?.(within) === false) o.onStart?.()
     })
     on('change', (data) => {
       const c = JSON.parse(data) as ChangeEvent

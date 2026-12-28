@@ -28,9 +28,11 @@ below 1.0, a minor version can break things; such changes are marked.
   the last seconds with `within` (go-x changefeed 0.3.0 and later). With an
   older server, or when the server cannot look back that far, **it loads what
   the page shows a second time**. A listener of `useLiveEvent` can now get
-  changes from shortly before the page loaded. A server of your own has to
+  changes from shortly before the page loaded, and after a later start the same
+  change a second time. A server of your own has to
   ignore parameters it does not know. `createWatch` has a new optional
-  `onStart` for a watch of your own, and a change has its time in `at`. See
+  `onStart` and `covers` for a watch of your own, and a change has its time in
+  `at`. See
   [Realtime](docs/data.md#realtime).
 - A page of `AuthGuard` stays, with what was typed, while the features load
   again.

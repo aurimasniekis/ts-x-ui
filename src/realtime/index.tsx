@@ -80,16 +80,21 @@ const LOOK_BACK = 300
 const WITHIN_TRIES = 3
 
 /**
- * How many seconds of changes a stream that starts anew has to replay: those
- * since the oldest thing that may be out of date began. That is the page, or
- * older data that was restored into the cache. undefined when the server cannot
- * look back that far.
+ * How long ago, in milliseconds, the oldest thing that may be out of date began.
+ * That is the page, or older data that was restored into the cache. Data dated
+ * in the future has an age that is not known, which counts as endless.
  */
-function lookBack(qc: QueryClient): number | undefined {
+function oldestAge(qc: QueryClient): number {
   // The monotonic clock may stand still while the machine sleeps, the wall clock may be set back: the longer one.
   let age = Math.max(performance.now(), Date.now() - performance.timeOrigin)
-  for (const q of qc.getQueryCache().getAll()) if (q.queryKey[0] !== 'session' && q.state.data !== undefined) age = Math.max(age, Date.now() - q.state.dataUpdatedAt)
-  const seconds = Math.ceil(age / 1000) + MARGIN
+  for (const q of qc.getQueryCache().getAll())
+    if (q.queryKey[0] !== 'session' && q.state.data !== undefined) age = Math.max(age, q.state.dataUpdatedAt > Date.now() ? Infinity : Date.now() - q.state.dataUpdatedAt)
+  return age
+}
+
+/** How many seconds of changes a stream that starts anew has to replay. undefined when the server cannot look back that far. */
+function lookBack(qc: QueryClient): number | undefined {
+  const seconds = Math.ceil(oldestAge(qc) / 1000) + MARGIN
   return seconds <= LOOK_BACK ? seconds : undefined
 }
 
@@ -156,6 +161,8 @@ export function RealtimeProvider({ children, affected = {}, enabled = true, path
       },
       onGap: () => invalidate(qc, {}, wanted),
       onStart: () => refetchEarlier(qc, wanted),
+      // Asked late, or with older data restored since: what is left of the margin no longer covers a write.
+      covers: (within) => oldestAge(qc) <= (within - MARGIN / 2) * 1000,
       onState: (s) => {
         setState(s)
         if (s === 'online') hadStream.add(qc)

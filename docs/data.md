@@ -97,12 +97,16 @@ A server that can replay that far, such as go-x changefeed 0.3.0, answers with
 other change, so **a usual page load asks for everything once**, and again only
 for what a replayed change affects. The data may have that change already.
 
+The request may reach the server long after the value was worked out, or older
+data may be restored meanwhile. So the age is checked again when `position`
+arrives: if less than 5 s of the margin is left, it counts as not covered.
+
 The server cannot when the value is above 300 s, when too much changed (go-x:
 more than 1000 changes), or when its log does not reach back that far. Then, and
 with a server that does not know `within`, `position` has none and what was
 fetched or began to be fetched before it is fetched again, once: queries on
-screen at once, others when they are next used. Above 300 s the provider does
-not send `within`, so a later start on a page that has been open for a while
+screen at once, others when they are next used. Above 300 s, or with data dated
+in the future, the provider does not send `within`, so a later start on a page that has been open for a while
 does this.
 
 For this second fetch, a first fetch that is still running is left to finish and
@@ -116,7 +120,8 @@ A server of your own has to ignore parameters it does not know. One that refuses
 without it and fetches again, some seconds later than usual.
 
 `createWatch` sends what your `url` returns, and calls `onStart` for a
-`position` without `within`. If `url` adds `within`, work it out on every call.
+`position` without `within`. If `url` adds `within`, work it out on every call,
+and give `covers` to say when a `position` with `within` came too late.
 
 Inside an `AuthProvider` the page follows the session. After the third "not
 signed in" the dialog "Your session has ended" opens over a page of `AuthGuard`, as it does
@@ -143,7 +148,8 @@ const { state } = useRealtimeConnection()
 ```
 
 A listener of `useLiveEvent` also gets the replayed changes, so some can be
-from before the page was loaded. Before a toast or a sound, check that the
+from before the page was loaded. After a later start a change can come a second
+time; `seq` tells. Before a toast or a sound, check that the
 change is news: compare it with what the page shows, or look at `at`, the time
 the server recorded it (Unix milliseconds, by the server's clock).
 

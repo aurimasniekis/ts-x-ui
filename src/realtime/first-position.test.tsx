@@ -276,6 +276,35 @@ describe('what was fetched before the first position of the stream', () => {
       expect(within()).toBe('70')
     })
 
+    it.each([
+      ['nothing', 4000, 1],
+      ['what was fetched', 22_000, 2],
+    ])('fetches %s again when the stream reaches the server late (page of %i ms)', async (_, age, loads) => {
+      await start()
+      expect(within()).toBe('12')
+      pageAge(age)
+      server = 'new'
+      covered()
+      await pass(1000)
+      expect(load).toHaveBeenCalledTimes(loads)
+      expect(loadSession).toHaveBeenCalledTimes(1)
+    })
+
+    it('fetches again when older data was restored after the stream was opened', async () => {
+      const { qc } = await start()
+      qc.setQueryData(['saved'], 'x', { updatedAt: Date.now() - 200_000 })
+      server = 'new'
+      covered()
+      await pass(1000)
+      expect(screen.getByText('ships new')).toBeInTheDocument()
+      expect(qc.getQueryState(['saved'])?.isInvalidated).toBe(true)
+    })
+
+    it('leaves it out when data is dated in the future, whose age is not known', async () => {
+      await start((qc) => qc.setQueryData(['saved'], 'x', { updatedAt: Date.now() + 60_000 }))
+      expect(within()).toBeNull()
+    })
+
     it('counts the sleep of a machine, which the monotonic clock may not', async () => {
       vi.setSystemTime(performance.timeOrigin + 200_000)
       await start()
