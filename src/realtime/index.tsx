@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { useQueryClient, type QueryClient, type QueryKey } from '@tanstack/react-query'
+import { useQueryClient, type InvalidateQueryFilters, type Query, type QueryClient, type QueryKey } from '@tanstack/react-query'
 import { useClient } from '../api/context.js'
 import { ApiError } from '../api/client.js'
 import type { Me } from '../auth/adapter.js'
@@ -12,13 +12,90 @@ export * from './watch.js'
 /** Which queries a change makes stale, by kind of resource. `*` is for every change. */
 export type Affected = Record<string, readonly QueryKey[] | ((change: ChangeEvent) => readonly QueryKey[])>
 
-/** applyChanges marks what a batch of changes affects as stale; what is on screen is fetched again. */
-export function applyChanges(qc: QueryClient, changes: readonly ChangeEvent[], affected: Affected): void {
+// Queries whose running fetch is to be repeated, each with everyone who asked: whether they still want it.
+const repeats = new WeakMap<Query, Set<() => boolean>>()
+
+const always = () => true
+
+/** Fetches a query once more when its running fetch has ended, however often this is asked until then. */
+function repeatAfter(qc: QueryClient, query: Query, wanted: () => boolean): void {
+  const asked = repeats.get(query)
+  if (asked) return void asked.add(wanted)
+  const running = query.promise
+  if (!running) return
+  const callers = new Set([wanted])
+  repeats.set(query, callers)
+  const again = () => {
+    repeats.delete(query)
+    // Busy again is a later fetch, which is right already. One that failed stays, not to fall back to loading.
+    if (![...callers].some((still) => still()) || query.state.fetchStatus !== 'idle' || query.state.data === undefined) return
+    void qc.invalidateQueries({ predicate: (q) => q === query })
+  }
+  void running.then(again, again)
+}
+
+/**
+ * invalidateQueries reuses a first fetch that is running, and leaves alone the
+ * fetch of a query that is not on screen, though either answer may be from
+ * before the change. Such a fetch is repeated when it has ended.
+ */
+function invalidate(qc: QueryClient, filters: InvalidateQueryFilters, wanted: () => boolean): void {
+  const kept = qc.getQueryCache().findAll(filters).filter((q) => (q.state.data === undefined || !q.isActive()) && q.state.fetchStatus !== 'idle')
+  void qc.invalidateQueries(filters)
+  for (const query of kept) repeatAfter(qc, query, wanted)
+}
+
+function apply(qc: QueryClient, changes: readonly ChangeEvent[], affected: Affected, wanted: () => boolean): void {
   const keys = new Map<string, QueryKey>()
   for (const c of changes)
     // Own keys only: the type comes from the server, and a plain object also has constructor.
     for (const rule of [Object.hasOwn(affected, c.type) ? affected[c.type] : undefined, affected['*']]) for (const k of (typeof rule === 'function' ? rule(c) : rule) ?? []) keys.set(JSON.stringify(k), k)
-  for (const queryKey of keys.values()) void qc.invalidateQueries({ queryKey })
+  for (const queryKey of keys.values()) invalidate(qc, { queryKey }, wanted)
+}
+
+/** applyChanges marks what a batch of changes affects as stale; what is on screen is fetched again. */
+export function applyChanges(qc: QueryClient, changes: readonly ChangeEvent[], affected: Affected): void {
+  apply(qc, changes, affected, always)
+}
+
+/**
+ * Fetches again what was fetched, or began to be fetched, before now: a stream
+ * that starts anew does not send what changed until then. The session is not
+ * touched, it is followed on its own. A fetch that is still running is left to
+ * finish and then repeated, so nothing falls back to loading and nothing is
+ * fetched three times. A query that only failed stays as it is.
+ */
+function refetchEarlier(qc: QueryClient, wanted: () => boolean): void {
+  const earlier = qc.getQueryCache().findAll({ predicate: (q) => q.queryKey[0] !== 'session' && (q.state.data !== undefined || q.state.fetchStatus !== 'idle') })
+  const settled = new Set(earlier.filter((q) => q.state.fetchStatus === 'idle'))
+  if (settled.size) void qc.invalidateQueries({ predicate: (q) => settled.has(q) })
+  for (const query of earlier) if (!settled.has(query)) repeatAfter(qc, query, wanted)
+}
+
+/** What `within` adds to the age: a change's time is taken shortly before its commit, so this covers the longest write transaction. */
+const MARGIN = 10
+/** The longest time a go-x changefeed looks back, in seconds. */
+const LOOK_BACK = 300
+/** How many connections with nothing to continue from send `within`. */
+const WITHIN_TRIES = 3
+
+/**
+ * How long ago, in milliseconds, the oldest thing that may be out of date began.
+ * That is the page, or older data that was restored into the cache. Data dated
+ * in the future has an age that is not known, which counts as endless.
+ */
+function oldestAge(qc: QueryClient): number {
+  // The monotonic clock may stand still while the machine sleeps, the wall clock may be set back: the longer one.
+  let age = Math.max(performance.now(), Date.now() - performance.timeOrigin)
+  for (const q of qc.getQueryCache().getAll())
+    if (q.queryKey[0] !== 'session' && q.state.data !== undefined) age = Math.max(age, q.state.dataUpdatedAt > Date.now() ? Infinity : Date.now() - q.state.dataUpdatedAt)
+  return age
+}
+
+/** How many seconds of changes a stream that starts anew has to replay. undefined when the server cannot look back that far. */
+function lookBack(qc: QueryClient): number | undefined {
+  const seconds = Math.ceil(oldestAge(qc) / 1000) + MARGIN
+  return seconds <= LOOK_BACK ? seconds : undefined
 }
 
 type Listener = (c: ChangeEvent) => void
@@ -63,8 +140,14 @@ export function RealtimeProvider({ children, affected = {}, enabled = true, path
     let leaving = false
     // Stopped by itself because the session was over; a new sign-in starts it again.
     let over = false
+    const wanted = () => !leaving
+    let tries = 0
     const w = createWatch({
-      url: (after) => client.url(path, after === undefined ? { live: 1 } : { after }),
+      url: (after) => {
+        if (after !== undefined) return client.url(path, { after })
+        // A server that refuses the parameter fails every time, and must still get its stream.
+        return client.url(path, { live: 1, within: tries++ < WITHIN_TRIES ? lookBack(qc) : undefined })
+      },
       onChange: (c) => {
         for (const l of listeners.current) if (!l.types || l.types.includes(c.type)) l.fn(c)
         batch.push(c)
@@ -73,10 +156,13 @@ export function RealtimeProvider({ children, affected = {}, enabled = true, path
           // Emptied first: whatever throws here must not stay and stop every later batch.
           const due = batch
           batch = []
-          applyChanges(qc, due, latest.current.affected)
+          apply(qc, due, latest.current.affected, wanted)
         }, batchMs)
       },
-      onGap: () => void qc.invalidateQueries(),
+      onGap: () => invalidate(qc, {}, wanted),
+      onStart: () => refetchEarlier(qc, wanted),
+      // Asked late, or with older data restored since: what is left of the margin no longer covers a write.
+      covers: (within) => oldestAge(qc) <= (within - MARGIN / 2) * 1000,
       onState: (s) => {
         setState(s)
         if (s === 'online') hadStream.add(qc)
