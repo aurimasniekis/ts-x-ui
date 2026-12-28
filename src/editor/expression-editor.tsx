@@ -114,7 +114,7 @@ export function ExpressionEditor({ value, onChange, onBlur, onSubmit, label, id,
     <div
       ref={host}
       className={cn(
-        'min-h-(--control-md) w-full min-w-0 rounded-md border border-field-line bg-field transition-[border-color,box-shadow]',
+        'min-h-(--control-md) w-full min-w-0 rounded-md border border-field-line bg-field transition-[border-color,box-shadow] motion-reduce:**:transition-none',
         !readOnly && 'focus-within:border-field-line-focus focus-within:ring-[3px] focus-within:ring-field-line-focus/25 hover:border-field-line-hover',
         invalid && 'border-field-line-invalid/70',
         className,
