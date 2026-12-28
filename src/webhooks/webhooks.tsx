@@ -47,8 +47,8 @@ function WebhookOrigin({ webhook: w }: { webhook: Webhook }) {
   const reason = !w.enabled && w.disabled_reason && Object.hasOwn(OFF_REASONS, w.disabled_reason) ? OFF_REASONS[w.disabled_reason] : undefined
   return (
     <>
-      {w.created_by !== undefined && <span className="block text-micro font-normal break-words text-muted">Added by {w.created_by ? w.created_by.name : 'an unknown account'}</span>}
-      {reason && <span className="block text-micro font-normal break-words text-secondary">{reason}</span>}
+      {w.created_by !== undefined && <span className="block text-micro font-normal wrap-anywhere text-muted">Added by {w.created_by?.name || 'an unknown account'}</span>}
+      {reason && <span className="block text-micro font-normal wrap-anywhere text-secondary">{reason}</span>}
     </>
   )
 }

@@ -82,7 +82,7 @@ The three dialogs, and the switch "May sign in" of `UserDialog`, then say that t
 
 ## Webhooks when access ends
 
-A server may turn off the webhooks that an account added when an administrator disables or deletes it. Enabling the account does not turn them on again. It says so with `stops_webhooks: true`, in the `features` of `GET /features` or on the provider. Unlike a module, a name that is missing counts as off.
+A server may turn off the webhooks that an account added when an administrator disables or deletes it. Enabling the account does not turn them on again. It says so with `stops_webhooks: true`, in the `features` of `GET /features` or on the provider. Unlike a module, a name that is missing counts as off. `useFeature('stops_webhooks')` is true when the server says nothing, so do not use it to ask this.
 
 ```tsx
 <AuthProvider features={{ stops_webhooks: true }}>…</AuthProvider>

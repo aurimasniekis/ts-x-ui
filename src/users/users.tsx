@@ -95,7 +95,7 @@ function accessTexts(keptTokens: boolean, stopsWebhooks: boolean) {
 /** useUserActions are the changes to users, with their announcements. */
 export function useUserActions() {
   const client = useClient()
-  const invalidate = [['users'], ['session']]
+  const invalidate = [['users'], ['session'], ['webhooks']]
   const load = (id: string) => client.requestVersioned<User>(one(id))
   return {
     /** Loads the current version: a change names the version it is based on. */

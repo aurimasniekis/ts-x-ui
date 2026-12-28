@@ -527,6 +527,16 @@ describe('the other pages', () => {
     expect(within(change).getByRole('switch', { name: 'May sign in' })).not.toHaveAccessibleDescription()
   })
 
+  it('asks for the webhook list again once the account is disabled', async () => {
+    const { user, qc, sent } = setup(<AuthProvider><UsersPage /></AuthProvider>, { 'GET /features': () => [200, { name: 'S', version: '1', features: { keeps_api_tokens: false, stops_webhooks: true } }], 'GET /auth/me': () => [200, { authenticated: true, limited: false, user: { id: 'u1', username: 'ada', name: 'Ada' }, roles: ['admin'], permissions: everything.grants, two_factor_enabled: false, has_password: true, csrf_token: 'c', providers: [] }], 'GET /users': () => [200, { items: [bob] }], 'GET /users/u2': () => [200, bob, '"3"'], 'PUT /users/u2': () => [200, { ...bob, disabled: true }, '"4"'] })
+    qc.setQueryData(['webhooks'], [])
+    await user.click(await screen.findByRole('button', { name: 'Actions for Bob' }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Disable' }))
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Disable' }))
+    await waitFor(() => expect(sent('PUT', '/users/u2')).toHaveLength(1))
+    await waitFor(() => expect(qc.getQueryState(['webhooks'])?.isInvalidated).toBe(true))
+  })
+
   it('resolves wildcards in the permissions of roles', async () => {
     setup(<RolesPage />, {})
     const row = (await screen.findByRole('rowheader', { name: /Manage users/ })).closest('tr')!
@@ -646,6 +656,7 @@ describe('the other pages', () => {
   it.each([
     ['the server sends nothing of it', {}, undefined, undefined],
     ['somebody added it', { created_by: by, enabled: true }, 'Added by Bob', undefined],
+    ['its name is empty', { created_by: { id: 'u3', name: '' } }, 'Added by an unknown account', undefined],
     ['nobody knows who added it', { created_by: null }, 'Added by an unknown account', undefined],
     ['the account was disabled', { created_by: by, disabled_reason: 'account_disabled' }, 'Added by Bob', disabledBy],
     ['the account was deleted', { disabled_reason: 'account_deleted' }, undefined, 'Off: the account that added it was deleted'],

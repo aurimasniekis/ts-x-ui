@@ -33,7 +33,7 @@ created_by?: { id: string; name: string } | null // who added it; null: unknown
 disabled_reason?: string // account_disabled or account_deleted
 ```
 
-The list says who added a webhook, and for one that is off with one of these two reasons why. Another reason is ignored. A server that turns webhooks off with the account can also [say so in the questions about the account](settings.md#webhooks-when-access-ends).
+The list says who added a webhook. If one is off for one of these two reasons, the list says that too. Another reason is ignored. A server that turns webhooks off with the account can also [say so in the questions about the account](settings.md#webhooks-when-access-ends).
 
 **TerraLink.** The example reads the token from a variable. `config` replaces the example. Each resource opens to its attributes, an example and the import command, as far as `/terralink` describes them; `TerraLinkSchema` shows one type anywhere else.
 
