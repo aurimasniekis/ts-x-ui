@@ -100,8 +100,8 @@ export function JobsTable({ columns: change, rowActions, empty }: JobsTableProps
       rowLabel={(j) => j.name}
       rowActions={may || rowActions ? (j) => (rowActions ? rowActions(j, actionsFor(j)) : actionsFor(j)) : undefined}
       error={q.error}
-      errorTitle="The jobs could not be loaded"
-      onRetry={() => void q.refetch()}
+      errorTitle={q.data ? 'The jobs could not be reloaded' : 'The jobs could not be loaded'}
+      onRetry={() => q.refetch()}
       empty={empty ?? <EmptyState icon={Timer} title="No background jobs" />}
     />
   )

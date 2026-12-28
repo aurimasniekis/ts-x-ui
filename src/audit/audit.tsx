@@ -244,8 +244,8 @@ export function AuditTable({ filters, onChange, columns: change, known = [], emp
         selectedId={open && String(open.seq)}
         loadMore={q}
         error={q.error}
-        errorTitle="The audit log could not be loaded"
-        onRetry={() => void q.refetch()}
+        errorTitle={q.data ? 'The audit log could not be reloaded' : 'The audit log could not be loaded'}
+        onRetry={() => q.refetch()}
         empty={empty ?? <EmptyState icon={ScrollText} title={Object.keys(filters).length ? 'No events match' : 'Nothing recorded yet'} />}
       />
       <Drawer open={!!open} onOpenChange={(o) => !o && setOpen(undefined)}>

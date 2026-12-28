@@ -25,6 +25,24 @@ for (const mode of ['dark', 'light'] as const)
       await controlsInside(page)
     })
 
+for (const mode of ['dark', 'light'] as const)
+  test(`a table whose reload failed keeps its rows in ${mode}`, async ({ page }) => {
+    await setMode(page, mode)
+    await page.goto('/components/table')
+    const stage = page.getByTestId('stage')
+    await page.getByRole('switch', { name: 'failed' }).click()
+    await expect(stage.getByRole('alert')).toContainText('These rows may be out of date.')
+    await expect(stage.getByRole('rowheader').first()).toBeVisible()
+    await page.evaluate(() => document.fonts.ready)
+    await noViolations(page)
+    await expect(stage).toHaveScreenshot(`table-stale-${mode}.png`)
+    // As tall as the table, so that the bars of the phone's shell do not lie over the picture.
+    await page.setViewportSize({ width: 390, height: 1400 })
+    await controlsInside(page)
+    await noViolations(page)
+    await expect(stage).toHaveScreenshot(`table-stale-phone-${mode}.png`)
+  })
+
 test.describe('on a narrow phone', () => {
   test.use({ viewport: { width: 360, height: 1000 }, hasTouch: true, isMobile: true })
 

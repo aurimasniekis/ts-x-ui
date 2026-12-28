@@ -16,6 +16,7 @@ import { Route as ThemeRouteImport } from './routes/theme'
 import { Route as ComponentsIndexRouteImport } from './routes/components.index'
 import { Route as ComponentsIdRouteImport } from './routes/components.$id'
 import { Route as ScreensCalendarRouteImport } from './routes/screens.calendar'
+import { Route as ScreensFailedLoadRouteImport } from './routes/screens.failed-load'
 import { Route as ScreensFrameRouteImport } from './routes/screens.frame'
 import { Route as ScreensIncompleteRouteImport } from './routes/screens.incomplete'
 import { Route as ScreensIncompletePlacesRouteImport } from './routes/screens.incomplete-places'
@@ -70,6 +71,11 @@ const ComponentsIdRoute = ComponentsIdRouteImport.update({
 const ScreensCalendarRoute = ScreensCalendarRouteImport.update({
   id: '/screens/calendar',
   path: '/screens/calendar',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ScreensFailedLoadRoute = ScreensFailedLoadRouteImport.update({
+  id: '/screens/failed-load',
+  path: '/screens/failed-load',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ScreensFrameRoute = ScreensFrameRouteImport.update({
@@ -180,6 +186,7 @@ export interface FileRoutesByFullPath {
   '/theme': typeof ThemeRoute
   '/components/$id': typeof ComponentsIdRoute
   '/screens/calendar': typeof ScreensCalendarRoute
+  '/screens/failed-load': typeof ScreensFailedLoadRoute
   '/screens/frame': typeof ScreensFrameRoute
   '/screens/incomplete': typeof ScreensIncompleteRoute
   '/screens/incomplete-places': typeof ScreensIncompletePlacesRoute
@@ -209,6 +216,7 @@ export interface FileRoutesByTo {
   '/theme': typeof ThemeRoute
   '/components/$id': typeof ComponentsIdRoute
   '/screens/calendar': typeof ScreensCalendarRoute
+  '/screens/failed-load': typeof ScreensFailedLoadRoute
   '/screens/frame': typeof ScreensFrameRoute
   '/screens/incomplete': typeof ScreensIncompleteRoute
   '/screens/incomplete-places': typeof ScreensIncompletePlacesRoute
@@ -239,6 +247,7 @@ export interface FileRoutesById {
   '/theme': typeof ThemeRoute
   '/components/$id': typeof ComponentsIdRoute
   '/screens/calendar': typeof ScreensCalendarRoute
+  '/screens/failed-load': typeof ScreensFailedLoadRoute
   '/screens/frame': typeof ScreensFrameRoute
   '/screens/incomplete': typeof ScreensIncompleteRoute
   '/screens/incomplete-places': typeof ScreensIncompletePlacesRoute
@@ -270,6 +279,7 @@ export interface FileRouteTypes {
     | '/theme'
     | '/components/$id'
     | '/screens/calendar'
+    | '/screens/failed-load'
     | '/screens/frame'
     | '/screens/incomplete'
     | '/screens/incomplete-places'
@@ -299,6 +309,7 @@ export interface FileRouteTypes {
     | '/theme'
     | '/components/$id'
     | '/screens/calendar'
+    | '/screens/failed-load'
     | '/screens/frame'
     | '/screens/incomplete'
     | '/screens/incomplete-places'
@@ -328,6 +339,7 @@ export interface FileRouteTypes {
     | '/theme'
     | '/components/$id'
     | '/screens/calendar'
+    | '/screens/failed-load'
     | '/screens/frame'
     | '/screens/incomplete'
     | '/screens/incomplete-places'
@@ -358,6 +370,7 @@ export interface RootRouteChildren {
   ThemeRoute: typeof ThemeRoute
   ComponentsIdRoute: typeof ComponentsIdRoute
   ScreensCalendarRoute: typeof ScreensCalendarRoute
+  ScreensFailedLoadRoute: typeof ScreensFailedLoadRoute
   ScreensFrameRoute: typeof ScreensFrameRoute
   ScreensIncompleteRoute: typeof ScreensIncompleteRoute
   ScreensIncompletePlacesRoute: typeof ScreensIncompletePlacesRoute
@@ -427,6 +440,13 @@ declare module '@tanstack/react-router' {
       path: '/screens/calendar'
       fullPath: '/screens/calendar'
       preLoaderRoute: typeof ScreensCalendarRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/screens/failed-load': {
+      id: '/screens/failed-load'
+      path: '/screens/failed-load'
+      fullPath: '/screens/failed-load'
+      preLoaderRoute: typeof ScreensFailedLoadRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/screens/frame': {
@@ -595,6 +615,7 @@ const rootRouteChildren: RootRouteChildren = {
   ThemeRoute: ThemeRoute,
   ComponentsIdRoute: ComponentsIdRoute,
   ScreensCalendarRoute: ScreensCalendarRoute,
+  ScreensFailedLoadRoute: ScreensFailedLoadRoute,
   ScreensFrameRoute: ScreensFrameRoute,
   ScreensIncompleteRoute: ScreensIncompleteRoute,
   ScreensIncompletePlacesRoute: ScreensIncompletePlacesRoute,

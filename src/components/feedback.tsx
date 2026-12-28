@@ -1,8 +1,8 @@
 import * as React from 'react'
-import { CircleCheck, CircleExclamationPoint, Info, RefreshCw, TriangleExclamationPoint } from 'lucide-react'
+import { CircleCheck, CircleExclamationPoint, Info, TriangleExclamationPoint } from 'lucide-react'
 import { cn } from '../core/cn.js'
 import { splitParts, useComponentProps, useParts, useThemeClasses, type Customizable } from '../theme/parts.js'
-import { Button } from './button.js'
+import { RetryButton } from './retry-button.js'
 
 /** Skeleton is a shimmering placeholder block; size it with classes. */
 export function Skeleton({ className, ...props }: React.ComponentProps<'div'>) {
@@ -68,7 +68,8 @@ export interface ErrorStateProps extends Omit<React.ComponentProps<'div'>, 'titl
   title?: React.ReactNode
   /** Messages of ApiError are shown; other errors are only called unexpected, since their text is for developers. */
   error?: unknown
-  onRetry?: () => void
+  /** Return the promise of the load to show that it runs. */
+  onRetry?: () => unknown
   retryLabel?: string
 }
 
@@ -81,20 +82,21 @@ export function ErrorState(given: ErrorStateProps) {
   return part(
     'root',
     'div',
-    { role: 'alert', ...rest, className: stateRoot },
+    { ...rest, role: undefined, className: stateRoot },
     part('icon', 'div', { className: cn(stateIcon, 'border-danger/20 bg-danger-soft text-danger-fg') }, <TriangleExclamationPoint key="i" className="size-5" strokeWidth={1.75} aria-hidden="true" />),
-    part('title', 'p', { className: 'text-item text-primary' }, title),
-    message ? part('description', 'p', { className: stateText }, message) : null,
-    e.requestId ? <p className="mt-2 font-mono text-micro text-muted">request {e.requestId}</p> : null,
-    children,
+    // The alert is the text alone: the button's changes would say all of it again.
+    <div key="text" role={rest.role ?? 'alert'} className="flex flex-col items-center">
+      {part('title', 'p', { className: 'text-item text-primary' }, title)}
+      {message ? part('description', 'p', { className: stateText }, message) : null}
+      {e.requestId ? <p className="mt-2 font-mono text-micro text-muted">request {e.requestId}</p> : null}
+      {children}
+    </div>,
     onRetry
       ? part(
           'actions',
           'div',
-          { className: 'mt-5' },
-          <Button key="retry" onClick={onRetry}>
-            <RefreshCw aria-hidden="true" /> {retryLabel}
-          </Button>,
+          { className: 'mt-5 flex flex-col items-center gap-2' },
+          <RetryButton key="retry" onRetry={onRetry} label={retryLabel} />,
         )
       : null,
   )

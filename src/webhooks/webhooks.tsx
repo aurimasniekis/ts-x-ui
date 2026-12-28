@@ -150,8 +150,8 @@ export function DeliveriesTable({ webhookId, columns: change }: DeliveriesTableP
       rowActions={manage ? (d) => [(d.status === 'dead' || d.status === 'failed') && { label: 'Send again', icon: <RotateCcw />, disabled: retry.isPending, onSelect: () => retry.mutate(d) }] : undefined}
       loadMore={q}
       error={q.error}
-      errorTitle="The deliveries could not be loaded"
-      onRetry={() => void q.refetch()}
+      errorTitle={q.data ? 'The deliveries could not be reloaded' : 'The deliveries could not be loaded'}
+      onRetry={() => q.refetch()}
       empty={<EmptyState icon={Inbox} title="Nothing delivered yet" description="Deliveries appear here when a matching event happens, or after a test." />}
     />
   )
@@ -249,8 +249,8 @@ export function WebhookList({ columns: change, rowActions, renderDialog = (o) =>
         selectedId={selected}
         rowActions={manage || rowActions ? (w) => dropping(latest.drop, rowActions ? rowActions(w, actionsFor(w)) : actionsFor(w)) : undefined}
         error={q.error}
-        errorTitle="The webhooks could not be loaded"
-        onRetry={() => void q.refetch()}
+        errorTitle={q.data ? 'The webhooks could not be reloaded' : 'The webhooks could not be loaded'}
+        onRetry={() => q.refetch()}
         empty={empty ?? <EmptyState icon={WebhookIcon} title="No webhooks yet" description="A webhook tells another service what happens here." />}
       />
       <Drawer open={!!current} onOpenChange={(o) => !o && setSelected(undefined)}>

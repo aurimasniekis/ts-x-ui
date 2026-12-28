@@ -238,8 +238,8 @@ export function McpActivity({ filters, columns, ...props }: Partial<SettingsSect
         rowId={(c) => c.id}
         loadMore={q}
         error={q.error}
-        errorTitle="The activity could not be loaded"
-        onRetry={() => void q.refetch()}
+        errorTitle={q.data ? 'The activity could not be reloaded' : 'The activity could not be loaded'}
+        onRetry={() => q.refetch()}
         empty={<EmptyState icon={Bot} title="No calls yet" />}
       />
     </SettingsSection>
