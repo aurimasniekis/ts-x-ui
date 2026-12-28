@@ -72,6 +72,27 @@ function refetchEarlier(qc: QueryClient, wanted: () => boolean): void {
   for (const query of earlier) if (!settled.has(query)) repeatAfter(qc, query, wanted)
 }
 
+/** What `within` adds to the age: a change's time is taken shortly before its commit, so this covers the longest write transaction. */
+const MARGIN = 10
+/** The longest time a go-x changefeed looks back, in seconds. */
+const LOOK_BACK = 300
+/** How many connections with nothing to continue from send `within`. */
+const WITHIN_TRIES = 3
+
+/**
+ * How many seconds of changes a stream that starts anew has to replay: those
+ * since the oldest thing that may be out of date began. That is the page, or
+ * older data that was restored into the cache. undefined when the server cannot
+ * look back that far.
+ */
+function lookBack(qc: QueryClient): number | undefined {
+  // The monotonic clock may stand still while the machine sleeps, the wall clock may be set back: the longer one.
+  let age = Math.max(performance.now(), Date.now() - performance.timeOrigin)
+  for (const q of qc.getQueryCache().getAll()) if (q.queryKey[0] !== 'session' && q.state.data !== undefined) age = Math.max(age, Date.now() - q.state.dataUpdatedAt)
+  const seconds = Math.ceil(age / 1000) + MARGIN
+  return seconds <= LOOK_BACK ? seconds : undefined
+}
+
 type Listener = (c: ChangeEvent) => void
 interface Live {
   state: WatchState
@@ -115,8 +136,13 @@ export function RealtimeProvider({ children, affected = {}, enabled = true, path
     // Stopped by itself because the session was over; a new sign-in starts it again.
     let over = false
     const wanted = () => !leaving
+    let tries = 0
     const w = createWatch({
-      url: (after) => client.url(path, after === undefined ? { live: 1 } : { after }),
+      url: (after) => {
+        if (after !== undefined) return client.url(path, { after })
+        // A server that refuses the parameter fails every time, and must still get its stream.
+        return client.url(path, { live: 1, within: tries++ < WITHIN_TRIES ? lookBack(qc) : undefined })
+      },
       onChange: (c) => {
         for (const l of listeners.current) if (!l.types || l.types.includes(c.type)) l.fn(c)
         batch.push(c)

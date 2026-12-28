@@ -2,7 +2,8 @@
  * Live changes: one EventSource on the server's change feed (go-x changefeed).
  * `position` gives the sequence number to resume from, `change` names a
  * resource that changed, `gap` says changes were missed for good, and `end`
- * that the session is over.
+ * that the session is over. A first connection may ask for the changes of the
+ * last seconds with `within`; a `position` that has it too says they follow.
  *
  * Reconnecting is done here instead of by the browser, to back off and to
  * stop when the session ended: a refused stream is a bare error to
@@ -19,6 +20,8 @@ export type WatchState = 'idle' | 'connecting' | 'online' | 'reconnecting'
 
 export interface ChangeEvent {
   seq: number
+  /** When the server recorded it, in Unix milliseconds by the server's clock. */
+  at?: number
   /** Kind of the resource, such as `user`, `task` or `run`. */
   type: string
   id: string
@@ -33,16 +36,17 @@ export interface EventSourceLike {
 }
 
 export interface WatchOptions {
-  /** The address to open, given where to continue; undefined is the first connection. */
+  /** The address to open, given where to continue; undefined when there is nothing to continue from. Asked anew for every connection. */
   url: (after: number | undefined) => string
   onChange: (c: ChangeEvent) => void
   /** Changes were missed: everything shown may be stale. */
   onGap: () => void
   /**
-   * A connection that had no change to continue from got its `position`. The
-   * changes before it are not sent, so what you fetched, or began to fetch,
-   * before this call may be out of date: fetch it again. Later connections
-   * continue with `after` and do not call this.
+   * A connection that had no change to continue from got a `position` without
+   * `within`. The changes before it are not sent, so what you fetched, or began
+   * to fetch, before this call may be out of date: fetch it again. Later
+   * connections continue with `after` and do not call this. Nor does one whose
+   * `position` has `within`, because `url` asked for it: the changes follow.
    */
   onStart?: () => void
   onState?: (s: WatchState) => void
@@ -97,11 +101,12 @@ export function createWatch(o: WatchOptions) {
     }
     on('open', online)
     on('position', (data) => {
-      last = (JSON.parse(data) as { seq: number }).seq
+      const { seq, within } = JSON.parse(data) as { seq: number; within?: number }
+      last = seq
       online()
       if (!fresh) return
       fresh = false
-      o.onStart?.()
+      if (within === undefined) o.onStart?.()
     })
     on('change', (data) => {
       const c = JSON.parse(data) as ChangeEvent
