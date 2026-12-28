@@ -15,7 +15,7 @@ const columns: Column<Volume>[] = [
 <DataTable label="Volumes" columns={columns} rows={query.data} rowId={(v) => v.id} error={query.error} onRetry={query.refetch} />
 ```
 
-`rows={undefined}` is loading. Keep `columns` stable: outside the component, or in `useMemo` when they depend on data. They may change while the table is shown.
+`rows={undefined}` is loading. `error` takes the place of the rows when there are none. When a reload fails while rows are shown, they stay, with a notice above them that they may be out of date; `onRetry` adds a button to it. Pass `error` as it comes from the query, and `errorTitle` for its heading. Keep `columns` stable: outside the component, or in `useMemo` when they depend on data. They may change while the table is shown.
 
 A column sorts, searches, filters and sums by the row's property with its `id`; give `value` when that is something else.
 

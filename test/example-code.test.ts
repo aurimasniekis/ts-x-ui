@@ -34,7 +34,7 @@ const defaults: Record<string, Record<string, unknown>> = {
   feedback: { tone: 'info', progress: 40 },
   inputs: { error: true, disabled: false, size: 'md' },
   overlays: { size: 'md' },
-  table: { density: 'compact', selectable: true, resizable: false, loading: false },
+  table: { density: 'compact', selectable: true, resizable: false, loading: false, failed: true },
   'bar-chart': { layout: 'grouped', orientation: 'vertical' },
   'code-editor': { language: 'yaml', readOnly: false },
   calendar: { mode: 'week', hour12: true, busy: false },

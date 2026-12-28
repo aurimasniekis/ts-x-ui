@@ -1,13 +1,13 @@
 import * as React from 'react'
 import type { RowData } from '@tanstack/react-table'
 import { useVirtualizer } from '@tanstack/react-virtual'
-import { ArrowDown, ArrowDownUp, ArrowUp, ChevronLeft, ChevronRight, Columns3, Ellipsis, Pin, PinOff, SearchX, X } from 'lucide-react'
+import { ArrowDown, ArrowDownUp, ArrowUp, ChevronLeft, ChevronRight, Columns3, Ellipsis, Pin, PinOff, RefreshCw, SearchX, X } from 'lucide-react'
 import { cn } from '../core/cn.js'
 import { formatCount } from '../core/format.js'
 import { useIsMobile } from '../core/platform.js'
 import { Button, IconButton } from '../components/button.js'
 import { Checkbox } from '../components/choice.js'
-import { EmptyState, ErrorState, Skeleton } from '../components/feedback.js'
+import { EmptyState, ErrorState, Notice, Skeleton } from '../components/feedback.js'
 import { NativeSelect, SearchInput, type InputProps } from '../components/input.js'
 import { DropdownMenu } from '../components/menu.js'
 import { Popover } from '../components/popover.js'
@@ -66,6 +66,7 @@ export interface DataTableViewProps<T> extends Customizable<DataTablePart, { loa
   empty?: React.ReactNode
   /** Shown when search or filters leave nothing (default: a sentence and a button that clears them). */
   emptyFiltered?: React.ReactNode
+  /** A failed load. Without rows it takes their place; with rows it is a notice above them. */
   error?: unknown
   errorTitle?: string
   onRetry?: () => void
@@ -179,10 +180,12 @@ function DataTableView<T extends RowData>(props: DataTableViewProps<T> & { table
   const mobile = useIsMobile()
   const cards = !!p.renderCard && (p.view === 'cards' || (p.view !== 'table' && mobile))
   const nothing = !t.loading && t.rows.length === 0
+  // A reload failed: the rows that were loaded before stay, also when a search finds none of them.
+  const stale = !!p.error && t.table.getCoreRowModel().rows.length > 0
   const context = React.useMemo<Ctx>(() => ({ t: t as unknown as Ctx['t'], part }), [t, part])
 
   let state0: React.ReactNode
-  if (p.error && (t.loading || nothing)) state0 = part('error', 'div', {}, <ErrorState title={p.errorTitle ?? 'The list could not be loaded'} error={p.error} onRetry={p.onRetry} className="py-10" />)
+  if (p.error && !stale && (t.loading || nothing)) state0 = part('error', 'div', {}, <ErrorState title={p.errorTitle ?? 'The list could not be loaded'} error={p.error} onRetry={p.onRetry} className="py-10" />)
   else if (nothing && t.filter.filtered)
     state0 = part('empty', 'div', {}, p.emptyFiltered ?? <EmptyState icon={SearchX} title="Nothing matches" action={<Button onClick={t.filter.clear}>Clear search and filters</Button>} className="py-10" />)
   else if (nothing) state0 = part('empty', 'div', {}, p.empty ?? <EmptyState title="Nothing here yet" className="py-10" />)
@@ -196,6 +199,7 @@ function DataTableView<T extends RowData>(props: DataTableViewProps<T> & { table
         { className: 'flex min-w-0 flex-col gap-3', ...(density && { 'data-density': density }), ...(rowHeight && { style: { '--table-row-height': `${rowHeight}px` } }) },
         p.toolbar ? p.toolbar === true ? <Toolbar><Search placeholder={p.searchPlaceholder} /><ColumnMenu className="ml-auto" /></Toolbar> : part('toolbar', 'div', { className: toolbarClass }, p.toolbar) : null,
         p.bulkActions ? <BulkActions>{p.bulkActions as (s: BulkContext<never>) => React.ReactNode}</BulkActions> : null,
+        stale ? part('error', 'div', {}, <StaleNotice title={p.errorTitle} error={p.error} onRetry={p.onRetry} />) : null,
         cards && !state0
           ? part(
               'cards',
@@ -220,6 +224,29 @@ function DataTableView<T extends RowData>(props: DataTableViewProps<T> & { table
         (t.paging.enabled && !p.embedded) || p.cursor ? <Pagination pageSizes={p.pageSizes} cursor={p.cursor} /> : null,
       )}
     </Context.Provider>
+  )
+}
+
+function StaleNotice({ title = 'The list could not be reloaded', error, onRetry }: { title?: string; error: unknown; onRetry?: () => void }) {
+  // As in ErrorState, only a message that was written for people is shown.
+  const { expected, message } = error as { expected?: boolean; message?: string }
+  return (
+    <Notice
+      tone="warning"
+      role="alert"
+      icon
+      title={title}
+      actions={
+        onRetry && (
+          <Button size="sm" className="pointer-coarse:h-11" onClick={onRetry}>
+            <RefreshCw aria-hidden="true" /> Try again
+          </Button>
+        )
+      }
+    >
+      {expected && message ? <p>{message}</p> : null}
+      <p>These rows may be out of date.</p>
+    </Notice>
   )
 }
 
@@ -553,7 +580,7 @@ function Grid<T extends RowData>({ p, t, part, below, actionsOf }: GridProps<T>)
           {
             key: 'table',
             'aria-label': label,
-            'aria-busy': busy || t.loading || undefined,
+            'aria-busy': busy || (t.loading && !p.error) || undefined,
             'aria-rowcount': virtualHeight ? t.rows.length + 1 : undefined,
             style: sized ? { tableLayout: 'fixed' } : undefined,
             className: 'w-full border-separate border-spacing-0 text-[13px]',

@@ -252,6 +252,21 @@ describe('storage', () => {
     expect(cleanups().filter((b) => b?.dry_run === false)).toEqual([{ older_than_days: 90, dry_run: false }])
   })
 
+  it('counts again after a cleanup failed, which may have removed something', async () => {
+    const { user, sent } = setup(<StoragePage />, {
+      'GET /storage': () => [200, storage],
+      'POST /storage/audit/cleanup': (b) => (b.dry_run ? [200, { count: 12, bytes: 512, dry_run: true }] : [500, { code: 'internal', title: 'Stopped halfway' }]),
+    })
+    await user.click(await screen.findByRole('button', { name: 'Clean up Audit log' }))
+    const dialog = await screen.findByRole('dialog')
+    await user.click(within(dialog).getByRole('button', { name: 'Check what would go' }))
+    const remove = await within(dialog).findByRole('button', { name: 'Remove 12' })
+    expect(sent('GET', '/storage')).toHaveLength(1)
+    await user.click(remove)
+    expect(await within(dialog).findByRole('alert')).toBeInTheDocument()
+    await waitFor(() => expect(sent('GET', '/storage')).toHaveLength(2))
+  })
+
   it('lets an application replace the cleanup, add actions and wrap a section', async () => {
     const Own = ({ category, onClose }: { category: StorageCategory; onClose: () => void }) => {
       const { run } = useCleanup(category)

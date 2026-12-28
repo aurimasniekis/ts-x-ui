@@ -5,6 +5,15 @@ below 1.0, a minor version can break things; such changes are marked.
 
 ## Unreleased
 
+### Fixed
+
+- `DataTable` said nothing when a reload failed while it showed rows. It now
+  keeps them and shows a notice above them, with a retry button when there is
+  `onRetry`. The notice is the `error` part.
+- A table whose first load or other search had failed stayed `aria-busy`.
+- `useCleanup` fetches the storage report again after a failed cleanup too,
+  which may have removed something.
+
 ## 0.5.0 (2026-12-28)
 
 ### Breaking

@@ -162,6 +162,38 @@ describe('DataTable', () => {
     expect(screen.getByText('No items yet')).toBeInTheDocument()
   })
 
+  it('keeps the rows when a reload fails, says so and offers a retry', async () => {
+    const retry = vi.fn()
+    const { rerender } = render(<Table />)
+    expect(screen.queryByRole('alert')).toBeNull()
+    rerender(<Table error={new Error('x')} onRetry={retry} />)
+    expect(screen.getByRole('alert')).toHaveTextContent('The list could not be reloaded')
+    expect(screen.getByRole('alert')).toHaveTextContent('These rows may be out of date.')
+    expect(names()).toHaveLength(4)
+    await click(/Try again/)
+    expect(retry).toHaveBeenCalledOnce()
+    rerender(<Table error={Object.assign(new Error('The disk is full.'), { expected: true })} errorTitle="The items could not be loaded" />)
+    expect(screen.getByRole('alert')).toHaveTextContent('The items could not be loaded')
+    expect(screen.getByRole('alert')).toHaveTextContent('The disk is full.')
+    expect(screen.queryByRole('button', { name: /Try again/ })).toBeNull()
+  })
+
+  it('keeps the notice, not an error instead of the table, when a search finds none of the old rows', async () => {
+    render(<Table toolbar error={new Error('x')} />)
+    await userEvent.type(screen.getByRole('searchbox'), 'nothing like it')
+    await screen.findByText('Nothing matches')
+    expect(screen.getByRole('alert')).toHaveTextContent('These rows may be out of date.')
+  })
+
+  it('is not busy once loading has failed', () => {
+    const { rerender } = render(<Table rows={undefined} />)
+    rerender(<Table rows={undefined} error={new Error('x')} />)
+    expect(screen.getByRole('table')).not.toHaveAttribute('aria-busy')
+    // Other rows on their way are still loading.
+    rerender(<Table rows={undefined} error={new Error('x')} busy />)
+    expect(screen.getByRole('table')).toHaveAttribute('aria-busy', 'true')
+  })
+
   it('draws cards, with the same rows', async () => {
     render(<Table view="cards" selectable defaultSort={{ id: 'size', desc: true }} renderCard={(r, o) => <button type="button" aria-pressed={o.selected} onClick={o.toggleSelected}>{r.name}</button>} />)
     expect(screen.getAllByRole('listitem').map((l) => l.textContent)).toEqual(['Item 2', 'Item 1', 'Item 10', 'Other'])
