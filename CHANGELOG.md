@@ -7,6 +7,13 @@ below 1.0, a minor version can break things; such changes are marked.
 
 ### Added
 
+- For a server that turns off the webhooks an account added when that account is
+  disabled or deleted. `Webhook` takes `created_by` and `disabled_reason`, and
+  the webhook list says who added one and why it is off. With the feature
+  `stops_webhooks: true`, from `GET /features` or the `features` of
+  `AuthProvider`, the questions for "Disable" and "Delete" in `UsersPage` and
+  "May sign in" in `UserDialog` say so. Without them everything is as before.
+
 - `TimelineView` takes `tolerance`, in minutes: events that overlap by no more
   share a lane, and the earlier one is drawn shorter. Off by default.
 - For a server that revokes the API tokens of an account for good when an
