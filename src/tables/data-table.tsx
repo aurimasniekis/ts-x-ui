@@ -304,6 +304,9 @@ function Grid<T extends RowData>({ p, t, part, below, actionsOf }: GridProps<T>)
   // The browser says how high the density's row is: a theme may give it in any unit.
   const densityRow = React.useRef<HTMLDivElement>(null)
   const [densityHeight, setDensityHeight] = React.useState<number>()
+  const known = React.useRef<number>(undefined)
+  // Where the box was while its rows had the known height.
+  const place = React.useRef<number>(undefined)
   const newHeight = React.useRef<(height: number) => void>(undefined)
   // The place to show once the rows have this height.
   const moveTo = React.useRef<{ height: number; top: number }>(undefined)
@@ -312,7 +315,16 @@ function Grid<T extends RowData>({ p, t, part, below, actionsOf }: GridProps<T>)
     if (!el || typeof ResizeObserver === 'undefined') return
     const ro = new ResizeObserver(() => el.offsetHeight && newHeight.current!(el.offsetHeight))
     ro.observe(el)
-    return () => ro.disconnect()
+    // The browser keeps the first row in place when rows come or go above it. With rows of a new height it
+    // moves the box too, before the observer is called: that place is not the reader's.
+    const box = scroll.current!
+    const onScroll = () => void (el.offsetHeight === known.current && (place.current = box.scrollTop))
+    // Captured, to read before the virtualizer renders: a layout between the two makes WebKit lose the row it keeps in place.
+    box.addEventListener('scroll', onScroll, true)
+    return () => {
+      ro.disconnect()
+      box.removeEventListener('scroll', onScroll, true)
+    }
   }, [virtualHeight])
   const estimate = p.rowHeight ?? densityHeight ?? 36
   const virtual = useVirtualizer({
@@ -328,14 +340,13 @@ function Grid<T extends RowData>({ p, t, part, below, actionsOf }: GridProps<T>)
   React.useLayoutEffect(() => virtual.measure(), [expandedKey, estimate, virtual])
   // Rows of another height keep the place: the first row in view stays first, and a focused row in view
   // stays in it. Worked out before the render, which would else take the focused row off the page.
-  const known = React.useRef<number>(undefined)
   newHeight.current = (height) => {
     const old = known.current
     if (height === old) return
     known.current = height
     setDensityHeight(height)
     const el = scroll.current!
-    const top = virtual.scrollOffset ?? 0
+    const top = place.current ?? virtual.scrollOffset ?? 0
     const first = virtual.getVirtualItemForOffset(top)
     // Not for the first measured height, which would move a restored scroll position.
     if (!old || p.rowHeight || !first) return
@@ -345,8 +356,12 @@ function Grid<T extends RowData>({ p, t, part, below, actionsOf }: GridProps<T>)
     const row = el.contains(document.activeElement) ? document.activeElement!.closest<HTMLElement>('tr[data-index]') : null
     const focused = row && virtual.getVirtualItems().find((i) => i.index === Number(row.dataset.index))
     const view = el.clientHeight - el.querySelector('thead')!.offsetHeight
-    if (focused && focused.end > top && focused.start < top + view) next = Math.max(Math.min(next, start(focused.index)), start(focused.index) + height - view)
+    // The footer is a row as well, and with reduced motion it still has its old height here.
+    const footer = el.querySelector('tfoot')
+    const covered = footer ? Math.max(height, footer.offsetHeight) : 0
+    if (focused && focused.end > top && focused.start < top + view) next = Math.max(Math.min(next, start(focused.index)), start(focused.index) + height - view + covered)
     moveTo.current = { height, top: next }
+    place.current = next
   }
   // Only in the render that has the new height: one with the old rows, such as for a scroll, would draw
   // rows far from the focused one. The box is scrolled after it, when the spacers are high enough.
@@ -513,8 +528,7 @@ function Grid<T extends RowData>({ p, t, part, below, actionsOf }: GridProps<T>)
           ...(scrolls && { role: 'region', 'aria-label': `${label}, scrollable`, tabIndex: 0 }),
           onKeyDown,
           style: virtualHeight ? { height: virtualHeight } : { maxHeight: p.maxHeight },
-          // The browser's own scroll anchoring would move the box before the table has read where it was.
-          className: cn('overflow-auto rounded-lg border border-subtle bg-table', virtualHeight && '[overflow-anchor:none]'),
+          className: 'overflow-auto rounded-lg border border-subtle bg-table',
         },
         part(
           'table',

@@ -1,13 +1,13 @@
 import type { Page } from '@playwright/test'
 import { expect } from './helpers'
 
-/** How far the focused row is out of the area below the header, in px. */
+/** How far the focused row is out of the area between the header and the footer, in px. */
 export const hidden = (page: Page) =>
   page.evaluate(() => {
     const row = document.activeElement!.closest('tr')!.getBoundingClientRect()
     const table = document.activeElement!.closest('table')!
     const top = table.tHead!.getBoundingClientRect().bottom
-    const bottom = table.parentElement!.getBoundingClientRect().bottom
+    const bottom = table.tFoot?.getBoundingClientRect().top ?? table.parentElement!.getBoundingClientRect().bottom
     return Math.round(Math.max(0, top - row.top, row.bottom - bottom))
   })
 

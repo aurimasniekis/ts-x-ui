@@ -89,8 +89,16 @@ const MAX_FONT = 13
 
 const canvasOf = (term: Terminal) => term.element?.querySelector('canvas')
 
-/** The width of a cell at each font size that a terminal was drawn with. */
-const cellWidths = new WeakMap<Terminal, Map<number, number>>()
+/** The width of a cell at each font size that a terminal was drawn with, and of the letter in the font it had then. */
+const cellWidths = new WeakMap<Terminal, { letter?: number; cells: Map<number, number> }>()
+
+/** The width of the letter that ghostty-web measures its cells with. It changes when a web font has loaded. */
+function letterWidth(term: Terminal) {
+  const ctx = document.createElement('canvas').getContext('2d')
+  if (!ctx) return
+  ctx.font = `${MAX_FONT}px ${term.options.fontFamily}`
+  return ctx.measureText('M').width
+}
 
 /** fitFont scales the font so that the columns fit the box; below the smallest size the box scrolls sideways. */
 export function fitFont(term: Terminal, box: HTMLElement) {
@@ -102,8 +110,14 @@ export function fitFont(term: Terminal, box: HTMLElement) {
   const want = () => box.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
   // Not above zero: also when the terminal has written no width yet.
   if (!(have() > 0 && want() > 0)) return
-  const cells = cellWidths.get(term) ?? new Map<number, number>()
-  cellWidths.set(term, cells)
+  const letter = letterWidth(term)
+  let known = cellWidths.get(term)
+  if (!known || known.letter !== letter) {
+    // Another font than before: the terminal measures it only when its size changes.
+    if (known) for (const size of [MAX_FONT - 0.5, MAX_FONT]) term.options.fontSize = size
+    cellWidths.set(term, (known = { letter, cells: new Map() }))
+  }
+  const { cells } = known
   const draw = (size: number) => {
     term.options.fontSize = size
     cells.set(size, have() / term.cols)

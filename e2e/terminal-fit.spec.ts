@@ -35,3 +35,40 @@ for (const reducedMotion of ['reduce', 'no-preference'] as const) {
     }
   })
 }
+
+test('a terminal fits its columns with a web font that loads after it as with one that was there', async ({ page }) => {
+  /** The size of the canvas with 132 columns. Its height tells font sizes apart that give the same width. */
+  const size = async () => {
+    await expect(page.locator('canvas')).toBeVisible()
+    for (let i = 0; i < 3; i++) {
+      await fitted(page)
+      await page.getByRole('button', { name: 'Change the columns' }).click()
+    }
+    await fitted(page)
+    return page.locator('canvas').evaluate((c) => ({ width: c.style.width, height: c.style.height }))
+  }
+  let arrive = () => {}
+  const held = new Promise<void>((done) => (arrive = done))
+  await page.route(/jetbrains-mono-latin-wght.*woff2/, async (route) => {
+    await held
+    await route.continue()
+  })
+  const loaded = () => page.evaluate(async () => (await document.fonts.load('13px "JetBrains Mono Variable"')).length)
+  await page.goto('/screens/terminal-fit')
+  await size()
+  arrive()
+  expect(await loaded()).toBe(1)
+  // Back to 80 columns, so that both terminals change them as often.
+  await page.getByRole('button', { name: 'Change the columns' }).click()
+  const late = await size()
+  // Without loading the page again, the next terminal has the font from the start.
+  const go = (path: string) =>
+    page.evaluate((to) => {
+      history.pushState({}, '', to)
+      dispatchEvent(new PopStateEvent('popstate'))
+    }, path)
+  await go('/screens/virtual-table')
+  await expect(page.locator('canvas')).toHaveCount(0)
+  await go('/screens/terminal-fit')
+  expect(late).toEqual(await size())
+})

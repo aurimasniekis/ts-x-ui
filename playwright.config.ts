@@ -24,6 +24,9 @@ export default defineConfig({
     // Engines move a scrolled box differently when its rows change height.
     { name: 'density-firefox', testMatch: 'virtual-table-density.spec.ts', use: { browserName: 'firefox' } },
     { name: 'density-webkit', testMatch: 'virtual-table-density.spec.ts', use: { browserName: 'webkit' } },
+    // Engines tell about a web font that has loaded in their own way.
+    { name: 'terminal-firefox', testMatch: 'terminal-fit.spec.ts', use: { browserName: 'firefox' } },
+    { name: 'terminal-webkit', testMatch: 'terminal-fit.spec.ts', use: { browserName: 'webkit' } },
     // Engines tell about scrolls and focus differently.
     { name: 'follow-firefox', testMatch: 'timeline-follow.spec.ts', use: { browserName: 'firefox' } },
     { name: 'follow-webkit', testMatch: 'timeline-follow.spec.ts', use: { browserName: 'webkit' } },
