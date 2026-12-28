@@ -433,6 +433,50 @@ describe('the other pages', () => {
     expect(sent('PUT', '/users/u2')[0]?.body).not.toHaveProperty('password')
   })
 
+  it.each([
+    ['nobody says otherwise', {}, undefined, false],
+    ['the server says it revokes them', { keeps_api_tokens: false }, undefined, true],
+    ['the application says it revokes them', {}, { keeps_api_tokens: false }, true],
+    ['the application says they are kept', { keeps_api_tokens: false }, { keeps_api_tokens: true }, false],
+  ])('says what happens to API tokens when access ends, when %s', async (_, server, features, revoked) => {
+    const { user } = setup(<AuthProvider features={features}><UsersPage /></AuthProvider>, { 'GET /features': () => [200, { name: 'S', version: '1', features: server }], 'GET /auth/me': () => [200, { authenticated: true, limited: false, user: { id: 'u1', username: 'ada', name: 'Ada' }, roles: ['admin'], permissions: everything.grants, two_factor_enabled: false, has_password: true, csrf_token: 'c', providers: [] }], 'GET /users': () => [200, { items: [bob] }], 'GET /users/u2': () => [200, bob, '"3"'] })
+    const open = async (action: string) => {
+      await user.click(await screen.findByRole('button', { name: 'Actions for Bob' }))
+      await user.click(await screen.findByRole('menuitem', { name: action }))
+    }
+    // The answer of GET /features has to be there before a text can be told apart.
+    await screen.findByRole('button', { name: 'Bob' })
+
+    await open('Disable')
+    const disable = await screen.findByRole('alertdialog')
+    await waitFor(() => expect(disable).toHaveAccessibleDescription(revoked ? 'They are signed out and their API tokens are revoked for good. Enabling the account again does not bring the tokens back.' : 'They are signed out and their API tokens stop working until you enable the account again.'))
+    await user.click(within(disable).getByRole('button', { name: 'Cancel' }))
+
+    await open('Turn off two-factor')
+    const twoFactor = await screen.findByRole('alertdialog')
+    const about = 'For somebody who lost their device and recovery codes. Make sure it is really them who asks: the password alone signs in afterwards.'
+    expect(twoFactor).toHaveAccessibleDescription(revoked ? `${about} Their API tokens are revoked for good.` : about)
+    await user.click(within(twoFactor).getByRole('button', { name: 'Cancel' }))
+
+    await open('Change')
+    const change = await screen.findByRole('dialog')
+    expect(within(change).getByLabelText('New password')).toHaveAccessibleDescription(`Leave empty to keep the current one. A new password signs the user out everywhere${revoked ? ' and revokes their API tokens for good' : ''}.`)
+    const may = within(change).getByRole('switch', { name: 'May sign in' })
+    if (revoked) expect(may).toHaveAccessibleDescription('Turning this off revokes their API tokens for good.')
+    else expect(may).not.toHaveAccessibleDescription()
+  })
+
+  it('says nothing beside "May sign in" of an account that is already disabled', async () => {
+    const off = { ...bob, disabled: true }
+    const { user } = setup(<AuthProvider><UsersPage /></AuthProvider>, { 'GET /features': () => [200, { name: 'S', version: '1', features: { keeps_api_tokens: false } }], 'GET /auth/me': () => [200, { authenticated: true, limited: false, user: { id: 'u1', username: 'ada', name: 'Ada' }, roles: ['admin'], permissions: everything.grants, two_factor_enabled: false, has_password: true, csrf_token: 'c', providers: [] }], 'GET /users': () => [200, { items: [off] }], 'GET /users/u2': () => [200, off, '"3"'] })
+    await user.click(await screen.findByRole('button', { name: 'Actions for Bob' }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Change' }))
+    const change = await screen.findByRole('dialog')
+    // The password hint names the revocation only once GET /features has answered.
+    await waitFor(() => expect(within(change).getByLabelText('New password')).toHaveAccessibleDescription(/revokes their API tokens for good/))
+    expect(within(change).getByRole('switch', { name: 'May sign in' })).not.toHaveAccessibleDescription()
+  })
+
   it('resolves wildcards in the permissions of roles', async () => {
     setup(<RolesPage />, {})
     const row = (await screen.findByRole('rowheader', { name: /Manage users/ })).closest('tr')!

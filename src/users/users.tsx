@@ -51,6 +51,15 @@ const one = (id: string) => `/users/${encodeURIComponent(id)}`
 
 export const usersQuery = (client: BaseClient) => queryOptions({ queryKey: ['users'], queryFn: async ({ signal }) => (await client.request<{ items: User[] | null }>('/users', { signal })).items ?? [] })
 
+/**
+ * Whether the server only holds back the API tokens of an account that loses
+ * access, so that they work again later. A server that revokes them for good
+ * when an administrator disables an account, sets a new password for it or
+ * turns off its two-factor sign-in says so with the feature keeps_api_tokens:
+ * false.
+ */
+const useKeptTokens = () => useFeature('keeps_api_tokens')
+
 /** useUserActions are the changes to users, with their announcements. */
 export function useUserActions() {
   const client = useClient()
@@ -119,6 +128,7 @@ function OpenUserForm({ user: given, onClose, toInput = (i) => i, children, onSa
   const [user] = React.useState(given)
   const alive = useAlive()
   const u = user?.data
+  const keptTokens = useKeptTokens()
   const self = useSession()?.user?.id === u?.id && !!u
   const { roles, strongest, query } = useRoles()
   const { save } = useUserActions()
@@ -201,14 +211,14 @@ function OpenUserForm({ user: given, onClose, toInput = (i) => i, children, onSa
             <Field
               label={u ? 'New password' : 'Password'}
               error={firstError(f.state.meta.errors)}
-              hint={u ? 'Leave empty to keep the current one. A new password signs the user out everywhere.' : 'At least 12 characters. Leave empty for an account that signs in with single sign-on only.'}
+              hint={u ? `Leave empty to keep the current one. A new password signs the user out everywhere${keptTokens ? '' : ' and revokes their API tokens for good'}.` : 'At least 12 characters. Leave empty for an account that signs in with single sign-on only.'}
             >
               {(p) => <PasswordInput {...p} autoComplete="new-password" value={f.state.value} onBlur={f.handleBlur} onChange={(e) => f.handleChange(e.target.value)} />}
             </Field>
           )}
         </form.Field>
       )}
-      {u && !self && <form.Field name="enabled">{(f) => <SwitchRow label="May sign in" checked={f.state.value} onCheckedChange={f.handleChange} />}</form.Field>}
+      {u && !self && <form.Field name="enabled">{(f) => <SwitchRow label="May sign in" description={keptTokens || u.disabled ? undefined : 'Turning this off revokes their API tokens for good.'} checked={f.state.value} onCheckedChange={f.handleChange} />}</form.Field>}
       {children}
       <DialogFooter className="mt-2">
         <Button onClick={onClose}>Cancel</Button>
@@ -246,6 +256,7 @@ export function UsersTable({ onEdit, columns: change, rowActions, auditPath = '/
   const actions = useUserActions()
   const me = useSession()?.user?.id
   const manage = useCan('users:manage')
+  const keptTokens = useKeptTokens()
   const mayAudit = useCan('audit:read')
   const audit = useFeature('audit') && mayAudit && auditPath !== false
   const { navigate } = useNavigation()
@@ -309,13 +320,13 @@ export function UsersTable({ onEdit, columns: change, rowActions, auditPath = '/
         onRetry={() => q.refetch()}
         empty={empty ?? <EmptyState icon={UsersIcon} title="No users" />}
       />
-      <ConfirmDialog open={asked?.kind === 'disable'} onOpenChange={close} title={`Disable ${name}?`} description="They are signed out and their API tokens stop working until you enable the account again." confirmLabel="Disable" onConfirm={() => actions.setDisabled.mutateAsync({ id: asked!.user.id, disabled: true })} />
+      <ConfirmDialog open={asked?.kind === 'disable'} onOpenChange={close} title={`Disable ${name}?`} description={keptTokens ? 'They are signed out and their API tokens stop working until you enable the account again.' : 'They are signed out and their API tokens are revoked for good. Enabling the account again does not bring the tokens back.'} confirmLabel="Disable" onConfirm={() => actions.setDisabled.mutateAsync({ id: asked!.user.id, disabled: true })} />
       <ConfirmDialog
         open={asked?.kind === 'two-factor'}
         onOpenChange={close}
         tone="danger"
         title={`Turn off two-factor authentication of ${name}?`}
-        description="For somebody who lost their device and recovery codes. Make sure it is really them who asks: the password alone signs in afterwards."
+        description={`For somebody who lost their device and recovery codes. Make sure it is really them who asks: the password alone signs in afterwards.${keptTokens ? '' : ' Their API tokens are revoked for good.'}`}
         confirmLabel="Turn off"
         onConfirm={() => actions.resetTwoFactor.mutateAsync(asked!.user)}
       />
