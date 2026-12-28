@@ -57,6 +57,8 @@ below 1.0, a minor version can break things; such changes are marked.
 - A wrong password or code sent with a click left the focus on the page body, on
   the sign-in page and in the "Your session has ended" dialog. It goes to the
   password or the code.
+- In Safari and other WebKit browsers, a send from a partly filled date or time
+  field keeps the caret in the part it was in. It went back to the first one.
 - Save did nothing after a refusal until the refused field had been visited and
   left, or changed: also when another field was what had to be corrected, or the
   name had become free. `FormRoot` and the users, tokens and webhooks forms now
@@ -66,6 +68,11 @@ below 1.0, a minor version can break things; such changes are marked.
   of your own with `form.handleSubmit()` has to clear them first.
 - "Show password" now takes a touch over 44 px on touch screens. It looks as
   before.
+- On touch screens a tap at the end of a long text in `PasswordInput`,
+  `SearchInput` or a `clearable` `Combobox` pressed the button after it instead
+  of placing the cursor. The text now ends before the button. In WebKit a tap
+  or click at the end of a long search also emptied the field, through the
+  browser's own clear button; that button is hidden now.
 - On the sign-in page at 320 px with very large text, "Use a recovery code" now
   wraps, and the page no longer scrolls sideways.
 - A half-filled form was lost when somebody with two-factor sign-in signed in

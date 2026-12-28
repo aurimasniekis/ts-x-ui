@@ -15,7 +15,8 @@ let stop: (() => void) | undefined
  */
 export function focusWrong(field: HTMLElement) {
   stop?.()
-  field.focus({ preventScroll: true })
+  // Not where the focus is already: WebKit then moves the caret of a date or time field to its first part.
+  if ((field.getRootNode() as Document | ShadowRoot).activeElement !== field) field.focus({ preventScroll: true })
   // A group, such as of radio buttons, hands the focus to one of its own.
   if (!field.contains((field.getRootNode() as Document | ShadowRoot).activeElement)) return
   // Sideways, and boxes that only clip. Up and down is corrected below.
