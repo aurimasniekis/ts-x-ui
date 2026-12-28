@@ -102,6 +102,67 @@ describe('createWatch', () => {
     expect(FakeSource.last.url).toBe('/api/v1/changes?after=8')
   })
 
+  describe('the mark for replayed changes', () => {
+    let marks: (boolean | undefined)[]
+    let other: ReturnType<typeof createWatch>
+
+    beforeEach(() => {
+      watch.stop()
+      FakeSource.all = []
+      marks = []
+      other = createWatch({
+        url: (after) => (after === undefined ? '/changes?live=1&within=12' : `/changes?after=${after}`),
+        onChange: (c) => marks.push(c.replayed),
+        onGap,
+        checkSession: () => Promise.resolve(true),
+        createEventSource: (u) => new FakeSource(u),
+        random: () => 1,
+      })
+      other.start()
+    })
+    afterEach(() => other.stop())
+
+    const emit = (...seqs: number[]) => seqs.forEach((seq) => FakeSource.last.emit('change', change(seq)))
+    const reconnect = async () => {
+      FakeSource.last.onerror?.()
+      await vi.advanceTimersByTimeAsync(1000)
+    }
+
+    it('is on changes up to latest, also when latest itself does not come, and not on later ones', () => {
+      FakeSource.last.emit('position', { seq: 4, within: 12, latest: 7 })
+      emit(5, 6, 8)
+      expect(marks).toEqual([true, true, undefined])
+    })
+
+    it('includes latest itself', () => {
+      FakeSource.last.emit('position', { seq: 4, within: 12, latest: 5 })
+      emit(5, 6)
+      expect(marks).toEqual([true, undefined])
+    })
+
+    it('is never set when the position has no latest, as from an older server', () => {
+      FakeSource.last.emit('position', { seq: 4, within: 12 })
+      emit(5, 6)
+      expect(marks).toEqual([undefined, undefined])
+    })
+
+    it('keeps the first latest over a reconnect, which sends no position', async () => {
+      FakeSource.last.emit('position', { seq: 4, within: 12, latest: 6 })
+      await reconnect()
+      emit(5, 7)
+      expect(marks).toEqual([true, undefined])
+    })
+
+    it('keeps it over a later start, which continues', () => {
+      FakeSource.last.emit('position', { seq: 4, within: 12, latest: 6 })
+      other.stop()
+      other.start()
+      expect(FakeSource.last.url).toBe('/changes?after=4')
+      emit(5, 7)
+      expect(marks).toEqual([true, undefined])
+    })
+  })
+
   it('calls onStart when covers says that the changes do not reach back far enough', () => {
     const start = vi.fn()
     const covers = vi.fn(() => false)
