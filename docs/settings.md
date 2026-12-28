@@ -70,11 +70,13 @@ Tables take `columns={(own) => …}` and `rowActions={(row, own) => …}`.
 
 ## API tokens when access ends
 
-The users page says what happens to the API tokens of an account. By default the server holds them back while the account is disabled, and they work again once it is enabled. A server that revokes them for good when an account is disabled, gets a new password or has two-factor sign-in turned off says so with `keeps_api_tokens: false`, in the `features` of `GET /features` or on the provider:
+The users page says what happens to the API tokens of an account. By default the server holds them back while the account is disabled, and they work again once it is enabled. A server that revokes them for good when an administrator disables an account, sets a new password for it or turns off its two-factor sign-in says so with `keeps_api_tokens: false`, in the `features` of `GET /features` or on the provider:
 
 ```tsx
 <AuthProvider features={{ keeps_api_tokens: false }}>…</AuthProvider>
 ```
+
+An application whose server always revokes sets it on the provider too, so that it also holds when `GET /features` fails.
 
 The three dialogs, and the switch "May sign in" of `UserDialog`, then say that the tokens are revoked. This changes only the texts: the server does the revoking.
 

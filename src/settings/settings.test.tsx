@@ -466,6 +466,17 @@ describe('the other pages', () => {
     else expect(may).not.toHaveAccessibleDescription()
   })
 
+  it('says nothing beside "May sign in" of an account that is already disabled', async () => {
+    const off = { ...bob, disabled: true }
+    const { user } = setup(<AuthProvider><UsersPage /></AuthProvider>, { 'GET /features': () => [200, { name: 'S', version: '1', features: { keeps_api_tokens: false } }], 'GET /auth/me': () => [200, { authenticated: true, limited: false, user: { id: 'u1', username: 'ada', name: 'Ada' }, roles: ['admin'], permissions: everything.grants, two_factor_enabled: false, has_password: true, csrf_token: 'c', providers: [] }], 'GET /users': () => [200, { items: [off] }], 'GET /users/u2': () => [200, off, '"3"'] })
+    await user.click(await screen.findByRole('button', { name: 'Actions for Bob' }))
+    await user.click(await screen.findByRole('menuitem', { name: 'Change' }))
+    const change = await screen.findByRole('dialog')
+    // The password hint names the revocation only once GET /features has answered.
+    await waitFor(() => expect(within(change).getByLabelText('New password')).toHaveAccessibleDescription(/revokes their API tokens for good/))
+    expect(within(change).getByRole('switch', { name: 'May sign in' })).not.toHaveAccessibleDescription()
+  })
+
   it('resolves wildcards in the permissions of roles', async () => {
     setup(<RolesPage />, {})
     const row = (await screen.findByRole('rowheader', { name: /Manage users/ })).closest('tr')!

@@ -54,7 +54,9 @@ export const usersQuery = (client: BaseClient) => queryOptions({ queryKey: ['use
 /**
  * Whether the server only holds back the API tokens of an account that loses
  * access, so that they work again later. A server that revokes them for good
- * says so with the feature keeps_api_tokens: false.
+ * when an administrator disables an account, sets a new password for it or
+ * turns off its two-factor sign-in says so with the feature keeps_api_tokens:
+ * false.
  */
 const useKeptTokens = () => useFeature('keeps_api_tokens')
 
