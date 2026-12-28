@@ -6,6 +6,7 @@ import { Button } from '../components/button.js'
 import { Field } from '../components/field.js'
 import { ErrorState, Notice, Skeleton } from '../components/feedback.js'
 import { Input, PasswordInput } from '../components/input.js'
+import { useWatchSend } from '../core/focus-after-send.js'
 import { NavLink, useNavigation } from '../navigation/adapter.js'
 import { splitParts, useComponentProps, useParts, type Customizable } from '../theme/parts.js'
 import { safeNext, setupQuery, ssoErrorText, stepFor, type SetupInput } from './adapter.js'
@@ -146,6 +147,7 @@ export function BootstrapPage({ token = hashToken(), minPassword = 12, onDone, t
   const { navigate } = useNavigation()
   const setup = useQuery({ ...setupQuery(adapter), enabled: !!adapter.setup })
   const [errors, setErrors] = React.useState<Record<string, string>>({})
+  const watch = useWatchSend()
   const create = useAppMutation({
     mutationFn: async (v: SetupInput) => {
       await adapter.completeSetup!(v)
@@ -172,7 +174,9 @@ export function BootstrapPage({ token = hashToken(), minPassword = 12, onDone, t
     if (v.password.length < minPassword) bad.password = `At least ${minPassword} characters`
     else if (v.password !== text('repeat')) bad.repeat = 'The passwords are not the same'
     setErrors(bad)
-    if (Object.keys(bad).length === 0) create.mutate(v)
+    const answer = watch(e.currentTarget)
+    if (Object.keys(bad).length > 0) return answer(true)
+    create.mutate(v, { onSuccess: () => answer(false), onError: () => answer(true) })
   }
   const unmapped = create.error && Object.keys(errors).length === 0
   return (

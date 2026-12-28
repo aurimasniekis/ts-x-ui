@@ -37,6 +37,74 @@ const form = useAppForm({
 </form.AppForm>
 ```
 
+**A send that is refused.** The focus goes to the first wrong field of the
+page, the first with `aria-invalid`, which is scrolled into view with its label
+and message. This is so for the errors of a validator, also a slow one, and for
+those of the server that are shown at fields. It does not move when:
+
+- only `FormErrors` has something to say, which announces it;
+- the form is checked while somebody types, or the send is accepted;
+- the reader went on during a slow check: they pressed, typed or scrolled, or
+  the focus went elsewhere. A dialog that the send itself opened, to confirm it
+  or to ask for the password, does not count, and neither does the send button
+  pressed again.
+
+A field in a part that is hidden cannot take the focus, and nothing opens the
+part: the first wrong field that is shown gets it. A part that is not rendered
+while closed, as tabs are by default, has no field to find.
+
+`FormRoot`, `SectionForm` and the library's own forms do this. A send that you
+start yourself with `form.handleSubmit()`, from a button outside `FormRoot`,
+does not. An application that moves the focus itself wins: a field that you
+focus in TanStack's `onSubmitInvalid` keeps it. To keep it where it is, send the
+form yourself:
+
+```tsx
+<form.FormRoot onSubmit={(e) => {
+  e.preventDefault()
+  e.stopPropagation()
+  // TanStack does not send while a field holds what the last send said of it.
+  form.setErrorMap({ onSubmit: { fields: {} } })
+  void form.handleSubmit()
+}}>
+```
+
+**The message of a refused send** stays until the value changes, also when the
+field is left. The fields here and `useBoundField`'s `blur` do this. A field
+that calls TanStack's `field.handleBlur()` itself loses the message on leaving,
+and a press on a button can then miss it, as the button moves.
+
+**The next send asks the server again**, also about a value that has not
+changed: another field may have been what was wrong, or the name may be free by
+now. With `FormRoot` and the library's own forms, what the server and the form's
+`onSubmit` and `onSubmitAsync` validators said does not stop the send. The
+message stays until the new answer, and a validator of the field itself runs
+again. What the form's `onChange` and `onBlur` validators said stays and can
+stop the send, until they run again.
+
+After a refusal, a form with `serverSubmit` and a slow `onBlurAsync` or
+`onChangeAsync` validator of the whole form can need one more press: such a
+validator that answers after the server keeps the server's message as its own,
+and the first press only clears it.
+
+Messages that your own `onSubmit` set with `form.setErrorMap` are cleared by
+the press, so set them again when they still hold. Without an `onSubmit` or
+`onSubmitAsync` validator of the form, a message above it goes away for that
+time and the buttons move, so a double click can hit another one. Prefer
+`serverSubmit` or an `onSubmitAsync` validator, where the message stays in
+place.
+
+The messages at fields are not shown for a moment while a field's own
+`onSubmitAsync` validator runs, or when an `onBlurAsync` or `onChangeAsync`
+validator of the whole form already runs at the press. A field that is left
+while its form waits for such a validator of a field can stop that send; the
+next press sends.
+
+TanStack's own `form.handleSubmit()` does not send while a field holds such an
+error. If you call it yourself, from a button that is not of type `submit` or in
+an `onSubmit` that prevents the default, clear them first with
+`form.setErrorMap({ onSubmit: { fields: {} } })`.
+
 `useAppForm` returns TanStack's own form: `form.Field`, `form.Subscribe`,
 validators and `form.store` work as its documentation says. `withForm` and
 `withFieldGroup` split large forms.

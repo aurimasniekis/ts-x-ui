@@ -18,6 +18,8 @@ import { Input, NativeSelect } from '../components/input.js'
 import { Segmented } from '../components/tabs.js'
 import { RelativeTime, Timestamp } from '../components/time.js'
 import { Tooltip } from '../components/tooltip.js'
+import { useWatchSend } from '../core/focus-after-send.js'
+import { askAgain, leaveField } from '../core/refusal.js'
 import { firstError, submitTo } from '../forms/index.js'
 import { usePermissions, type Grant } from '../permissions/index.js'
 import { SectionedPage, SettingsList, SettingsRow, SettingsSection, type PageProps, type SettingsSectionProps } from '../settings/page.js'
@@ -119,6 +121,7 @@ export function TokenForm({ onIssued, onClose, lifetimes = [7, 30, 90, 365] }: {
     forget: true,
     onSuccess: onIssued,
   })
+  const watch = useWatchSend()
   const form = useForm({
     defaultValues: { name: '', days: String(lifetimes.includes(90) ? 90 : lifetimes[0]), scope: 'all' as 'all' | 'some', permissions: [] as string[] },
     canSubmitWhenInvalid: true,
@@ -130,7 +133,8 @@ export function TokenForm({ onIssued, onClose, lifetimes = [7, 30, 90, 365] }: {
       className="flex flex-col gap-(--space-form)"
       onSubmit={(e) => {
         e.preventDefault()
-        void form.handleSubmit()
+        const answer = watch(e.currentTarget)
+        void askAgain(form).finally(() => answer(!form.state.isValid))
       }}
     >
       <form.Subscribe selector={(s) => firstError(s.errors)}>{(error) => error && <Notice tone="danger">{error}</Notice>}</form.Subscribe>
@@ -138,7 +142,7 @@ export function TokenForm({ onIssued, onClose, lifetimes = [7, 30, 90, 365] }: {
         <form.Field name="name" validators={{ onSubmit: ({ value }) => (value.trim() ? undefined : 'Enter a name') }}>
           {(f) => (
             <Field label="Name" required hint="What uses it, such as terraform or ci." error={firstError(f.state.meta.errors)}>
-              {(p) => <Input {...p} autoComplete="off" value={f.state.value} onBlur={f.handleBlur} onChange={(e) => f.handleChange(e.target.value)} />}
+              {(p) => <Input {...p} autoComplete="off" value={f.state.value} onBlur={() => leaveField(f)} onChange={(e) => f.handleChange(e.target.value)} />}
             </Field>
           )}
         </form.Field>

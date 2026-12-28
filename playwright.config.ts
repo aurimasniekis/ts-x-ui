@@ -41,6 +41,9 @@ export default defineConfig({
     // Engines scroll to a focused field differently.
     { name: 'reveal-firefox', testMatch: 'reveal.spec.ts', use: { browserName: 'firefox' } },
     { name: 'reveal-webkit', testMatch: 'reveal.spec.ts', use: { browserName: 'webkit' } },
+    // Engines differ in whether a button that is pressed takes the focus.
+    { name: 'refused-firefox', testMatch: 'refused.spec.ts', use: { browserName: 'firefox' } },
+    { name: 'refused-webkit', testMatch: 'refused.spec.ts', use: { browserName: 'webkit' } },
     // Engines differ in what becomes of the focus when its element goes.
     { name: 'failed-load-firefox', testMatch: 'failed-load.spec.ts', use: { browserName: 'firefox' } },
     { name: 'failed-load-webkit', testMatch: 'failed-load.spec.ts', use: { browserName: 'webkit' } },

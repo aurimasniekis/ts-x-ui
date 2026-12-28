@@ -210,6 +210,20 @@ describe('SectionForm', () => {
     document.title = ''
   })
 
+  it('leaves the focus with a reader who went on while the server checked', async () => {
+    const { user, sent } = setup(<Demo />, { 'GET /settings/mail': () => [200, stored, '"1"'], 'PUT /settings/mail': () => [422, { code: 'validation_failed', title: 'Not valid', errors: [{ field: 'body.host', message: 'refused' }] }] })
+    const host = await screen.findByLabelText('Host')
+    await user.type(host, 'b')
+    // Sent, and on to the next field before the answer.
+    await user.click(saveButton())
+    const port = screen.getByLabelText('Port')
+    await user.click(port)
+    await waitFor(() => expect(host).toHaveAttribute('aria-invalid', 'true'))
+    await act(() => new Promise<void>((done) => requestAnimationFrame(() => setTimeout(done, 20))))
+    expect(sent('PUT', '/settings/mail')).toHaveLength(1)
+    expect(port).toHaveFocus()
+  })
+
   it('is read-only without the permission', async () => {
     setup(<Demo />, { 'GET /settings/mail': () => [200, stored, '"1"'] }, { grants: [{ object: 'settings', action: 'read' }], features: {} })
     expect(await screen.findByLabelText('Host')).toHaveAttribute('readonly')

@@ -5,6 +5,7 @@ import { Button } from '../components/button.js'
 import { Field } from '../components/field.js'
 import { renderIcon, Notice, type IconLike } from '../components/feedback.js'
 import { Input, PasswordInput } from '../components/input.js'
+import { useWatchSend } from '../core/focus-after-send.js'
 import { splitParts, useComponentProps, useParts, type Customizable } from '../theme/parts.js'
 import { safeNext, stepFor, type Me } from './adapter.js'
 import { useAuth } from './context.js'
@@ -53,6 +54,7 @@ export function useLoginForm({ next, onDone, error: initialError, fresh }: UseLo
   const [fields, setFields] = React.useState<Record<string, string>>({})
   const [busy, setBusy] = React.useState(false)
   const running = React.useRef(false)
+  const watch = useWatchSend()
   // The password can be given elsewhere, such as in another tab, also after "Start over". The
   // form then goes on to the code, and what it said about the password is over.
   const [was, setWas] = React.useState(half)
@@ -107,7 +109,10 @@ export function useLoginForm({ next, onDone, error: initialError, fresh }: UseLo
       e.stopPropagation()
       const values: Record<string, string> = {}
       new FormData(e.currentTarget).forEach((v, k) => typeof v === 'string' && (values[k] = v))
-      void send(values)
+      // A send that is still going is not asked again, and stays the one watched.
+      if (running.current) return
+      const answer = watch(e.currentTarget)
+      void send(values).finally(() => answer(true))
     },
     startOver: async () => {
       await adapter.signOut().catch(() => {}) // the half session expires on its own
