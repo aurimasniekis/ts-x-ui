@@ -82,12 +82,15 @@ export function ErrorState(given: ErrorStateProps) {
   return part(
     'root',
     'div',
-    { role: 'alert', ...rest, className: stateRoot },
+    { ...rest, role: undefined, className: stateRoot },
     part('icon', 'div', { className: cn(stateIcon, 'border-danger/20 bg-danger-soft text-danger-fg') }, <TriangleExclamationPoint key="i" className="size-5" strokeWidth={1.75} aria-hidden="true" />),
-    part('title', 'p', { className: 'text-item text-primary' }, title),
-    message ? part('description', 'p', { className: stateText }, message) : null,
-    e.requestId ? <p className="mt-2 font-mono text-micro text-muted">request {e.requestId}</p> : null,
-    children,
+    // The alert is the text alone: the button's changes would say all of it again.
+    <div key="text" role={rest.role ?? 'alert'} className="flex flex-col items-center">
+      {part('title', 'p', { className: 'text-item text-primary' }, title)}
+      {message ? part('description', 'p', { className: stateText }, message) : null}
+      {e.requestId ? <p className="mt-2 font-mono text-micro text-muted">request {e.requestId}</p> : null}
+      {children}
+    </div>,
     onRetry
       ? part(
           'actions',

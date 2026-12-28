@@ -18,11 +18,21 @@ below 1.0, a minor version can break things; such changes are marked.
 - A failed next page of `loadMore` with `isFetchNextPageError`, as an infinite
   query has it, is said beside "Load more", which tries again, and not by the
   notice. `autoLoad` then waits; it asked for the page again without end.
-- When a retry works and takes the error, the notice or "Load more" away while
-  it has the focus, the focus goes to the table or the cards, not to the page.
+- `autoLoad` asks for nothing while there is an `error`. It cancelled a reload of
+  the whole list to ask for the next page.
+- When "Load more" goes away with the last page while it has the focus, the
+  focus goes to the first new row or card, or to the last one when none is new.
+  Tab and Shift+Tab go on from there.
+- When a retry takes the error or the notice away while it has the focus, the
+  focus goes to the table or the cards, not to the page. Cards without rows keep
+  it when the retry fails again.
 - "Try again" of `DataTable` and `ErrorState` shows that it runs and that it
   failed again, when `onRetry` returns a promise, such as
   `() => query.refetch()`. The pages of the library do.
+- Only the text of `ErrorState` is the alert now, not its button. Its markup has
+  changed: the text is in an element of its own, and with `onRetry` there is
+  always a `role="status"` and two more boxes around the button, which a test or
+  a theme of an application may notice.
 - A table whose first load or other search had failed stayed `aria-busy`.
 - `useCleanup` fetches the storage report again after a failed cleanup too,
   which may have removed something. `CleanupDialog` then asks for a new count.

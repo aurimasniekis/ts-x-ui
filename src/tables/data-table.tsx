@@ -1,6 +1,6 @@
 import * as React from 'react'
 import type { RowData } from '@tanstack/react-table'
-import { useVirtualizer } from '@tanstack/react-virtual'
+import { defaultRangeExtractor, useVirtualizer } from '@tanstack/react-virtual'
 import { ArrowDown, ArrowDownUp, ArrowUp, ChevronLeft, ChevronRight, Columns3, Ellipsis, Pin, PinOff, SearchX, X } from 'lucide-react'
 import { cn } from '../core/cn.js'
 import { formatCount } from '../core/format.js'
@@ -15,7 +15,7 @@ import { DropdownMenu } from '../components/menu.js'
 import { Popover } from '../components/popover.js'
 import type { Density } from '../theme/create-theme.js'
 import { splitParts, useComponentProps, useParts, type Customizable, type PartRenderer } from '../theme/parts.js'
-import { KeepFocus, useAskedToSignIn } from './failed-load.js'
+import { focusOn, handOverFocus, KeepFocus, useAskedToSignIn } from './failed-load.js'
 import { columnName, isEmptyFilter, type Column, type RowAction } from './types.js'
 import { columnValue, compareValues, useDataTable, type DataTableInstance, type DataTableOptions } from './use-data-table.js'
 
@@ -192,12 +192,36 @@ function DataTableView<T extends RowData>(props: DataTableViewProps<T> & { table
   const failedMore = !!p.loadMore?.isFetchNextPageError
   const context = React.useMemo<Ctx>(() => ({ t: t as unknown as Ctx['t'], part }), [t, part])
 
+  // "Load more" goes away with the last page. When it held the focus, that goes on to
+  // the first row that was not there before, or else to the last one.
+  const seen = React.useRef<ReadonlySet<string>>(new Set())
+  const leftMore = React.useRef<Element>(undefined)
+  const [landing, setLanding] = React.useState<{ root: Element; id?: string }>()
+  // Every render, to have the rows from before the last page. It sets state only once.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  React.useLayoutEffect(() => {
+    if (p.loadMore?.hasNextPage) seen.current = new Set(t.rows.map((r) => r.id))
+    else if (leftMore.current) setLanding({ root: leftMore.current, id: (t.rows.find((r) => !seen.current.has(r.id)) ?? t.rows.at(-1))?.id })
+    leftMore.current = undefined
+  })
+  React.useLayoutEffect(() => {
+    const main = landing?.root.querySelector<HTMLElement>('[data-table-main]')
+    if (!main || (document.activeElement && document.activeElement !== document.body)) return
+    const at = t.rows.findIndex((r) => r.id === landing!.id)
+    const row = main instanceof HTMLUListElement ? (main.children[at] as HTMLElement | undefined) : main.querySelector<HTMLElement>(`:scope > tbody > tr[data-index="${at}"]`)
+    focusOn(row ?? main)
+    // Once for each time "Load more" goes away, not for every change of the rows.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [landing])
+  // The cards go away when a load without rows fails again.
+  const keepCards = React.useCallback((el: HTMLElement | null) => (el ? () => handOverFocus(el) : undefined), [])
+
   let state0: React.ReactNode
   if (p.error && !stale && (t.loading || nothing)) state0 = part(
       'error',
       'div',
       {},
-      <KeepFocus>
+      <KeepFocus main={cards}>
         <ErrorState title={p.errorTitle ?? 'The list could not be loaded'} error={p.error} onRetry={p.onRetry} className="py-10" />
       </KeepFocus>,
     )
@@ -219,7 +243,7 @@ function DataTableView<T extends RowData>(props: DataTableViewProps<T> & { table
           ? part(
               'cards',
               'ul',
-              { 'data-table-main': '', 'aria-label': label, 'aria-busy': busy || (t.loading && !p.error) || undefined, className: cn('flex flex-col gap-2 transition-opacity', busy && 'opacity-60') },
+              { ref: keepCards, 'data-table-main': '', 'aria-label': label, 'aria-busy': busy || (t.loading && !p.error) || undefined, className: cn('flex flex-col gap-2 transition-opacity', busy && 'opacity-60') },
               t.loading
                 ? Array.from({ length: p.loadingRows ?? 6 }, (_, i) => (
                     <li key={i}>
@@ -234,8 +258,8 @@ function DataTableView<T extends RowData>(props: DataTableViewProps<T> & { table
             )
           : cards
             ? state0
-            : <Grid p={p as never} t={t as never} part={part} below={state0} actionsOf={actionsOf as never} />,
-        <More part={part} more={p.loadMore} auto={p.autoLoad} error={p.error} />,
+            : <Grid p={p as never} t={t as never} part={part} below={state0} actionsOf={actionsOf as never} keep={landing?.id} onLeave={() => setLanding(undefined)} />,
+        <More part={part} more={p.loadMore} auto={p.autoLoad} error={p.error} onGone={(root) => (leftMore.current = root)} />,
         (t.paging.enabled && !p.embedded) || p.cursor ? <Pagination pageSizes={p.pageSizes} cursor={p.cursor} /> : null,
       )}
     </Context.Provider>
@@ -293,9 +317,13 @@ interface GridProps<T extends RowData> {
   part: PartRenderer<DataTablePart>
   below: React.ReactNode
   actionsOf: (row: T) => React.ReactNode
+  /** A row that the focus was sent to: it and its neighbours are on the page even when out of view. */
+  keep?: string
+  /** The focus has left the table. */
+  onLeave: () => void
 }
 
-function Grid<T extends RowData>({ p, t, part, below, actionsOf }: GridProps<T>) {
+function Grid<T extends RowData>({ p, t, part, below, actionsOf, keep, onLeave }: GridProps<T>) {
   const { label, busy, virtualHeight, onRowClick, renderExpanded } = p
   const scroll = React.useRef<HTMLDivElement>(null)
   const heads = React.useRef(new Map<string, HTMLTableCellElement>())
@@ -386,6 +414,13 @@ function Grid<T extends RowData>({ p, t, part, below, actionsOf }: GridProps<T>)
     estimateSize: (i) => estimate + (renderExpanded && t.rows[i]?.getIsExpanded() ? (details.current.get(t.rows[i].id) ?? 160) : 0),
     getItemKey: (i) => t.rows[i]?.id ?? i,
     overscan: 12,
+    // So that Tab and Shift+Tab find the rows beside the kept one.
+    rangeExtractor: (range) => {
+      const shown = defaultRangeExtractor(range)
+      const at = keep === undefined ? -1 : t.rows.findIndex((r) => r.id === keep)
+      if (at < 0) return shown
+      return [...new Set([...shown, at - 1, at, at + 1])].filter((i) => i >= 0 && i < range.count).sort((a, b) => a - b)
+    },
     // The header lies over the first rows, so the end of the area is that much further down.
     scrollPaddingEnd: 44,
   })
@@ -428,7 +463,8 @@ function Grid<T extends RowData>({ p, t, part, below, actionsOf }: GridProps<T>)
     moveTo.current = undefined
   })
   const items = virtual.getVirtualItems()
-  const shown = virtualHeight ? items.flatMap((i) => (t.rows[i.index] ? [{ row: t.rows[i.index]!, index: i.index }] : [])) : t.rows.map((row, index) => ({ row, index }))
+  // A kept row can be apart from those in view: the room between them is left empty.
+  const shown = virtualHeight ? items.flatMap((i, n) => (t.rows[i.index] ? [{ row: t.rows[i.index]!, index: i.index, gap: n ? i.start - items[n - 1]!.end : 0 }] : [])) : t.rows.map((row, index) => ({ row, index, gap: 0 }))
   const above = items[0]?.start ?? 0
   const under = virtualHeight ? virtual.getTotalSize() - (items.at(-1)?.end ?? 0) : 0
 
@@ -597,6 +633,8 @@ function Grid<T extends RowData>({ p, t, part, below, actionsOf }: GridProps<T>)
           ref: scroll,
           ...(scrolls && { role: 'region', 'aria-label': `${label}, scrollable`, tabIndex: 0 }),
           onKeyDown,
+          // Later: the focus has not arrived where it goes yet.
+          ...(keep !== undefined && { onBlur: (e: React.FocusEvent) => !e.currentTarget.contains(e.relatedTarget) && setTimeout(onLeave) }),
           style: virtualHeight ? { height: virtualHeight } : { maxHeight: p.maxHeight },
           className: 'overflow-auto rounded-lg border border-subtle bg-table has-[>table:focus-visible]:outline-2 has-[>table:focus-visible]:outline-offset-2 has-[>table:focus-visible]:outline-(--focus-ring)',
         },
@@ -657,7 +695,7 @@ function Grid<T extends RowData>({ p, t, part, below, actionsOf }: GridProps<T>)
                   </tr>
                 ))
               : null,
-            shown.map(({ row: r, index }) => {
+            shown.map(({ row: r, index, gap }) => {
               const own = p.rowProps?.(r.original)
               const picked = t.selection.isSelected(r.id)
               const open = r.getIsExpanded()
@@ -667,6 +705,7 @@ function Grid<T extends RowData>({ p, t, part, below, actionsOf }: GridProps<T>)
               const cellBase = cn(cellPadding, 'transition-none h-(--table-row-height) py-(--table-cell-y) text-secondary group-last/row:border-b-0')
               return (
                 <React.Fragment key={r.id}>
+                  {gap > 0 ? <Spacer height={gap} span={span} /> : null}
                   {part(
                     'row',
                     'tr',
@@ -994,7 +1033,7 @@ function Pagination({ pageSizes = [25, 50, 100], cursor, className }: { pageSize
   )
 }
 
-function More({ part, more, auto, error }: { part: PartRenderer<DataTablePart>; more: MoreRows | undefined; auto: boolean | undefined; error: unknown }) {
+function More({ part, more, auto, error, onGone }: { part: PartRenderer<DataTablePart>; more: MoreRows | undefined; auto: boolean | undefined; error: unknown; onGone: (root: Element) => void }) {
   const end = React.useRef<HTMLDivElement>(null)
   const latest = React.useRef(more)
   React.useEffect(() => {
@@ -1002,16 +1041,18 @@ function More({ part, more, auto, error }: { part: PartRenderer<DataTablePart>; 
   })
   const { hasNextPage, isFetchingNextPage, isFetchNextPageError: failed } = more ?? {}
   React.useEffect(() => {
-    // After a failure the reader decides: the end that is in view would ask without end.
-    if (!auto || !hasNextPage || isFetchingNextPage || failed || !end.current || typeof IntersectionObserver === 'undefined') return
+    // After a failure the reader decides: the end that is in view would ask without end. And
+    // while the whole list is loaded again, which has an error until it works, asking would
+    // cancel that load.
+    if (!auto || !hasNextPage || isFetchingNextPage || failed || error || !end.current || typeof IntersectionObserver === 'undefined') return
     const io = new IntersectionObserver(([e]) => e?.isIntersecting && void latest.current?.fetchNextPage(), { rootMargin: '300px' })
     io.observe(end.current)
     return () => io.disconnect()
-  }, [auto, hasNextPage, isFetchingNextPage, failed])
+  }, [auto, hasNextPage, isFetchingNextPage, failed, error])
   const askedToSignIn = useAskedToSignIn(failed ? error : undefined)
   if (!more || !hasNextPage) return null
   return (
-    <KeepFocus>
+    <KeepFocus onGone={onGone}>
       <div ref={end} className="flex flex-wrap items-center justify-center gap-3">
         {/* Gone while it tries, so that a second failure is announced too. */}
         {failed && !isFetchingNextPage && !askedToSignIn ? part('error', 'p', { role: 'alert', className: 'text-[13px] text-danger-fg' }, 'More could not be loaded.') : null}
