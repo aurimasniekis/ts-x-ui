@@ -251,6 +251,14 @@ button, the field says it as soon as it is left. This holds for every `Input`
 with a type of date, time or number, and for `NumberInput` and
 `DurationInput`.
 
+The field that takes the focus is scrolled into view with its label and message,
+in a page, a dialog or a drawer. The same holds for the first wrong field of a
+`SectionForm`. What is in view already does not move. A footer or save bar with
+`position: sticky` around the field counts as covering it. A bar of your own with
+`position: fixed` over a page does too when it has `data-covers="bottom"` (or
+`"top"`), as the tab bar of the shell has. A field of your own is included when
+its message is linked with `aria-describedby`.
+
 **In a form of your own**, or where you send without one, ask first:
 
 ```tsx

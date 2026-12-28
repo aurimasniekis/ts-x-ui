@@ -5,6 +5,14 @@ below 1.0, a minor version can break things; such changes are marked.
 
 ## Unreleased
 
+### Fixed
+
+- The field that takes the focus when a form is held back is now scrolled into
+  view with its label and message, also above a save bar or footer that sticks.
+  This holds for `holdIncomplete`, `FormRoot`, `SectionForm` and the dialogs of
+  the library. Before, the message under a field near the end of a dialog could
+  stay out of view.
+
 ## 0.5.0 (2026-12-28)
 
 ### Breaking

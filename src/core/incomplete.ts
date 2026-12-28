@@ -2,6 +2,8 @@
 // browser gives the same empty text as for an empty field. Sending it would take
 // away what was stored, so a form asks here first.
 
+import { focusWrong } from './focus-wrong.js'
+
 /** Sent to an input that keeps a form back; one that shows the message itself cancels it. */
 export const HELD = 'tsxui:incomplete'
 
@@ -56,7 +58,7 @@ export function holdIncomplete(container: HTMLElement): boolean {
   requestAnimationFrame(() => {
     const fields = [...container.querySelectorAll<HTMLElement>('input, select, textarea, button, [tabindex]')]
     const first = fields.find((el) => el.getAttribute('aria-invalid') === 'true' || el === held[0]) ?? held[0]!
-    first.focus()
+    focusWrong(first)
     if (silent.includes(first as HTMLInputElement)) (first as HTMLInputElement).reportValidity()
   })
   return true
