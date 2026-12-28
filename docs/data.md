@@ -73,7 +73,13 @@ sessions keeps its live updates.
 
 Once a stream has been open, a later start (`enabled` again, a newly mounted
 provider) asks before it connects. The first start of a page does not. A
-reconnect continues after the last change it saw, so nothing is missed.
+reconnect continues after the last change it saw, so the server sends what
+changed in between.
+
+A change, or a `gap`, can arrive while a query is fetched for the first time,
+and that answer may be from before the change. The fetch is left to finish and
+then repeated, once however many changes came. A running fetch of a query that
+already has data is cancelled and started again, as `invalidateQueries` does.
 
 A stream that has no change to continue from, at the first start, at a later
 one, or after it ended before its `position`, does not report what changed
@@ -83,6 +89,8 @@ when they are next used. A first fetch that is still running is left to finish
 and then repeated. Queries that start after the position are not fetched twice.
 The `session` query is left alone, and so is a query that has only failed. On a
 usual page load this means a second request for most of what the page shows.
+A query with `staleTime: 'static'` is never fetched again: use it only for what
+no change affects, and it is spared the second request.
 `createWatch` tells you the same moment with `onStart`.
 
 Inside an `AuthProvider` the page follows the session. After the third "not

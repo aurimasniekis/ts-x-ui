@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { useQueryClient, type QueryClient, type QueryKey } from '@tanstack/react-query'
+import { useQueryClient, type InvalidateQueryFilters, type Query, type QueryClient, type QueryKey } from '@tanstack/react-query'
 import { useClient } from '../api/context.js'
 import { ApiError } from '../api/client.js'
 import type { Me } from '../auth/adapter.js'
@@ -12,36 +12,59 @@ export * from './watch.js'
 /** Which queries a change makes stale, by kind of resource. `*` is for every change. */
 export type Affected = Record<string, readonly QueryKey[] | ((change: ChangeEvent) => readonly QueryKey[])>
 
-/** applyChanges marks what a batch of changes affects as stale; what is on screen is fetched again. */
-export function applyChanges(qc: QueryClient, changes: readonly ChangeEvent[], affected: Affected): void {
+// Queries whose running fetch is to be repeated, each with whether that is still wanted.
+const repeats = new WeakMap<Query, () => boolean>()
+
+/** Fetches a query once more when its running fetch has ended, however often this is asked until then. */
+function repeatAfter(qc: QueryClient, query: Query, wanted: () => boolean): void {
+  const listening = repeats.has(query)
+  repeats.set(query, wanted)
+  if (listening) return
+  const again = () => {
+    const still = repeats.get(query)
+    repeats.delete(query)
+    // Busy again is a later fetch, which is right already. One that failed stays, not to fall back to loading.
+    if (!still?.() || query.state.fetchStatus !== 'idle' || query.state.data === undefined) return
+    void qc.invalidateQueries({ predicate: (q) => q === query })
+  }
+  void query.promise?.then(again, again)
+}
+
+/**
+ * invalidateQueries reuses a first fetch that is running, though its answer may
+ * be from before the change. Such a fetch is repeated when it has ended.
+ */
+function invalidate(qc: QueryClient, filters: InvalidateQueryFilters, wanted: () => boolean): void {
+  const first = qc.getQueryCache().findAll(filters).filter((q) => q.state.data === undefined && q.state.fetchStatus !== 'idle')
+  void qc.invalidateQueries(filters)
+  for (const query of first) repeatAfter(qc, query, wanted)
+}
+
+function apply(qc: QueryClient, changes: readonly ChangeEvent[], affected: Affected, wanted: () => boolean): void {
   const keys = new Map<string, QueryKey>()
   for (const c of changes)
     // Own keys only: the type comes from the server, and a plain object also has constructor.
     for (const rule of [Object.hasOwn(affected, c.type) ? affected[c.type] : undefined, affected['*']]) for (const k of (typeof rule === 'function' ? rule(c) : rule) ?? []) keys.set(JSON.stringify(k), k)
-  for (const queryKey of keys.values()) void qc.invalidateQueries({ queryKey })
+  for (const queryKey of keys.values()) invalidate(qc, { queryKey }, wanted)
+}
+
+/** applyChanges marks what a batch of changes affects as stale; what is on screen is fetched again. */
+export function applyChanges(qc: QueryClient, changes: readonly ChangeEvent[], affected: Affected): void {
+  apply(qc, changes, affected, () => true)
 }
 
 /**
  * Fetches again what was fetched, or began to be fetched, before now: a stream
  * that starts anew does not send what changed until then. The session is not
- * touched, it is followed on its own. A first fetch that is still running is
- * left to finish, so nothing falls back to loading. A query that only failed
- * stays as it is, for the same reason.
+ * touched, it is followed on its own. A fetch that is still running is left to
+ * finish and then repeated, so nothing falls back to loading and nothing is
+ * fetched three times. A query that only failed stays as it is.
  */
 function refetchEarlier(qc: QueryClient, wanted: () => boolean): void {
-  const cache = qc.getQueryCache()
-  const earlier = cache.findAll({ predicate: (q) => q.queryKey[0] !== 'session' && (q.state.data !== undefined || q.state.fetchStatus !== 'idle') })
+  const earlier = qc.getQueryCache().findAll({ predicate: (q) => q.queryKey[0] !== 'session' && (q.state.data !== undefined || q.state.fetchStatus !== 'idle') })
   const settled = new Set(earlier.filter((q) => q.state.fetchStatus === 'idle'))
   if (settled.size) void qc.invalidateQueries({ predicate: (q) => settled.has(q) })
-  for (const query of earlier) {
-    if (settled.has(query)) continue
-    const again = () => {
-      // Busy again is a later fetch, which is right already.
-      if (!wanted() || query.state.fetchStatus !== 'idle' || query.state.data === undefined) return
-      void qc.invalidateQueries({ predicate: (q) => q === query })
-    }
-    void query.promise?.then(again, again)
-  }
+  for (const query of earlier) if (!settled.has(query)) repeatAfter(qc, query, wanted)
 }
 
 type Listener = (c: ChangeEvent) => void
@@ -96,10 +119,10 @@ export function RealtimeProvider({ children, affected = {}, enabled = true, path
           // Emptied first: whatever throws here must not stay and stop every later batch.
           const due = batch
           batch = []
-          applyChanges(qc, due, latest.current.affected)
+          apply(qc, due, latest.current.affected, () => !leaving)
         }, batchMs)
       },
-      onGap: () => void qc.invalidateQueries(),
+      onGap: () => invalidate(qc, {}, () => !leaving),
       onStart: () => refetchEarlier(qc, () => !leaving),
       onState: (s) => {
         setState(s)
