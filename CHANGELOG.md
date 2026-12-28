@@ -44,6 +44,8 @@ below 1.0, a minor version can break things; such changes are marked.
 
 ### Fixed
 
+- In Safari and other WebKit browsers, a send from a partly filled date or time
+  field keeps the caret in the part it was in. It went back to the first one.
 - Save did nothing after a refusal until the refused field had been visited and
   left, or changed: also when another field was what had to be corrected, or the
   name had become free. `FormRoot` and the users, tokens and webhooks forms now
