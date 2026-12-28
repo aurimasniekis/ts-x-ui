@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test'
+import { test as own, type Page } from '@playwright/test'
 import { expect, test } from './helpers'
 import { arrow, frame, hidden } from './virtual-table'
 
@@ -251,4 +251,43 @@ test('a place that the application gives a table as it is put back stays', async
   })
   expect(await box!.evaluate((el) => el.scrollTop)).toBe(1800)
   await expect.poll(async () => (await place(page)).row).toBe('run-50')
+})
+
+test('a place that was restored after a reload stays when the table is taken off the page', async ({ page }) => {
+  await page.goto('/screens/virtual-table')
+  await scrolled(page, 36)
+  const before = await place(page)
+  await page.reload()
+  const region = page.getByRole('region', { name: 'Runs, scrollable' })
+  await expect.poll(() => place(page)).toEqual(before)
+  await region.evaluate(async (el) => {
+    const table = el.parentElement!.parentElement!
+    const [parent, next] = [table.parentElement!, table.nextSibling]
+    table.remove()
+    await new Promise((done) => setTimeout(done, 300))
+    parent.insertBefore(table, next)
+  })
+  await expect.poll(() => region.evaluate((el) => el.scrollTop)).toBe(3600)
+  await frame(page)
+  await expect.poll(() => place(page)).toEqual(before)
+})
+
+// Without the fixed clock of the other tests: its animation frames are timers, which run after the table
+// has heard of its size.
+own('a hidden table that the application scrolls to the top as it is shown stays there', async ({ page }) => {
+  await page.goto('/screens/virtual-table')
+  await scrolled(page, 36)
+  const region = page.getByRole('region', { name: 'Runs, scrollable' })
+  const box = await region.elementHandle()
+  await box!.evaluate(async (el) => {
+    const table = el.parentElement!.parentElement!
+    table.style.display = 'none'
+    await new Promise((done) => setTimeout(done, 300))
+    table.style.display = ''
+    // Before the table hears of its size, which is after the frame's callbacks.
+    await new Promise<void>((done) => requestAnimationFrame(() => done(void (el.scrollTop = 0))))
+  })
+  await frame(page)
+  await expect.poll(() => place(page)).toEqual({ row: 'run-0', covered: 0 })
+  expect(await box!.evaluate((el) => el.scrollTop)).toBe(0)
 })

@@ -344,6 +344,8 @@ function Grid<T extends RowData>({ p, t, part, below, actionsOf }: GridProps<T>)
     const old = known.current
     if (height === old) return
     known.current = height
+    // A place that was restored before the rows had a height was not kept by onScroll.
+    if (!old) place.current ??= scroll.current!.scrollTop
     setDensityHeight(height)
     const el = scroll.current!
     const top = place.current ?? virtual.scrollOffset ?? 0
@@ -383,19 +385,19 @@ function Grid<T extends RowData>({ p, t, part, below, actionsOf }: GridProps<T>)
   React.useEffect(() => {
     const el = scroll.current
     if (!el || typeof ResizeObserver === 'undefined') return
-    let gone = false
+    let gone: false | 'hidden' | 'removed' = false
     const check = () => {
       if (gone && el.clientHeight && place.current !== undefined) {
-        // A box that was taken off the page comes back at the top. One that kept its place, or was
-        // moved by the application since, is left there.
-        if (!el.scrollTop) el.scrollTop = place.current
+        // A box that was taken off the page comes back at the top. One that was moved by the
+        // application since is left there, and so is a hidden one: the browser keeps its place.
+        if (gone === 'removed' && !el.scrollTop) el.scrollTop = place.current
         // The virtualizer reads the box once more after a scroll, and may have read 0 while it was
         // away. No scroll event tells it of a place that was kept. An event sent from here would
         // reach the application's onScroll, so the place is handed over.
         virtual.scrollOffset = el.scrollTop
         redraw()
       }
-      gone = !el.clientHeight
+      gone = el.clientHeight ? false : el.isConnected ? 'hidden' : 'removed'
       setScrolls(el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1)
     }
     const ro = new ResizeObserver(check)
