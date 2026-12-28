@@ -5,6 +5,19 @@ below 1.0, a minor version can break things; such changes are marked.
 
 ## Unreleased
 
+### Added
+
+- `TimelineView` takes `tolerance`, in minutes: events that overlap by no more
+  share a lane, and the earlier one is drawn shorter. Off by default.
+
+### Changed
+
+- When `hourWidth` or the width of a `TimelineView` changes, the time an eighth
+  from the left stays there, where the view opens. Before, a zoom kept the time
+  in the middle and another width the time at the left edge. A view at the start
+  of its range stays there when only its width changes; a smooth `scrollTo`
+  started as the width changes can end early.
+
 ### Fixed
 
 - The field that takes the focus when a form is held back is now scrolled into
@@ -12,6 +25,10 @@ below 1.0, a minor version can break things; such changes are marked.
   This holds for `holdIncomplete`, `FormRoot`, `SectionForm` and the dialogs of
   the library. Before, the message under a field near the end of a dialog could
   stay out of view.
+- Turning a phone and back, with another `hourWidth` for each way, moved a
+  `TimelineView` that does not follow.
+- A hidden `TimelineView` whose `range` changed came back at the start of the
+  range.
 - `DataTable` said nothing when a reload failed while it showed rows. It now
   keeps them and shows a notice above them, with a retry button when there is
   `onRetry`. **An application that already passes `error` gets this notice

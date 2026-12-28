@@ -159,6 +159,46 @@ describe('placement', () => {
     expect(place([event('a', 1, 1), event('b', 1.1, 2)]).lanes).toBe(1)
   })
 
+  it('keeps a tolerated overlap in one lane, and draws the earlier event shorter', () => {
+    const items = itemsOf([event('a', 1, 2), event('b', 2 - 1 / 60, 3)], 'UTC')
+    const tolerant = (minutes: number) => placeRow(items, day('2026-01-06'), 120, 24, minutes * 60_000)
+    expect(tolerant(0).lanes).toBe(2)
+    expect(tolerant(0.5).lanes).toBe(2)
+    expect(tolerant(1).lanes).toBe(1)
+    expect(boxes(tolerant(1))).toEqual([
+      ['a', 120, expect.closeTo(238), 0],
+      ['b', expect.closeTo(238), 360, 0],
+    ])
+    // What is drawn gives way, not what is said.
+    expect(tolerant(1).spans[0]!.item.endAt).toBe(at(2))
+    expect(placeRows([items], day('2026-01-06'), 120, 24, 60_000)[0]!.lanes).toBe(1)
+    // Also with a tolerance, events that start together need two lanes.
+    expect(placeRow(itemsOf([event('c', 1, 1.01), event('d', 1, 1.01)], 'UTC'), day('2026-01-06'), 120, 24, 60_000).lanes).toBe(2)
+  })
+
+  it('tolerates no more than asked of a long event, after a short one in its last minute', () => {
+    const items = itemsOf([event('long', 1, 3), event('short', 3 - 1 / 60, 3 - 0.5 / 60), event('next', 3 - 0.4 / 60, 4), event('early', 3 - 2 / 60, 4)], 'UTC')
+    const lanes = placeRow(items, day('2026-01-06'), 120, 24, 60_000).spans.map((s) => [s.item.id, s.lane])
+    expect(lanes).toEqual([
+      ['long', 0],
+      // Two minutes before the long one ends: more than is tolerated.
+      ['early', 1],
+      ['short', 0],
+      ['next', 0],
+    ])
+  })
+
+  it('moves an event that is on now into a shown lane with a tolerance, and covers nothing', () => {
+    const items = itemsOf([event('a', 1, 3), event('now', 2, 4), event('after', 3 - 1 / 60, 5)], 'UTC')
+    const row = placeRow(items, day('2026-01-06'), 100, 24, 60_000, { fit: 1, first: [1] })
+    expect(row.spans.map((s) => [s.item.id, s.lane])).toEqual([
+      ['a', 1],
+      ['now', 0],
+      ['after', 1],
+    ])
+    expect(row.spans[0]!.right).toBeLessThanOrEqual(row.spans[2]!.left)
+  })
+
   it('uses the width of a touch screen only as far as there is room', () => {
     expect(boxes(place([event('a', 1, 1.3), event('b', 1.3, 1.4)], 44)).map((b) => b.slice(1, 3))).toEqual([
       [100, 130],
@@ -173,7 +213,7 @@ describe('placement', () => {
     expect(lanes(plain)).toEqual({ a: 0, now: 1, b: 0, beside: 0, later: 1 })
     const first = onAt(plain, at(4.5))
     expect(first).toEqual([1])
-    const raised = placeRow(itemsOf(events, 'UTC'), day('2026-01-06'), 100, 24, { fit: 1, first })
+    const raised = placeRow(itemsOf(events, 'UTC'), day('2026-01-06'), 100, 24, 0, { fit: 1, first })
     // It trades places with what it overlaps; after that both are as before.
     expect(lanes(raised)).toEqual({ a: 1, now: 0, b: 1, beside: 0, later: 1 })
     expect(raised.lanes).toBe(2)
@@ -181,7 +221,7 @@ describe('placement', () => {
 
   it('shows as many of the events that are on now as fit', () => {
     const events = [event('a', 1, 4), event('b', 2, 5), event('c', 3, 6)]
-    const raised = placeRow(itemsOf(events, 'UTC'), day('2026-01-06'), 100, 24, { fit: 2, first: [1, 2] })
+    const raised = placeRow(itemsOf(events, 'UTC'), day('2026-01-06'), 100, 24, 0, { fit: 2, first: [1, 2] })
     expect(raised.spans.map((s) => s.lane).sort()).toEqual([0, 1, 2])
     expect(raised.spans.filter((s) => s.lane < 2).map((s) => s.item.id)).toEqual(['b', 'c'])
   })
