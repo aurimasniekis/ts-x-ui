@@ -46,7 +46,8 @@ those of the server that are shown at fields. It does not move when:
 - the form is checked while somebody types, or the send is accepted;
 - the reader went on during a slow check: they pressed, typed or scrolled, or
   the focus went elsewhere. A dialog that the send itself opened, to confirm it
-  or to ask for the password, does not count.
+  or to ask for the password, does not count, and neither does the send button
+  pressed again.
 
 A field in a part that is hidden cannot take the focus, and nothing opens the
 part: the first wrong field that is shown gets it. A part that is not rendered
@@ -54,8 +55,9 @@ while closed, as tabs are by default, has no field to find.
 
 `FormRoot`, `SectionForm` and the library's own forms do this. A send that you
 start yourself with `form.handleSubmit()`, from a button outside `FormRoot`,
-does not. A field that you focus in TanStack's `onSubmitInvalid` keeps the
-focus. To keep it where it is, send the form yourself:
+does not. An application that moves the focus itself wins: a field that you
+focus in TanStack's `onSubmitInvalid` keeps it. To keep it where it is, send the
+form yourself:
 
 ```tsx
 <form.FormRoot onSubmit={(e) => {
@@ -64,6 +66,12 @@ focus. To keep it where it is, send the form yourself:
   void form.handleSubmit()
 }}>
 ```
+
+**The message of a refused send** stays until the value changes, also when the
+field is left, and the server is not asked about an unchanged refused value
+again. The fields here and `useBoundField`'s `blur` do this. A field
+that calls TanStack's `field.handleBlur()` itself loses the message on leaving,
+and a press on a button can then miss it, as the button moves.
 
 `useAppForm` returns TanStack's own form: `form.Field`, `form.Subscribe`,
 validators and `form.store` work as its documentation says. `withForm` and

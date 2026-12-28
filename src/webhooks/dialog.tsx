@@ -14,6 +14,7 @@ import { Notice } from '../components/feedback.js'
 import { Field } from '../components/field.js'
 import { Input, NumberInput } from '../components/input.js'
 import { useWatchSend } from '../core/focus-after-send.js'
+import { leaveField } from '../core/leave-field.js'
 import { holdIncomplete } from '../core/incomplete.js'
 import { cn } from '../core/cn.js'
 import { useAlive } from '../core/form-record.js'
@@ -171,14 +172,14 @@ function OpenWebhookDialog({ webhook: given, onClose, onCreated }: WebhookDialog
           <form.Field name="name" validators={{ onSubmit: ({ value }) => (value.trim() ? undefined : 'Enter a name') }}>
             {(f) => (
               <Field label="Name" required error={firstError(f.state.meta.errors)}>
-                {(p) => <Input {...p} autoComplete="off" value={f.state.value} onBlur={f.handleBlur} onChange={(e) => f.handleChange(e.target.value)} />}
+                {(p) => <Input {...p} autoComplete="off" value={f.state.value} onBlur={() => leaveField(f)} onChange={(e) => f.handleChange(e.target.value)} />}
               </Field>
             )}
           </form.Field>
           <form.Field name="url" validators={{ onSubmit: ({ value }) => (/^https?:\/\/[^\s/@]+(\/\S*)?$/.test(value.trim()) ? undefined : 'An address without a password, such as https://example.com/hook') }}>
             {(f) => (
               <Field label="Address" required hint="Private addresses are refused unless their network is allowed." error={firstError(f.state.meta.errors)}>
-                {(p) => <Input {...p} type="url" autoComplete="off" spellCheck={false} className="font-mono" placeholder="https://example.com/hook" value={f.state.value} onBlur={f.handleBlur} onChange={(e) => f.handleChange(e.target.value)} />}
+                {(p) => <Input {...p} type="url" autoComplete="off" spellCheck={false} className="font-mono" placeholder="https://example.com/hook" value={f.state.value} onBlur={() => leaveField(f)} onChange={(e) => f.handleChange(e.target.value)} />}
               </Field>
             )}
           </form.Field>

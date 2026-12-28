@@ -18,6 +18,32 @@ for (const where of ['page', 'dialog'])
     await expect(name).toHaveAccessibleDescription('Refused')
   })
 
+// The focus is in a wrong field. Pressing a button leaves it, and the message
+// must not go then: the button would move from under the pointer.
+for (const where of ['page', 'dialog'])
+  test(`one press on a button after a refusal arrives: ${where}`, async ({ page }) => {
+    // All of the form in view, so that no scrolling makes up for a move.
+    await page.setViewportSize({ width: 800, height: 1800 })
+    if (where === 'dialog') await page.getByRole('button', { name: 'In a dialog' }).click()
+    const form = where === 'dialog' ? page.getByRole('dialog') : page.locator('main')
+    const save = form.getByRole('button', { name: 'Save' })
+    const name = form.getByLabel('Name')
+    await save.click()
+    await expect(name).toBeFocused()
+    await save.click()
+    await expect(form.getByText('Sends 2, cancelled 0')).toBeVisible()
+    await expect(name).toBeFocused()
+    await form.getByRole('button', { name: 'Cancel' }).click()
+    await expect(form.getByText('Sends 2, cancelled 1')).toBeVisible()
+    await expect(name).toHaveAccessibleDescription('Refused')
+  })
+
+// A second press while the first send runs is not the reader going on.
+test('a double click on the send button still moves the focus', async ({ page }) => {
+  await page.getByRole('button', { name: 'Save' }).dblclick()
+  await expect(page.getByLabel('Name')).toBeFocused()
+})
+
 test('the focus stays with a reader who went on during the check', async ({ page }) => {
   await page.getByRole('button', { name: 'Save' }).click()
   const note = page.getByLabel('Note')

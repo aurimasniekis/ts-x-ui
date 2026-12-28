@@ -17,10 +17,17 @@ below 1.0, a minor version can break things; such changes are marked.
   webhooks, credentials, password, sign-in, first administrator, two-factor and
   confirming it is you), as `SectionForm` did. Before, it stayed on the button
   and a screen reader said nothing. It happens for the errors of a validator and
-  for server errors shown at fields, not for a reader who went on meanwhile.
-  To keep the focus where it is with `FormRoot`, call `preventDefault` and
-  `stopPropagation` in its `onSubmit` and then `form.handleSubmit()`; see
-  [Forms](docs/forms.md).
+  for server errors shown at fields, not for a reader who went on meanwhile,
+  which `SectionForm` now respects too. An application that moves the focus
+  itself wins. To keep the focus where it is with `FormRoot`, call
+  `preventDefault` and `stopPropagation` in its `onSubmit` and then
+  `form.handleSubmit()`; see [Forms](docs/forms.md).
+- **Leaving a field no longer takes away what a refused send said of it.** The
+  message stays until the value changes, in the bound fields, in
+  `useBoundField` and in the users, tokens and webhooks forms, so a refused
+  value is not sent to the server again until it changes. Before, the next
+  press on Save or Cancel could be lost, as the message went and the button
+  moved. A field that calls TanStack's `handleBlur` itself still drops it.
 - `TimelineView` opens faster. Made in the browser, it now draws its first
   events about where it starts, not at the left edge and for a 1280 px width.
   The times of its events are worked out once for each day.

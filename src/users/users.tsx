@@ -17,6 +17,7 @@ import { Field } from '../components/field.js'
 import { Spinner } from '../components/spinner.js'
 import { Input, PasswordInput } from '../components/input.js'
 import { useWatchSend } from '../core/focus-after-send.js'
+import { leaveField } from '../core/leave-field.js'
 import { useAlive, useFormRecord } from '../core/form-record.js'
 import { firstError, submitTo } from '../forms/index.js'
 import { useNavigation } from '../navigation/adapter.js'
@@ -179,14 +180,14 @@ function OpenUserForm({ user: given, onClose, toInput = (i) => i, children, onSa
         <form.Field name="username" validators={{ onSubmit: ({ value }) => (value.trim() ? undefined : 'Enter a username') }}>
           {(f) => (
             <Field label="Username" required error={firstError(f.state.meta.errors)} hint="Lower-case letters, digits, dots, dashes and underscores.">
-              {(p) => <Input {...p} autoComplete="off" autoCapitalize="none" spellCheck={false} value={f.state.value} onBlur={f.handleBlur} onChange={(e) => f.handleChange(e.target.value.toLowerCase())} />}
+              {(p) => <Input {...p} autoComplete="off" autoCapitalize="none" spellCheck={false} value={f.state.value} onBlur={() => leaveField(f)} onChange={(e) => f.handleChange(e.target.value.toLowerCase())} />}
             </Field>
           )}
         </form.Field>
         <form.Field name="display_name">
           {(f) => (
             <Field label="Name" error={firstError(f.state.meta.errors)}>
-              {(p) => <Input {...p} autoComplete="off" value={f.state.value} onBlur={f.handleBlur} onChange={(e) => f.handleChange(e.target.value)} />}
+              {(p) => <Input {...p} autoComplete="off" value={f.state.value} onBlur={() => leaveField(f)} onChange={(e) => f.handleChange(e.target.value)} />}
             </Field>
           )}
         </form.Field>
@@ -206,7 +207,7 @@ function OpenUserForm({ user: given, onClose, toInput = (i) => i, children, onSa
               error={firstError(f.state.meta.errors)}
               hint={u ? 'Leave empty to keep the current one. A new password signs the user out everywhere.' : 'At least 12 characters. Leave empty for an account that signs in with single sign-on only.'}
             >
-              {(p) => <PasswordInput {...p} autoComplete="new-password" value={f.state.value} onBlur={f.handleBlur} onChange={(e) => f.handleChange(e.target.value)} />}
+              {(p) => <PasswordInput {...p} autoComplete="new-password" value={f.state.value} onBlur={() => leaveField(f)} onChange={(e) => f.handleChange(e.target.value)} />}
             </Field>
           )}
         </form.Field>

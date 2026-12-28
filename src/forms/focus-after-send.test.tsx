@@ -11,7 +11,7 @@ import { AccessProvider } from '../permissions/index.js'
 import { TokenForm } from '../tokens/index.js'
 import { UserForm } from '../users/index.js'
 import { WebhookDialog } from '../webhooks/index.js'
-import { serverSubmit, useAppForm } from './index.js'
+import { serverSubmit, useAppForm, useBoundField } from './index.js'
 
 /** Until the frame in which the focus is moved has passed. */
 const frame = () => act(() => new Promise<void>((done) => requestAnimationFrame(() => setTimeout(done, 20))))
@@ -215,6 +215,150 @@ describe('a send that FormRoot refuses', () => {
     await user.click(await screen.findByRole('button', { name: 'Yes' }))
     await frame()
     expect(field('Second')).toHaveFocus()
+  })
+})
+
+describe('after the move', () => {
+  it.each([
+    ['of a validator', {}, 'First is needed'],
+    ['of the server', { send: async () => Promise.reject(refused('body.first')) }, 'body.first is wrong'],
+  ] as const)('keeps the message %s when the field is left, until the value changes', async (_, props: Props, message) => {
+    const user = userEvent.setup()
+    render(<Demo {...props} />)
+    await user.click(save())
+    await frame()
+    await user.tab()
+    expect(field('First')).toHaveAccessibleDescription(message)
+    await user.type(field('First'), 'x')
+    expect(field('First')).not.toHaveAttribute('aria-invalid')
+    // Back to the refused value: what was said of it is gone for good.
+    await user.type(field('First'), '{Backspace}')
+    await user.tab()
+    expect(field('First')).not.toHaveAccessibleDescription(message)
+  })
+
+  it('keeps it on nested and repeated fields of a component of the application, and what was said of the whole form', async () => {
+    const user = userEvent.setup()
+    function Code() {
+      const { value, error, set, blur } = useBoundField<string>()
+      return (
+        <>
+          <input aria-label="Code" aria-invalid={error ? true : undefined} value={value} onChange={(e) => set(e.target.value)} onBlur={blur} />
+          <p>{error}</p>
+        </>
+      )
+    }
+    function Rows() {
+      const form = useAppForm({
+        defaultValues: { rows: [{ code: '' }] },
+        ...serverSubmit(async () => Promise.reject(refused('body.rows.code', 'body.other')), ['rows[0].code']),
+        validators: { onSubmitAsync: async () => ({ form: 'Not as a whole', fields: { 'rows[0].code': 'Taken' } }) },
+      })
+      return (
+        <form.AppForm>
+          <form.FormRoot>
+            <form.FormErrors />
+            <form.AppField name="rows[0].code">{() => <Code />}</form.AppField>
+            <form.SubmitButton />
+          </form.FormRoot>
+        </form.AppForm>
+      )
+    }
+    render(<Rows />)
+    await user.click(save())
+    await frame()
+    expect(field('Code')).toHaveFocus()
+    await user.tab()
+    expect(screen.getByText('Taken')).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('Not as a whole')
+  })
+
+  it('keeps blur and change validators working', async () => {
+    const user = userEvent.setup()
+    function Checked() {
+      const form = useAppForm({ defaultValues: { first: '' } })
+      return (
+        <form.AppForm>
+          <form.FormRoot>
+            <form.AppField
+              name="first"
+              validators={{ onSubmit: ({ value }) => (value ? undefined : 'Needed'), onBlur: ({ value }) => (value === 'no' ? 'Not that' : undefined), onChange: ({ value }) => (value === 'x' ? 'Not x' : undefined) }}
+            >
+              {(f) => <f.TextField label="First" />}
+            </form.AppField>
+          </form.FormRoot>
+        </form.AppForm>
+      )
+    }
+    render(<Checked />)
+    await user.type(field('First'), 'x')
+    expect(field('First')).toHaveAccessibleDescription('Not x')
+    await user.clear(field('First'))
+    await user.type(field('First'), 'no')
+    await user.tab()
+    expect(field('First')).toHaveAccessibleDescription('Not that')
+  })
+})
+
+describe('a move that needs more than one try', () => {
+  it('goes to the field when the button that had the focus is replaced in a dialog', async () => {
+    const user = userEvent.setup()
+    const sent = later()
+    function Replaced() {
+      const form = useAppForm({ defaultValues: { first: '' }, ...serverSubmit(() => sent.promise, ['first']) })
+      return (
+        <form.AppForm>
+          <form.FormRoot>
+            <form.AppField name="first">{(f) => <f.TextField label="First" />}</form.AppField>
+            <form.Subscribe selector={(s) => s.isSubmitting}>{(busy) => (busy ? <span>Sending</span> : <button type="submit">Save</button>)}</form.Subscribe>
+          </form.FormRoot>
+        </form.AppForm>
+      )
+    }
+    render(
+      <Dialog open>
+        <DialogContent title="New">
+          <Replaced />
+        </DialogContent>
+      </Dialog>,
+    )
+    await user.click(save())
+    await waitFor(() => expect(screen.getByRole('dialog')).toHaveFocus())
+    await sent.refuse(refused('body.first'))
+    await frame()
+    expect(field('First')).toHaveFocus()
+  })
+
+  it('waits for a message that is drawn some frames later', async () => {
+    const user = userEvent.setup()
+    function Late() {
+      const [wrong, setWrong] = React.useState(false)
+      const form = useAppForm({ defaultValues: { first: '' }, validators: { onSubmit: () => 'No' }, canSubmitWhenInvalid: true, onSubmitInvalid: () => void setTimeout(() => setWrong(true), 50) })
+      return (
+        <form.AppForm>
+          <form.FormRoot>
+            <input aria-label="First" aria-invalid={wrong || undefined} />
+            <form.SubmitButton />
+          </form.FormRoot>
+        </form.AppForm>
+      )
+    }
+    render(<Late />)
+    await user.click(save())
+    await waitFor(() => expect(field('First')).toHaveFocus())
+  })
+
+  it.each([
+    ['pressed twice', (user: ReturnType<typeof userEvent.setup>) => user.dblClick(save())],
+    ['sent with Enter twice', (user: ReturnType<typeof userEvent.setup>) => user.type(field('Elsewhere'), '{Enter}{Enter}')],
+  ] as const)('moves it for a form %s', async (_, send) => {
+    const user = userEvent.setup()
+    const sent = later()
+    render(<Demo send={() => sent.promise} />)
+    await send(user)
+    await sent.refuse(refused('body.first'))
+    await frame()
+    expect(field('First')).toHaveFocus()
   })
 })
 
