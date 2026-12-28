@@ -22,6 +22,7 @@ import { Route as ScreensNarrowRouteImport } from './routes/screens.narrow'
 import { Route as ScreensPulseRouteImport } from './routes/screens.pulse'
 import { Route as ScreensSessionRouteImport } from './routes/screens.session'
 import { Route as ScreensStorageRouteImport } from './routes/screens.storage'
+import { Route as ScreensTimelineRouteImport } from './routes/screens.timeline'
 import { Route as ScreensUsersRouteImport } from './routes/screens.users'
 import { Route as ScreensZonesRouteImport } from './routes/screens.zones'
 import { Route as SettingsAppearanceRouteImport } from './routes/settings.appearance'
@@ -94,6 +95,11 @@ const ScreensStorageRoute = ScreensStorageRouteImport.update({
   path: '/screens/storage',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ScreensTimelineRoute = ScreensTimelineRouteImport.update({
+  id: '/screens/timeline',
+  path: '/screens/timeline',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ScreensUsersRoute = ScreensUsersRouteImport.update({
   id: '/screens/users',
   path: '/screens/users',
@@ -138,6 +144,7 @@ export interface FileRoutesByFullPath {
   '/screens/pulse': typeof ScreensPulseRoute
   '/screens/session': typeof ScreensSessionRoute
   '/screens/storage': typeof ScreensStorageRoute
+  '/screens/timeline': typeof ScreensTimelineRoute
   '/screens/users': typeof ScreensUsersRoute
   '/screens/zones': typeof ScreensZonesRoute
   '/settings/appearance': typeof SettingsAppearanceRoute
@@ -159,6 +166,7 @@ export interface FileRoutesByTo {
   '/screens/pulse': typeof ScreensPulseRoute
   '/screens/session': typeof ScreensSessionRoute
   '/screens/storage': typeof ScreensStorageRoute
+  '/screens/timeline': typeof ScreensTimelineRoute
   '/screens/users': typeof ScreensUsersRoute
   '/screens/zones': typeof ScreensZonesRoute
   '/settings/appearance': typeof SettingsAppearanceRoute
@@ -181,6 +189,7 @@ export interface FileRoutesById {
   '/screens/pulse': typeof ScreensPulseRoute
   '/screens/session': typeof ScreensSessionRoute
   '/screens/storage': typeof ScreensStorageRoute
+  '/screens/timeline': typeof ScreensTimelineRoute
   '/screens/users': typeof ScreensUsersRoute
   '/screens/zones': typeof ScreensZonesRoute
   '/settings/appearance': typeof SettingsAppearanceRoute
@@ -204,6 +213,7 @@ export interface FileRouteTypes {
     | '/screens/pulse'
     | '/screens/session'
     | '/screens/storage'
+    | '/screens/timeline'
     | '/screens/users'
     | '/screens/zones'
     | '/settings/appearance'
@@ -225,6 +235,7 @@ export interface FileRouteTypes {
     | '/screens/pulse'
     | '/screens/session'
     | '/screens/storage'
+    | '/screens/timeline'
     | '/screens/users'
     | '/screens/zones'
     | '/settings/appearance'
@@ -246,6 +257,7 @@ export interface FileRouteTypes {
     | '/screens/pulse'
     | '/screens/session'
     | '/screens/storage'
+    | '/screens/timeline'
     | '/screens/users'
     | '/screens/zones'
     | '/settings/appearance'
@@ -268,6 +280,7 @@ export interface RootRouteChildren {
   ScreensPulseRoute: typeof ScreensPulseRoute
   ScreensSessionRoute: typeof ScreensSessionRoute
   ScreensStorageRoute: typeof ScreensStorageRoute
+  ScreensTimelineRoute: typeof ScreensTimelineRoute
   ScreensUsersRoute: typeof ScreensUsersRoute
   ScreensZonesRoute: typeof ScreensZonesRoute
   ComponentsIndexRoute: typeof ComponentsIndexRoute
@@ -367,6 +380,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ScreensStorageRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/screens/timeline': {
+      id: '/screens/timeline'
+      path: '/screens/timeline'
+      fullPath: '/screens/timeline'
+      preLoaderRoute: typeof ScreensTimelineRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/screens/users': {
       id: '/screens/users'
       path: '/screens/users'
@@ -441,6 +461,7 @@ const rootRouteChildren: RootRouteChildren = {
   ScreensPulseRoute: ScreensPulseRoute,
   ScreensSessionRoute: ScreensSessionRoute,
   ScreensStorageRoute: ScreensStorageRoute,
+  ScreensTimelineRoute: ScreensTimelineRoute,
   ScreensUsersRoute: ScreensUsersRoute,
   ScreensZonesRoute: ScreensZonesRoute,
   ComponentsIndexRoute: ComponentsIndexRoute,

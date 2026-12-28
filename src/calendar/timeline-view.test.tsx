@@ -16,7 +16,7 @@ const row = (id: string, more: Partial<TimelineRow> = {}): TimelineRow => ({ id,
 
 // jsdom lays nothing out: the view is 1000 px of which 176 are heads, and 452 px of which 52 are the header.
 let scroll: PropertyDescriptor[] = []
-const sizes = { clientWidth: 1000, clientHeight: 452 }
+const sizes = { clientWidth: 1000, clientHeight: 452, scrollWidth: 100_000 }
 beforeEach(() => {
   vi.useFakeTimers({ now: START + 0.5 * HOUR, toFake: ['Date', 'setInterval', 'clearInterval'] })
   scroll = Object.keys(sizes).map((k) => Object.getOwnPropertyDescriptor(Element.prototype, k)!)
@@ -593,5 +593,220 @@ describe('rows of one height', () => {
     scrollTo(2000)
     expect(get('on')).toHaveAttribute('tabindex', '0')
     expect(has('first')).toBe(false)
+  })
+})
+
+describe('following the clock', () => {
+  // The 824 px beside the heads show an eighth of what was before.
+  const left = (hours: number, width = 120) => hours * width - 824 / 8
+  const at = (hours: number) => new Date(START + hours * HOUR)
+  const days = { from: range.from, to: next.to }
+  const onFollowChange = vi.fn()
+  beforeEach(() => {
+    onFollowChange.mockClear()
+    vi.setSystemTime(at(9))
+  })
+  /** Time passes, and the clock of the view ticks. */
+  const until = (hours: number) =>
+    act(() => {
+      vi.setSystemTime(START + hours * HOUR - 30_000)
+      vi.advanceTimersByTime(30_000)
+    })
+  /** A view whose application keeps `follow` as it is told. */
+  function following(props: Partial<TimelineViewProps> = {}, strict = false) {
+    let given: Partial<TimelineViewProps> = { range: days, follow: true, ...props }
+    let set: (more: Partial<TimelineViewProps>) => void
+    function App() {
+      const [state, setState] = React.useState(given)
+      set = (more) => setState((old) => (given = { ...old, ...more }))
+      return (
+        <TimelineView
+          label="Rooms"
+          timeZone="UTC"
+          rows={rows}
+          events={some}
+          range={days}
+          {...state}
+          onFollowChange={(follow) => {
+            onFollowChange(follow)
+            set({ follow })
+          }}
+        />
+      )
+    }
+    render(<App />, strict ? { wrapper: React.StrictMode } : undefined)
+    return { again: (more: Partial<TimelineViewProps>) => act(() => set(more)) }
+  }
+
+  it('keeps now where it opens as the clock goes on', () => {
+    following()
+    expect(region().scrollLeft).toBe(left(9))
+    until(10)
+    expect(region().scrollLeft).toBe(left(10))
+    fireEvent.scroll(region())
+    expect(onFollowChange).not.toHaveBeenCalled()
+  })
+  it('goes on over midnight into a new range', () => {
+    vi.setSystemTime(at(23.5))
+    const { again } = following({ range })
+    until(24.25)
+    again({ range: next })
+    expect(region().scrollLeft).toBe(Math.max(0, left(0.25)))
+    until(27)
+    expect(region().scrollLeft).toBe(left(3))
+  })
+  it('keeps showTime, not the clock, where there is one', () => {
+    following({ showTime: at(12) })
+    until(11)
+    expect(region().scrollLeft).toBe(left(12))
+  })
+  it.each([false, true])('stops when the reader moves the view, and says so once (StrictMode: %s)', (strict) => {
+    const { again } = following({ hourWidth: 120 }, strict)
+    scrollTo(3000)
+    scrollTo(3100)
+    scrollTo(3200)
+    expect(onFollowChange.mock.calls).toEqual([[false]])
+    until(10)
+    expect(region().scrollLeft).toBe(3200)
+    again({ showTime: at(2) })
+    expect(region().scrollLeft).toBe(3200)
+    // The time at the left edge stays while the range has it.
+    again({ range: { from: at(1), to: days.to } })
+    expect(region().scrollLeft).toBe(3200 - 120)
+    expect(onFollowChange).toHaveBeenCalledTimes(1)
+  })
+  it.each([
+    ['later', { from: at(48), to: at(72) }, 0],
+    // The browser cuts this to the end.
+    ['earlier', { from: at(-48), to: at(-24) }, 24 * 120],
+  ])('shows the nearest time of a %s range that does not have it, not now', (_, to, position) => {
+    const { again } = following({ range })
+    scrollTo(1200)
+    vi.setSystemTime(to.from.getTime() + 9 * HOUR)
+    again({ range: to })
+    expect(region().scrollLeft).toBe(position)
+  })
+  it('goes back and follows again with follow', () => {
+    const { again } = following()
+    scrollTo(3000)
+    again({ follow: true })
+    expect(region().scrollLeft).toBe(left(9))
+    until(10)
+    expect(region().scrollLeft).toBe(left(10))
+    scrollTo(100)
+    expect(onFollowChange).toHaveBeenCalledTimes(2)
+  })
+  it.each([
+    ['the reader had moved it', true],
+    ['it still followed', false],
+  ])('goes to the time of another day given with follow and the range at once, when %s', (_, scrolled) => {
+    const { again } = following({ range, showTime: at(8) })
+    if (scrolled) scrollTo(2000)
+    again({ follow: true, range: next, showTime: at(24 + 14) })
+    expect(region().scrollLeft).toBe(left(14))
+    until(10)
+    expect(region().scrollLeft).toBe(left(14))
+  })
+  it('opens at showTime without following, and then leaves the position alone', () => {
+    const { again } = following({ follow: false, showTime: at(12) })
+    expect(region().scrollLeft).toBe(left(12))
+    again({ showTime: at(6) })
+    until(10)
+    expect(region().scrollLeft).toBe(left(12))
+  })
+  it('opens at now without following', () => {
+    following({ follow: false })
+    expect(region().scrollLeft).toBe(left(9))
+  })
+  it('keeps it itself with defaultFollow', () => {
+    const changed = vi.fn()
+    const { again } = view({ range: days, defaultFollow: true, onFollowChange: changed })
+    until(10)
+    expect(region().scrollLeft).toBe(left(10))
+    scrollTo(3000)
+    until(11)
+    again({ showTime: at(2) })
+    expect(region().scrollLeft).toBe(3000)
+    expect(changed.mock.calls).toEqual([[false]])
+  })
+  it('keeps the time where it opens over a zoom', () => {
+    const { again } = following()
+    again({ hourWidth: 40 })
+    expect(region().scrollLeft).toBe(left(9, 40))
+    fireEvent.scroll(region())
+    expect(onFollowChange).not.toHaveBeenCalled()
+  })
+  it('does not write over a move that the browser has not told about yet', () => {
+    following()
+    region().scrollLeft = 3000
+    until(10)
+    expect(region().scrollLeft).toBe(3000)
+    expect(onFollowChange.mock.calls).toEqual([[false]])
+  })
+  it('takes another program that moves it for the reader, but not one that names the same place', () => {
+    following()
+    scrollTo(left(9) + 0.6)
+    until(10)
+    expect(onFollowChange).not.toHaveBeenCalled()
+    expect(region().scrollLeft).toBe(left(10))
+    scrollTo(0)
+    expect(onFollowChange.mock.calls).toEqual([[false]])
+  })
+  it('goes on following up and down', () => {
+    following({ rows: many, events: crowd, range })
+    scrollTo(left(9), 3000)
+    until(10)
+    expect(region().scrollLeft).toBe(left(10))
+    expect(onFollowChange).not.toHaveBeenCalled()
+  })
+  it('does not take a position that the browser cut for a move', () => {
+    following({ showTime: at(47) })
+    const content = 176 + 48 * 120
+    Object.defineProperty(region(), 'scrollWidth', { configurable: true, value: content })
+    scrollTo(content - 1000)
+    expect(onFollowChange).not.toHaveBeenCalled()
+    scrollTo(content - 1100)
+    expect(onFollowChange).toHaveBeenCalled()
+  })
+  it('without follow goes to another showTime after a scroll, as before', () => {
+    const { again } = view({ range: days })
+    until(10)
+    expect(region().scrollLeft).toBe(left(9))
+    scrollTo(3000)
+    again({ showTime: at(2) })
+    expect(region().scrollLeft).toBe(left(2))
+  })
+})
+
+describe('on a narrow view', () => {
+  it('opens with the narrow heads at once', () => {
+    Object.defineProperty(Element.prototype, 'clientWidth', { configurable: true, get: () => 360 })
+    view({ showTime: new Date(START + 12 * HOUR) })
+    expect(region().scrollLeft).toBe(12 * 120 - (360 - 96) / 8)
+  })
+})
+
+describe('the text of an event', () => {
+  // The browser tests show the effect: a thin event at the edge counts as scrolled away without this.
+  it('hangs on a box that reaches the margin of the tooltip further to the left', () => {
+    const matches = Element.prototype.matches
+    const visible = vi.spyOn(Element.prototype, 'matches').mockImplementation(function (this: Element, s: string) {
+      return s === ':focus-visible' || matches.call(this, s)
+    })
+    view()
+    focus('a at 3')
+    const [box, anchor] = [get('a at 3'), document.querySelector<HTMLElement>('span[aria-hidden=true].absolute')!]
+    expect(parseFloat(anchor.style.left)).toBe(parseFloat(box.style.left) - 8)
+    expect(parseFloat(anchor.style.width)).toBe(parseFloat(box.style.width) + 8)
+    visible.mockRestore()
+  })
+})
+
+describe('renderEvent', () => {
+  it('gets the size of the box as drawn', () => {
+    view({ renderEvent: (e, own, box) => <>{own} <span data-testid={e.id}>{`${box.width} × ${box.height}`}</span></> })
+    const box = get(/^a at 1,/)
+    expect(screen.getByTestId('a-1')).toHaveTextContent(`${parseFloat(box.style.width)} × ${parseFloat(box.style.height)}`)
+    expect(screen.getByTestId('b-2')).toHaveTextContent('240 × 30')
   })
 })

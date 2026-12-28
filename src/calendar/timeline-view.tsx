@@ -4,7 +4,7 @@ import { Tooltip as T } from 'radix-ui'
 import { TooltipBox } from '../components/tooltip-box.js'
 import { cn } from '../core/cn.js'
 import { useMediaQuery } from '../core/platform.js'
-import { composeRefs, useEvent } from '../hooks/index.js'
+import { composeRefs, useControlled, useEvent } from '../hooks/index.js'
 import { NavLink } from '../navigation/adapter.js'
 import { splitParts, useComponentProps, useParts, type Customizable, type PartRenderer } from '../theme/parts.js'
 import { DAY_MINUTES, rangeTitle, shortDate, timelineLabel, timelineTimes, zoneLabel, type CalendarOptions, type Item, type Prefs } from './model.js'
@@ -28,6 +28,8 @@ const COARSE = { lane: 46, least: 44 }
 const SHORT = 48
 /** The view is followed in steps, so that most scroll events draw nothing. */
 const STEP = 100
+/** Between the text of an event and the edge of the window. */
+const TIP_MARGIN = 8
 
 export interface TimelineRow {
   /** Unique among the rows: events name their row by it. */
@@ -51,7 +53,7 @@ export interface TimelineViewProps extends Pick<CalendarOptions, 'timeZone' | 'h
    * From the first instant until before the second, such as `range` of useCalendar.
    * When it changes, the time at the left edge stays there if the new range has
    * it. If the range moved on past that time, its new start is shown. Otherwise
-   * it starts as at first.
+   * it starts as at first. See `follow` for how that differs with it.
    */
   range: { from: Date; to: Date }
   /** Pixels for an hour (default 120). Small values show days instead of hours. */
@@ -68,17 +70,32 @@ export interface TimelineViewProps extends Pick<CalendarOptions, 'timeZone' | 'h
   /**
    * The time to start at (default now, or the start of a range without it).
    * Another time scrolls there. The same time again does not, also as another
-   * `Date`, so a button for one fixed time works only once.
+   * `Date`, so a button for one fixed time works only once. With `follow` or
+   * `defaultFollow`, another time scrolls only while the view follows.
    */
   showTime?: Date
+  /**
+   * While true, the view keeps `showTime`, or now without it, where it opens:
+   * an eighth from the left, also as the clock goes on and when the range changes
+   * to one that has it. It ends when the reader moves the view sideways; up and
+   * down does not count. After that neither another `showTime` nor another
+   * `range` moves it, except that the time at the left edge stays, or the
+   * nearest one of the new range. True again goes back and follows: a "Now"
+   * button. Keep it in state and set it from `onFollowChange`.
+   */
+  follow?: boolean
+  /** Instead of `follow`, for a view that keeps this itself. */
+  defaultFollow?: boolean
+  /** Called with false, once, when the reader moves a view that follows. */
+  onFollowChange?: (follow: boolean) => void
   /** A plain click or Enter. An event with `to` then stays on the page; in a new tab it still opens as a link. */
   onSelectEvent?: (event: TimelineEvent) => void
   /** Id of the event that is open somewhere. */
   selected?: string
   /** Other events are being fetched: the ones shown are dimmed. */
   busy?: boolean
-  /** Replaces what is inside an event's box. */
-  renderEvent?: (event: TimelineEvent, own: React.ReactNode) => React.ReactNode
+  /** Replaces what is inside an event's box. `box` is the size of that box as drawn, in pixels. */
+  renderEvent?: (event: TimelineEvent, own: React.ReactNode, box: { width: number; height: number }) => React.ReactNode
   /**
    * The accessible name and tooltip of an event. `own` is the usual one: title,
    * times, location, calendar and status. Keep it whole and add to it, so that
@@ -149,7 +166,7 @@ interface GridProps extends Omit<TimelineViewProps, keyof Customizable<never> | 
   part: PartRenderer<TimelineViewPart>
 }
 
-function Grid({ part, ref, maxHeight = '44rem', rows, events, range: given, rowHeight, showTime, onSelectEvent, selected, busy, renderEvent = plain, renderRowHead = plain, eventLabel, ...o }: GridProps) {
+function Grid({ part, ref, maxHeight = '44rem', rows, events, range: given, rowHeight, showTime, follow: followProp, defaultFollow, onFollowChange, onSelectEvent, selected, busy, renderEvent = plain, renderRowHead = plain, eventLabel, ...o }: GridProps) {
   const root = React.useRef<HTMLDivElement>(null)
   const setRoot = React.useMemo(() => composeRefs(ref, root), [ref])
   const about = React.useId()
@@ -231,23 +248,63 @@ function Grid({ part, ref, maxHeight = '44rem', rows, events, range: given, rowH
 
   // By its time: written inline it is another object at every render.
   const show = showTime?.getTime()
-  const shown = React.useRef<{ from: number; to: number; hourWidth: number; show?: number }>(undefined)
+  const [follow, setFollow] = useControlled({ value: followProp, defaultValue: defaultFollow ?? false, onChange: onFollowChange })
+  // With these props only a view that follows goes to a time on its own.
+  const managed = followProp !== undefined || defaultFollow !== undefined
+  // Draws again as the clock goes on, only while now is followed.
+  const tick = useNowOf((now) => (follow && show === undefined ? now : 0))
+  const shown = React.useRef<{ from: number; to: number; hourWidth: number; show?: number; follow: boolean }>(undefined)
   /** The time last kept at the left edge, and where that left it. */
   const kept = React.useRef<{ left: number; time: number }>(undefined)
+  /** Where the view last left itself sideways. While it follows, another position is the reader's. */
+  const own = React.useRef<Placed>(undefined)
+  /** The callback was told that the reader moved the view. */
+  const told = React.useRef(false)
+  const leave = () => {
+    told.current = true
+    setFollow(false)
+  }
+  // Every way to scroll ends here: wheel, touch, scrollbar, keys and focus.
+  const onScrolled = useEvent(() => {
+    if (follow && !told.current && root.current && movedByReader(root.current, own)) leave()
+  })
   React.useLayoutEffect(() => {
     const el = root.current
+    el?.addEventListener('scroll', onScrolled, { passive: true })
+    return () => el?.removeEventListener('scroll', onScrolled)
+  }, [root, onScrolled])
+  React.useLayoutEffect(() => {
+    const el = root.current
+    // Where the view opens depends on its width, as the heads do: not before that is measured.
+    if (!el || !view.measured) return
     const old = shown.current
-    shown.current = { from, to, hourWidth, show }
-    if (!el) return
+    shown.current = { from, to, hourWidth, show, follow }
+    // A hidden view has no position. When it is shown again, nobody has moved it.
+    if (follow && !el.clientWidth) {
+      own.current = undefined
+      return
+    }
+    let following = follow
+    // The reader can have moved it before the browser told: do not write over that.
+    if (following && old?.follow && !told.current && movedByReader(el, own)) {
+      following = false
+      at.current.left = el.scrollLeft
+      leave()
+    }
     const room = Math.max(0, el.clientWidth - head)
     const inside = (t: number) => t >= from && t < to
-    const asked = show !== undefined && !Object.is(show, old?.show)
+    const asked = !managed && show !== undefined && !Object.is(show, old?.show)
+    const target = following ? (show ?? Date.now()) : NaN
+    const followed = inside(target)
     let left: number
     let keep: number | undefined
-    if (!old || asked || old.from !== from || old.to !== to) {
+    if (followed) left = xOf(target, { from, to }, hourWidth) - room / 8
+    else if (!old || asked || old.from !== from || old.to !== to) {
       // The browser rounds positions. Without the time kept before, a range that moves often would drift.
       const before = !old || asked ? NaN : kept.current?.left === at.current.left ? kept.current.time : old.from + (at.current.left / old.hourWidth) * HOUR_MS
       if (inside(before)) keep = before
+      // A reader who moved the view stays as near to that time as the new range allows.
+      else if (old && managed && !following) keep = before < from ? from : to
       // It dropped out because the range moved on, as "the last 24 hours" do: the new start is nearest.
       else if (old && to > old.to && from < old.to && before < from) keep = from
       const start = keep ?? [show ?? NaN, Date.now()].find(inside) ?? from
@@ -259,11 +316,15 @@ function Grid({ part, ref, maxHeight = '44rem', rows, events, range: given, rowH
     } else return
     // Writing a position ends a scroll that is running. A range that moves every
     // second asks for a thirtieth of a pixel, which is left until it adds up to one.
-    if (keep === undefined || Math.abs(el.scrollLeft - Math.max(0, left)) >= 1) el.scrollLeft = Math.max(0, left)
+    if ((keep === undefined && !followed) || Math.abs(el.scrollLeft - Math.max(0, left)) >= 1) el.scrollLeft = Math.max(0, left)
     read()
+    own.current = { left: at.current.left, content: el.scrollWidth }
+    if (following) told.current = false
     // Not where the content ended before the position asked for: the view shows an earlier time then.
     kept.current = keep === undefined || Math.abs(at.current.left - left) >= 1 ? undefined : { left: at.current.left, time: keep }
-  }, [from, to, hourWidth, show, head, root, at, read])
+    // `tick`, `view.width`, `view.hidden`: a view that follows goes on with the clock, its own size and being shown.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- leave is new at every render, and the rest of it does not change
+  }, [from, to, hourWidth, show, head, follow, managed, tick, view.measured, view.width, view.hidden, root, at, read])
 
   // Rows that grow, come or go above the view do not move what is in it.
   const before = React.useRef({ rows, tops })
@@ -489,7 +550,8 @@ function Grid({ part, ref, maxHeight = '44rem', rows, events, range: given, rowH
       tabIndex: 0,
       // Time goes from left to right on every page.
       dir: 'ltr',
-      className: 'relative isolate overflow-auto overscroll-x-contain rounded-lg border border-subtle bg-surface -outline-offset-2',
+      // While it follows, only the view itself moves it, not the browser's scroll anchoring.
+      className: cn('relative isolate overflow-auto overscroll-x-contain rounded-lg border border-subtle bg-surface -outline-offset-2', follow && '[overflow-anchor:none]'),
       // What gets the focus does not end up below the header or the heads.
       style: { maxHeight, scrollPaddingTop: HEADER, scrollPaddingLeft: head },
     },
@@ -583,10 +645,32 @@ function firstStop(layouts: readonly TimelineRowLayout[], sizes: readonly RowSiz
   return filled(rows.first, 1) ?? filled(rows.first - 1, -1)
 }
 
+/** Where the view left itself sideways, and how wide its content was then. */
+interface Placed {
+  left: number
+  content: number
+}
+
+/**
+ * The view is elsewhere sideways than it left itself, and not because the
+ * browser cut the position when the view got wider or the content narrower.
+ */
+function movedByReader(el: HTMLElement, own: { current?: Placed }): boolean {
+  const placed = own.current
+  const x = el.scrollLeft
+  // Browsers round positions to their pixels.
+  if (!placed || !el.clientWidth || Math.abs(x - placed.left) <= 1) return false
+  // A cut position is at the end, of the content as it is or as it was: the
+  // heads of the rows can have got wider since the browser cut it.
+  if (x > placed.left || x < Math.min(placed.content, el.scrollWidth) - el.clientWidth - 1) return true
+  own.current = { left: x, content: el.scrollWidth }
+  return false
+}
+
 /** Follows the size and the scroll position of the view. */
 function useView(root: React.RefObject<HTMLDivElement | null>) {
   // Until it is measured, as on a server, a usual size.
-  const [view, setView] = React.useState({ left: 0, top: 0, width: 1280, height: 800 })
+  const [view, setView] = React.useState({ left: 0, top: 0, width: 1280, height: 800, measured: false, hidden: false })
   /** The exact position. The browser moves it when the content gets smaller. */
   const at = React.useRef({ left: 0, top: 0 })
   const read = React.useCallback(() => {
@@ -594,8 +678,8 @@ function useView(root: React.RefObject<HTMLDivElement | null>) {
     if (!el) return
     at.current = { left: el.scrollLeft, top: el.scrollTop }
     const step = (n: number) => Math.floor(Math.max(0, n) / STEP) * STEP
-    const next = { left: step(el.scrollLeft), top: step(el.scrollTop), width: el.clientWidth || 1280, height: el.clientHeight || 800 }
-    setView((v) => (v.left === next.left && v.top === next.top && v.width === next.width && v.height === next.height ? v : next))
+    const next = { left: step(el.scrollLeft), top: step(el.scrollTop), width: el.clientWidth || 1280, height: el.clientHeight || 800, measured: true, hidden: !el.clientWidth }
+    setView((v) => (v.left === next.left && v.top === next.top && v.width === next.width && v.height === next.height && v.measured && v.hidden === next.hidden ? v : next))
   }, [root])
   React.useLayoutEffect(() => {
     const el = root.current
@@ -746,7 +830,7 @@ const Event = React.memo(function Event({ row, placed, top, height, head, stop, 
       className: cn(eventClass(event, selected), 'absolute flex items-center overflow-clip rounded-sm text-[11.5px] leading-[14px] hover:z-[1] focus-visible:z-[1]', cutStart && 'rounded-l-none', cutEnd && 'rounded-r-none', width > 32 && 'px-1.5', event.className),
     },
     <span key="in" className={cn('block max-w-full min-w-0', width > SHORT && 'sticky')} style={width > SHORT ? { left: head + 8 } : undefined}>
-      {renderEvent(event, <Text item={item} width={width} height={height} times={timesOf(item)} />)}
+      {renderEvent(event, <Text item={item} width={width} height={height} times={timesOf(item)} />, { width, height })}
     </span>,
   )
   return (
@@ -757,10 +841,12 @@ const Event = React.memo(function Event({ row, placed, top, height, head, stop, 
         <T.Provider>
           <T.Root open>
             <T.Trigger asChild>
-              <span aria-hidden="true" className="pointer-events-none absolute" style={{ left, top, width, height }} />
+              {/* Wider to the left by the margin of the tooltip. It counts as scrolled away when it
+                  is within that margin of an edge, as a thin event at the end of the range always is. */}
+              <span aria-hidden="true" className="pointer-events-none absolute" style={{ left: left - TIP_MARGIN, top, width: width + TIP_MARGIN, height }} />
             </T.Trigger>
             {/* Also where the pointer is coarse: only a keyboard opens it. */}
-            <TooltipBox side="top" hideWhenDetached className="pointer-coarse:flex" onEscapeKeyDown={onDismiss}>
+            <TooltipBox side="top" hideWhenDetached collisionPadding={TIP_MARGIN} className="pointer-coarse:flex" onEscapeKeyDown={onDismiss}>
               {label}
             </TooltipBox>
           </T.Root>

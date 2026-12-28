@@ -183,6 +183,49 @@ Keep `rows` and `events` stable between renders. When `range` changes, the time
 at the left edge stays there if the new range has it. `showTime` scrolls to a
 time.
 
+**Following the clock.** With `follow` the view keeps `showTime`, or now without
+it, an eighth from the left: as the clock goes on, and when the range changes to
+one that has it. It stops when the reader moves the view sideways, by wheel,
+touch, scrollbar, keys or a focus that scrolls, and calls `onFollowChange(false)`.
+Up and down does not count, nor does anything the view does itself: a zoom, a
+resize. Code of yours that sets `scrollLeft` to another place, as a router that
+restores a position can, counts as the reader.
+
+A view that does not follow stays where the reader left it: another `showTime`
+does not move it, and another `range` keeps the time at the left edge, or the
+nearest one it has. `follow` set to true goes back. Give it together with the
+new `range` and `showTime` to open another day in the same view:
+
+```tsx
+const [view, setView] = React.useState<{ showTime?: Date; follow: boolean }>({ follow: true })
+const open = (day: DateKey) => {
+  calendar.setDate(day)
+  // Eight in the morning of that day. A fixed time is kept until the reader moves.
+  setView({ follow: true, showTime: new Date(instantOf(day, 8 * 60, timeZone)) })
+}
+const now = () => {
+  calendar.today()
+  setView({ follow: true })
+}
+
+return (
+  <TimelineView
+    label="Rooms"
+    rows={rooms}
+    events={bookings}
+    range={calendar.range}
+    showTime={view.showTime}
+    follow={view.follow}
+    onFollowChange={(follow) => setView((v) => ({ ...v, follow }))}
+  />
+)
+```
+
+To keep `follow` false, give the view `key={day}` instead: each day then mounts a
+view of its own, which opens at its `showTime`. That draws everything again, which
+takes longer on a phone. `defaultFollow` is for a view that needs no "Now" button
+and no state of yours.
+
 It was checked with automated tools and by keyboard in Chromium, Firefox and
 WebKit, not yet with a real screen reader; reports are welcome.
 
@@ -227,6 +270,10 @@ loses the status.
 
 `className` styles the box of one event; `classNames.event` styles every one, and
 wins.
+
+**What is inside.** `renderEvent(event, own, box)` replaces it. `box` is the
+`{ width, height }` of the event as drawn, in pixels, so that a narrow one can
+show less.
 
 ## Activity feed
 
