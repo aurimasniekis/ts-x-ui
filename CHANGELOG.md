@@ -44,7 +44,7 @@ below 1.0, a minor version can break things; such changes are marked.
   with reduced motion more than that.
 - At some widths a terminal flickered without end between two font sizes, such as
   with 140 columns in 904 px. It now stays at the one that fits.
-- In Safari, a terminal whose box changed its size no longer reports the error
+- A terminal whose box changed its size no longer reports the error
   "ResizeObserver loop completed with undelivered notifications".
 - A toast is above an open dialog, drawer, popover and command palette, and
   can be used there: it was drawn under them. A press on it or a swipe leaves
@@ -75,6 +75,9 @@ below 1.0, a minor version can break things; such changes are marked.
   `SectionForm` and the library's forms send nothing until it is complete or
   empty, and say so at the field. The same holds for an unreadable
   `DurationInput`.
+- A virtual `DataTable` that was scrolled, taken off the page or hidden, and put
+  back later, could stay blank until the next scroll or jump to the top. It now
+  shows its place again.
 - With reduced motion, the arrow keys of a virtual `DataTable` keep the
   focused row in view. It could end up far above or below what is shown.
 - With reduced motion, `TerminalScreen`, and so the live and recorded

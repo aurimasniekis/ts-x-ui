@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test'
+import { test as own, type Page } from '@playwright/test'
 import { expect, test } from './helpers'
 import { arrow, frame, hidden } from './virtual-table'
 
@@ -62,15 +62,30 @@ test('two changes of density in a row keep the place and the focused row', async
   await kept(page, 28, 100, 102)
 })
 
-test('from comfortable to compact at the very end, the last rows stay in view', async ({ page }) => {
-  await page.goto('/screens/virtual-table')
-  await setDensity(page, 'comfortable')
-  await scrolled(page, 48, 199, 199)
-  await setDensity(page, 'compact')
-  await expect.poll(() => rowHeight(page, 199)).toBe(28)
-  await expect(page.locator('tr[data-index="199"] :focus')).toBeAttached()
-  await expect.poll(() => hidden(page)).toBeLessThanOrEqual(1)
-})
+// Both ways: with reduced motion every element has a transition of 1 ms, and without it the engines
+// move the box in another order.
+for (const reducedMotion of ['reduce', 'no-preference'] as const) {
+  test.describe(`at the very end, motion: ${reducedMotion}`, () => {
+    test.use({ contextOptions: { reducedMotion } })
+
+    for (const [from, to, fromHeight, toHeight, query] of [
+      ['comfortable', 'compact', 48, 28, ''],
+      ['compact', 'comfortable', 28, 48, ''],
+      ['compact', 'comfortable', 28, 48, '?footer=1'],
+    ] as const) {
+      test(`from ${from} to ${to}${query && ' with a footer'}, the last row stays in view`, async ({ page }) => {
+        await page.goto(`/screens/virtual-table${query}`)
+        await setDensity(page, from)
+        await scrolled(page, fromHeight, 199, 199)
+        await setDensity(page, to)
+        await expect.poll(() => rowHeight(page, 199)).toBe(toHeight)
+        await frame(page)
+        await expect(page.locator('tr[data-index="199"] :focus')).toBeAttached()
+        await expect.poll(() => hidden(page)).toBeLessThanOrEqual(1)
+      })
+    }
+  })
+}
 
 test('a sticky footer does not cover the focused row when rows get higher', async ({ page }) => {
   await page.goto('/screens/virtual-table?footer=1')
@@ -181,4 +196,98 @@ test('a focused row at the end of the view stays in view when rows get higher', 
   await expect.poll(() => rowHeight(page, 109)).toBe(48)
   await expect(page.locator('tr[data-index="109"] :focus')).toBeAttached()
   await expect.poll(() => hidden(page)).toBeLessThanOrEqual(1)
+})
+
+// The virtualizer reads the box once more 150 ms after a scroll, and reads 0 from a table that is
+// away. So each is hidden at once, and shown after that: a later timer of the same page runs after it.
+// Nothing on the page tells of the read, as a table without a size draws no rows.
+for (const [kind, query] of [
+  ['a virtual table', ''],
+  ['a table that is not virtual', '?plain=1'],
+] as const) {
+  for (const how of ['hidden', 'taken off the page'] as const) {
+    test(`${kind} that is ${how} right after a scroll and shown later is not blank`, async ({ page }) => {
+      await page.goto(`/screens/virtual-table${query}`)
+      await expect(page.getByRole('table', { name: 'Runs' })).toBeVisible()
+      const region = page.getByRole('region', { name: 'Runs, scrollable' })
+      await region.evaluate((el) => void (el.scrollTop = 3600))
+      await frame(page)
+      const before = await place(page)
+      const show = await region.evaluateHandle((el, remove) => {
+        const table = el.parentElement!.parentElement!
+        const [parent, next] = [table.parentElement!, table.nextSibling]
+        if (remove) table.remove()
+        else table.style.display = 'none'
+        return { box: el, again: () => (remove ? void parent.insertBefore(table, next) : void (table.style.display = '')) }
+      }, how === 'taken off the page')
+      await page.evaluate(() => new Promise((done) => setTimeout(done, 300)))
+      await show.evaluate((h) => h.again())
+      // A table that is not virtual is as the browser leaves it: at the top after it was taken off.
+      const top = query && how === 'taken off the page'
+      await expect.poll(() => show.evaluate((h) => h.box.scrollTop)).toBe(top ? 0 : 3600)
+      await frame(page)
+      if (!top) await expect.poll(() => place(page)).toEqual(before)
+    })
+  }
+}
+
+test('a place that the application gives a table as it is put back stays', async ({ page }) => {
+  await page.goto('/screens/virtual-table')
+  await scrolled(page, 36)
+  const region = page.getByRole('region', { name: 'Runs, scrollable' })
+  const box = await region.elementHandle()
+  await box!.evaluate(async (el) => {
+    const table = el.parentElement!.parentElement!
+    const [parent, next] = [table.parentElement!, table.nextSibling]
+    const later = () => new Promise((done) => setTimeout(done, 300))
+    table.remove()
+    await later()
+    parent.insertBefore(table, next)
+    // Scrolled again after the table has heard of the first scroll, and before it hears of its size:
+    // as from a callback of the next frame, which these tests cannot order with their own clock.
+    el.addEventListener('scroll', () => (el.scrollTop = 1800), { once: true })
+    el.scrollTop = 1
+    await later()
+  })
+  expect(await box!.evaluate((el) => el.scrollTop)).toBe(1800)
+  await expect.poll(async () => (await place(page)).row).toBe('run-50')
+})
+
+test('a place that was restored after a reload stays when the table is taken off the page', async ({ page }) => {
+  await page.goto('/screens/virtual-table')
+  await scrolled(page, 36)
+  const before = await place(page)
+  await page.reload()
+  const region = page.getByRole('region', { name: 'Runs, scrollable' })
+  await expect.poll(() => place(page)).toEqual(before)
+  await region.evaluate(async (el) => {
+    const table = el.parentElement!.parentElement!
+    const [parent, next] = [table.parentElement!, table.nextSibling]
+    table.remove()
+    await new Promise((done) => setTimeout(done, 300))
+    parent.insertBefore(table, next)
+  })
+  await expect.poll(() => region.evaluate((el) => el.scrollTop)).toBe(3600)
+  await frame(page)
+  await expect.poll(() => place(page)).toEqual(before)
+})
+
+// Without the fixed clock of the other tests: its animation frames are timers, which run after the table
+// has heard of its size.
+own('a hidden table that the application scrolls to the top as it is shown stays there', async ({ page }) => {
+  await page.goto('/screens/virtual-table')
+  await scrolled(page, 36)
+  const region = page.getByRole('region', { name: 'Runs, scrollable' })
+  const box = await region.elementHandle()
+  await box!.evaluate(async (el) => {
+    const table = el.parentElement!.parentElement!
+    table.style.display = 'none'
+    await new Promise((done) => setTimeout(done, 300))
+    table.style.display = ''
+    // Before the table hears of its size, which is after the frame's callbacks.
+    await new Promise<void>((done) => requestAnimationFrame(() => done(void (el.scrollTop = 0))))
+  })
+  await frame(page)
+  await expect.poll(() => place(page)).toEqual({ row: 'run-0', covered: 0 })
+  expect(await box!.evaluate((el) => el.scrollTop)).toBe(0)
 })

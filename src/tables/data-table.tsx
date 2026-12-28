@@ -344,6 +344,8 @@ function Grid<T extends RowData>({ p, t, part, below, actionsOf }: GridProps<T>)
     const old = known.current
     if (height === old) return
     known.current = height
+    // A place that was restored before the rows had a height was not kept by onScroll.
+    if (!old) place.current ??= scroll.current!.scrollTop
     setDensityHeight(height)
     const el = scroll.current!
     const top = place.current ?? virtual.scrollOffset ?? 0
@@ -379,15 +381,30 @@ function Grid<T extends RowData>({ p, t, part, below, actionsOf }: GridProps<T>)
 
   // A region that scrolls has to be reachable by keyboard.
   const [scrolls, setScrolls] = React.useState(!!virtualHeight)
+  const [, redraw] = React.useReducer((n: number) => n + 1, 0)
   React.useEffect(() => {
     const el = scroll.current
     if (!el || typeof ResizeObserver === 'undefined') return
-    const check = () => setScrolls(el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1)
+    let gone: false | 'hidden' | 'removed' = false
+    const check = () => {
+      if (gone && el.clientHeight && place.current !== undefined) {
+        // A box that was taken off the page comes back at the top. One that was moved by the
+        // application since is left there, and so is a hidden one: the browser keeps its place.
+        if (gone === 'removed' && !el.scrollTop) el.scrollTop = place.current
+        // The virtualizer reads the box once more after a scroll, and may have read 0 while it was
+        // away. No scroll event tells it of a place that was kept. An event sent from here would
+        // reach the application's onScroll, so the place is handed over.
+        virtual.scrollOffset = el.scrollTop
+        redraw()
+      }
+      gone = el.clientHeight ? false : el.isConnected ? 'hidden' : 'removed'
+      setScrolls(el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1)
+    }
     const ro = new ResizeObserver(check)
     ro.observe(el)
     if (el.firstElementChild) ro.observe(el.firstElementChild)
     return () => ro.disconnect()
-  }, [])
+  }, [virtual])
 
   /** The up and down arrows move between rows, to the same control. */
   const onKeyDown = (e: React.KeyboardEvent) => {
@@ -590,7 +607,9 @@ function Grid<T extends RowData>({ p, t, part, below, actionsOf }: GridProps<T>)
               const picked = t.selection.isSelected(r.id)
               const open = r.getIsExpanded()
               const name = rowName(t, p, r.original)
-              const cellBase = cn(cellPadding, 'h-(--table-row-height) py-(--table-cell-y) text-secondary group-last/row:border-b-0')
+              // No transition, as on the header's cells: with reduced motion a row of a new density would still
+              // have its old height when the box is scrolled.
+              const cellBase = cn(cellPadding, 'transition-none h-(--table-row-height) py-(--table-cell-y) text-secondary group-last/row:border-b-0')
               return (
                 <React.Fragment key={r.id}>
                   {part(
@@ -665,7 +684,7 @@ function Grid<T extends RowData>({ p, t, part, below, actionsOf }: GridProps<T>)
                   {before > 0 && <td colSpan={before} className="border-t border-default bg-table-header" />}
                   {withSpare(
                     visible.map((c) =>
-                      part('footerCell', 'td', { key: c.id, className: cn('h-(--table-row-height) border-t border-default bg-table-header px-(--table-cell-x) font-medium text-primary tabular', cellClass(c)) }, aggregate(c, t.matching())),
+                      part('footerCell', 'td', { key: c.id, className: cn('transition-none h-(--table-row-height) border-t border-default bg-table-header px-(--table-cell-x) font-medium text-primary tabular', cellClass(c)) }, aggregate(c, t.matching())),
                     ),
                     <td key="#spare" aria-hidden="true" className="border-t border-default bg-table-header" />,
                   )}
