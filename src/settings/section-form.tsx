@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { useQueryClient, type QueryKey } from '@tanstack/react-query'
+import { hashKey, useQueryClient, type QueryKey } from '@tanstack/react-query'
 import { ApiError, errorMessage, type Versioned } from '../api/client.js'
 import { useAppMutation } from '../api/mutation.js'
 import { claimLapse } from '../api/session-lapse.js'
@@ -99,7 +99,8 @@ export interface SectionFormProps<T extends object, D extends Draft> extends Cus
  */
 export function SectionForm<T extends object, D extends Draft = Draft>(props: SectionFormProps<T, D>) {
   const { query } = props.settings
-  if (query.data) return <Editor {...props} current={query.data} />
+  // Another resource starts a new form: its values and version must not meet those of the last one.
+  if (query.data) return <Editor key={hashKey(props.settings.queryKey)} {...props} current={query.data} />
   if (query.isError) return <ErrorState title={`${props.noun} could not be loaded`} error={query.error} onRetry={() => void query.refetch()} />
   return <Skeleton className="h-48 rounded-lg" />
 }

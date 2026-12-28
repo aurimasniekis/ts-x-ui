@@ -14,6 +14,7 @@ import { Notice } from '../components/feedback.js'
 import { Field } from '../components/field.js'
 import { Input, NumberInput } from '../components/input.js'
 import { cn } from '../core/cn.js'
+import { useAlive } from '../core/form-record.js'
 import { firstError, submitTo } from '../forms/index.js'
 import { eventTypesQuery, matchesPattern, type Webhook, type WebhookInput, type WebhookWithSecret } from './queries.js'
 
@@ -118,8 +119,14 @@ export interface WebhookDialogProps {
   onCreated: (webhook: WebhookWithSecret) => void
 }
 
-/** WebhookDialog creates or changes a webhook. */
-export function WebhookDialog({ webhook, onClose, onCreated }: WebhookDialogProps) {
+/** WebhookDialog creates or changes a webhook. It keeps the webhook it was opened for, with its version; another webhook starts it again. */
+export function WebhookDialog(props: WebhookDialogProps) {
+  return <OpenWebhookDialog key={props.webhook?.data.id ?? ''} {...props} />
+}
+
+function OpenWebhookDialog({ webhook: given, onClose, onCreated }: WebhookDialogProps) {
+  const [webhook] = React.useState(given)
+  const alive = useAlive()
   const client = useClient()
   const w = webhook?.data
   const save = useAppMutation({
@@ -128,7 +135,11 @@ export function WebhookDialog({ webhook, onClose, onCreated }: WebhookDialogProp
     silentErrors: true,
     forget: true,
     success: (r) => `${r.name} was ${w ? 'saved' : 'created'}.`,
-    onSuccess: (r) => (!w && r.secret ? onCreated(r as WebhookWithSecret) : onClose()),
+    // A secret is shown once, so it is passed on also from a dialog that is gone. Such a dialog closes nothing.
+    onSuccess: (r) => {
+      if (!w && r.secret) onCreated(r as WebhookWithSecret)
+      else if (alive.current) onClose()
+    },
   })
   const form = useForm({
     defaultValues: { name: w?.name ?? '', url: w?.url ?? '', event_types: w?.event_types ?? ([] as string[]), enabled: w?.enabled ?? true, timeout_seconds: w?.timeout_seconds as number | undefined, max_attempts: w?.max_attempts as number | undefined },

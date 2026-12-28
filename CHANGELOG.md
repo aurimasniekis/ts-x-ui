@@ -5,6 +5,21 @@ below 1.0, a minor version can break things; such changes are marked.
 
 ## Unreleased
 
+- "Change" in the lists of users, webhooks and credentials opens what was asked
+  for last. Opening another dialog, another row action or leaving the page drops
+  a load that still runs, also its error message. The row says that it is
+  loading.
+- `UserDialog`, `UserForm`, `WebhookDialog`, `CredentialDialog` and
+  `CredentialForm` keep the record they were opened for, with its version.
+  Another record starts them again, and so does a `SectionForm` for another
+  resource and a `CleanupDialog` for another category. A `UserForm` or
+  `CredentialForm` that stays after it saved takes the newer version it is
+  given then.
+- A dialog that was closed while it saved closes nothing that was opened later.
+  The secret of a new webhook is still shown, and an open form stays behind it.
+- `SingleSignOn` no longer leaves for the identity provider once its page was
+  left.
+
 ### Breaking
 
 - **Pass the value or values you have to `timeZones()`**, and compare zones, not

@@ -49,4 +49,4 @@ const source = useMemo(() => restCredentials(client, '/credentials', ['test', 'd
 <CredentialList source={source} providers={providers} canManage={useCan('credentials:manage')} />
 ```
 
-A `CredentialSource` is a few functions, so credentials may come from anywhere. The actions test, rotate, disable and delete are offered when the source has them; `test: false` or `rotate: false` on a provider takes them away for it. Secrets follow the rule of [settings.md](settings.md): `has_password` comes back, and an untouched field sends nothing.
+A `CredentialSource` is a few functions, so credentials may come from anywhere. The actions test, rotate, disable and delete are offered when the source has them; `test: false` or `rotate: false` on a provider takes them away for it. `CredentialDialog` and `CredentialForm` keep the credential they were opened for, with its version, as the other [forms](settings.md#changing-a-built-in-page) do. Secrets follow the rule of [settings.md](settings.md): `has_password` comes back, and an untouched field sends nothing.

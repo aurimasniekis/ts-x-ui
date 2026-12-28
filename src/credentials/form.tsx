@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogFooter } from '../components/dialog.js'
 import { Notice } from '../components/feedback.js'
 import { Field } from '../components/field.js'
 import { Input, NativeSelect, NumberInput, Textarea } from '../components/input.js'
+import { useAlive, useFormRecord } from '../core/form-record.js'
 import { hasSecret, keepSecret, SecretInput, secretFields, type SecretValue } from '../inputs/index.js'
 import type { Credential, CredentialField, CredentialProvider, CredentialSource } from './types.js'
 
@@ -96,8 +97,19 @@ export interface CredentialFormProps {
   onCancel: () => void
 }
 
-/** CredentialForm creates or changes a credential, with the fields its provider needs. */
-export function CredentialForm({ source, provider, credential, onSaved, onCancel }: CredentialFormProps) {
+/**
+ * CredentialForm creates or changes a credential, with the fields its provider
+ * needs. It keeps the credential it was opened for, with its version; another
+ * credential or provider starts it again.
+ */
+export function CredentialForm(props: CredentialFormProps) {
+  const [key, saved] = useFormRecord(props.credential?.data.id, props.credential?.etag)
+  return <OpenCredentialForm key={JSON.stringify([props.provider.id, key])} {...props} onVersionSaved={saved} />
+}
+
+function OpenCredentialForm({ source, provider, credential: given, onSaved, onCancel, onVersionSaved }: CredentialFormProps & { onVersionSaved: (version: string | undefined) => void }) {
+  const [credential] = React.useState(given)
+  const alive = useAlive()
   const c = credential?.data
   const [name, setName] = React.useState(c?.name ?? '')
   const [values, setValues] = React.useState(() => initialValues(provider, c))
@@ -108,7 +120,12 @@ export function CredentialForm({ source, provider, credential, onSaved, onCancel
     silentErrors: true,
     forget: true,
     success: (_, b) => `${String(b.name)} was saved.`,
-    onSuccess: onSaved,
+    onSuccess: () => {
+      // A form that is gone closes nothing: another may be open by now.
+      if (!alive.current) return
+      onVersionSaved(credential?.etag)
+      onSaved()
+    },
     onError: (e) => setErrors(e instanceof ApiError ? e.fieldErrors() : {}),
   })
   const known = ['name', ...provider.fields.map((f) => f.name)]
@@ -166,8 +183,15 @@ export function CredentialForm({ source, provider, credential, onSaved, onCancel
   )
 }
 
+type DialogProps = { source: CredentialSource; providers: readonly CredentialProvider[]; credential?: Versioned<Credential>; onClose: () => void }
+
 /** CredentialDialog holds the CredentialForm. For a new credential it first asks for the provider when there are several. */
-export function CredentialDialog({ source, providers, credential, onClose }: { source: CredentialSource; providers: readonly CredentialProvider[]; credential?: Versioned<Credential>; onClose: () => void }) {
+export function CredentialDialog(props: DialogProps) {
+  return <OpenCredentialDialog key={props.credential?.data.id ?? ''} {...props} />
+}
+
+function OpenCredentialDialog({ source, providers, credential: given, onClose }: DialogProps) {
+  const [credential] = React.useState(given)
   const [id, setID] = React.useState(credential?.data.provider ?? providers[0]?.id)
   const provider = providers.find((p) => p.id === id)
   return (

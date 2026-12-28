@@ -5,7 +5,7 @@ import { Ban, CircleCheck, Pencil, Plus, ScrollText, ShieldOff, Trash2, Users as
 import { ApiError, errorMessage, type BaseClient, type Versioned } from '../api/client.js'
 import { useClient } from '../api/context.js'
 import { useAppMutation } from '../api/mutation.js'
-import { showUnlessLapsed } from '../api/session-lapse.js'
+import { dropping, useLatest } from '../api/latest.js'
 import { useRoles } from '../auth/access.js'
 import { useSession } from '../auth/context.js'
 import { Badge } from '../components/badge.js'
@@ -14,8 +14,9 @@ import { RadioGroup, SwitchRow } from '../components/choice.js'
 import { ConfirmDialog, Dialog, DialogContent, DialogFooter } from '../components/dialog.js'
 import { EmptyState, Notice } from '../components/feedback.js'
 import { Field } from '../components/field.js'
+import { Spinner } from '../components/spinner.js'
 import { Input, PasswordInput } from '../components/input.js'
-import { announce } from '../core/announce.js'
+import { useAlive, useFormRecord } from '../core/form-record.js'
 import { firstError, submitTo } from '../forms/index.js'
 import { useNavigation } from '../navigation/adapter.js'
 import { useCan, useFeature } from '../permissions/index.js'
@@ -92,8 +93,13 @@ export interface UserDialogProps {
   children?: React.ReactNode
 }
 
-/** UserDialog creates or changes a user. */
-export function UserDialog({ user, ...props }: UserDialogProps) {
+/** UserDialog creates or changes a user. It keeps the user it was opened for, with its version; another user starts it again. */
+export function UserDialog(props: UserDialogProps) {
+  return <OpenUserDialog key={props.user?.data.id ?? ''} {...props} />
+}
+
+function OpenUserDialog({ user: given, ...props }: UserDialogProps) {
+  const [user] = React.useState(given)
   return (
     <Dialog open onOpenChange={(o) => !o && props.onClose()}>
       <DialogContent title={user ? `Change ${user.data.username}` : 'New user'} size="lg">
@@ -103,8 +109,15 @@ export function UserDialog({ user, ...props }: UserDialogProps) {
   )
 }
 
-/** UserForm is the content of UserDialog. */
-export function UserForm({ user, onClose, toInput = (i) => i, children }: UserDialogProps) {
+/** UserForm is the content of UserDialog, and keeps the user it was opened for in the same way. */
+export function UserForm(props: UserDialogProps) {
+  const [key, saved] = useFormRecord(props.user?.data.id, props.user?.etag)
+  return <OpenUserForm key={key} {...props} onSaved={saved} />
+}
+
+function OpenUserForm({ user: given, onClose, toInput = (i) => i, children, onSaved }: UserDialogProps & { onSaved: (version: string | undefined) => void }) {
+  const [user] = React.useState(given)
+  const alive = useAlive()
   const u = user?.data
   const self = useSession()?.user?.id === u?.id && !!u
   const { roles, strongest, query } = useRoles()
@@ -123,7 +136,12 @@ export function UserForm({ user, onClose, toInput = (i) => i, children }: UserDi
           ['username', 'display_name', 'password', 'roles'],
         ),
     },
-    onSubmit: onClose,
+    onSubmit: () => {
+      // A form that is gone closes nothing: another may be open by now.
+      if (!alive.current) return
+      onSaved(user?.etag)
+      onClose()
+    },
   })
   const conflict = save.error instanceof ApiError && save.error.status === 412
   return (
@@ -205,6 +223,9 @@ export interface UsersTableProps {
 
 type Asked = { kind: 'disable' | 'two-factor' | 'delete'; user: User }
 
+/** What UsersPage tells its table: the user that is loading to be changed, and how to drop that. */
+const PageLoad = React.createContext<{ loading?: string; drop: () => void }>({ drop: () => {} })
+
 /** UsersTable lists the users with what can be done to each. */
 export function UsersTable({ onEdit, columns: change, rowActions, auditPath = '/settings/audit', empty }: UsersTableProps) {
   const q = useQuery(usersQuery(useClient()))
@@ -215,6 +236,7 @@ export function UsersTable({ onEdit, columns: change, rowActions, auditPath = '/
   const audit = useFeature('audit') && mayAudit && auditPath !== false
   const { navigate } = useNavigation()
   const { roleLabel, strongest } = useRoles()
+  const { loading, drop } = React.useContext(PageLoad)
   const [asked, setAsked] = React.useState<Asked>()
   const own: Column<User>[] = [
     {
@@ -235,6 +257,7 @@ export function UsersTable({ onEdit, columns: change, rowActions, auditPath = '/
             )}
             {u.id === me && <Badge>You</Badge>}
             {u.disabled && <Badge tone="warning">Disabled</Badge>}
+            {u.id === loading && <Spinner size={14} />}
           </span>
           <span className="block truncate font-mono text-micro font-normal text-muted">{u.username}</span>
         </div>
@@ -266,7 +289,7 @@ export function UsersTable({ onEdit, columns: change, rowActions, auditPath = '/
         rowId={(u) => u.id}
         rowHeight={48}
         rowLabel={userName}
-        rowActions={(u) => (rowActions ? rowActions(u, actionsFor(u)) : actionsFor(u))}
+        rowActions={(u) => dropping(drop, rowActions ? rowActions(u, actionsFor(u)) : actionsFor(u))}
         error={q.error}
         errorTitle="The users could not be loaded"
         onRetry={() => void q.refetch()}
@@ -297,13 +320,13 @@ export function UsersPage({ columns, rowActions, auditPath, empty, renderDialog 
   const manage = useCan('users:manage')
   const { load } = useUserActions()
   const [open, setOpen] = React.useState<{ user?: Versioned<User> }>()
-  const edit = async (u: User) => {
-    try {
-      setOpen({ user: await load(u.id) })
-    } catch (e) {
-      showUnlessLapsed(e, () => announce(errorMessage(e), 'error'))
-    }
-  }
+  const latest = useLatest()
+  const edit = (u: User) =>
+    latest.load(
+      u.id,
+      () => load(u.id),
+      (user) => setOpen({ user }),
+    )
   return (
     <>
       <SectionedPage
@@ -311,15 +334,28 @@ export function UsersPage({ columns, rowActions, auditPath, empty, renderDialog 
         description="Who can sign in, and what they may do."
         actions={
           manage && (
-            <Button variant="primary" onClick={() => setOpen({})}>
+            <Button
+              variant="primary"
+              onClick={() => {
+                latest.drop()
+                setOpen({})
+              }}
+            >
               <Plus aria-hidden="true" /> New user
             </Button>
           )
         }
         page={page}
-        sections={{ users: <UsersTable onEdit={(u) => void edit(u)} {...{ columns, rowActions, auditPath, empty }} /> }}
+        sections={{
+          users: (
+            <PageLoad.Provider value={latest}>
+              <UsersTable onEdit={(u) => void edit(u)} {...{ columns, rowActions, auditPath, empty }} />
+            </PageLoad.Provider>
+          ),
+        }}
       />
-      {open && renderDialog({ user: open.user, onClose: () => setOpen(undefined) })}
+      {/* Closes only the dialog it belongs to, also when it says so late. */}
+      {open && renderDialog({ user: open.user, onClose: () => setOpen((now) => (now === open ? undefined : now)) })}
     </>
   )
 }

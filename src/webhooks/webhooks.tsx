@@ -1,10 +1,10 @@
 import * as React from 'react'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { Inbox, KeyRound, Pencil, Plus, RotateCcw, Send, Trash2, Webhook as WebhookIcon } from 'lucide-react'
-import { errorMessage, type Versioned } from '../api/client.js'
+import { type Versioned } from '../api/client.js'
 import { useClient } from '../api/context.js'
 import { useAppMutation } from '../api/mutation.js'
-import { showUnlessLapsed } from '../api/session-lapse.js'
+import { dropping, useLatest } from '../api/latest.js'
 import { flatPages } from '../api/query.js'
 import { Badge } from '../components/badge.js'
 import { Button } from '../components/button.js'
@@ -14,6 +14,7 @@ import { ConfirmDialog } from '../components/dialog.js'
 import { Drawer, DrawerContent } from '../components/drawer.js'
 import { EmptyState } from '../components/feedback.js'
 import { Tabs } from '../components/tabs.js'
+import { Spinner } from '../components/spinner.js'
 import { RelativeTime, Timestamp } from '../components/time.js'
 import { Code } from '../components/typography.js'
 import { announce } from '../core/announce.js'
@@ -164,7 +165,8 @@ export interface WebhookListProps extends Partial<SettingsSectionProps> {
   empty?: React.ReactNode
 }
 
-type Open = { kind: 'form'; webhook?: Versioned<Webhook> } | { kind: 'secret'; webhook: WebhookWithSecret; rotated?: boolean } | { kind: 'rotate' | 'delete'; webhook: Webhook }
+type Open = { kind: 'form'; webhook?: Versioned<Webhook> } | { kind: 'rotate' | 'delete'; webhook: Webhook }
+type Secret = { webhook: WebhookWithSecret; rotated?: boolean }
 
 /** WebhookList manages the webhooks. A webhook opens in a drawer with its deliveries. */
 export function WebhookList({ columns: change, rowActions, renderDialog = (o) => <WebhookDialog {...o} />, empty, ...section }: WebhookListProps) {
@@ -174,22 +176,38 @@ export function WebhookList({ columns: change, rowActions, renderDialog = (o) =>
   const [open, setOpen] = React.useState<Open>()
   const [selected, setSelected] = React.useState<string>()
   const current = q.data?.find((w) => w.id === selected)
-  const edit = async (w: Webhook) => {
-    try {
-      setOpen({ kind: 'form', webhook: await load(w.id) })
-    } catch (e) {
-      showUnlessLapsed(e, () => announce(errorMessage(e), 'error'))
-    }
+  // Apart from what else is open: an answer with a secret must neither replace a form nor get lost.
+  const [secrets, setSecrets] = React.useState<readonly Secret[]>([])
+  const latest = useLatest()
+  const show = (next: Open) => {
+    latest.drop()
+    setOpen(next)
   }
-  // Closes a confirmation, but not the secret its action may have opened meanwhile.
-  const closeConfirm = (o: boolean) => !o && setOpen((x) => (x?.kind === 'rotate' || x?.kind === 'delete' ? undefined : x))
+  const select = (id: string) => {
+    latest.drop()
+    setSelected(id)
+  }
+  const showSecret = (secret: Secret) => {
+    latest.drop()
+    setSecrets((all) => [...all, secret])
+  }
+  const edit = (w: Webhook) =>
+    latest.load(
+      w.id,
+      () => load(w.id),
+      (webhook) => setOpen({ kind: 'form', webhook }),
+    )
+  const form = open?.kind === 'form' ? open : undefined
+  // Closes only the form it belongs to, also when it says so late.
+  const closeForm = () => setOpen((now) => (now === form ? undefined : now))
+  const closeConfirm = (o: boolean) => !o && setOpen(undefined)
   const actionsFor = (w: Webhook): RowAction[] =>
     manage
       ? [
           { label: 'Change', icon: <Pencil />, onSelect: () => void edit(w) },
           { label: 'Send test', icon: <Send />, disabled: test.isPending, onSelect: () => test.mutate(w) },
-          { label: 'New signing secret', icon: <KeyRound />, onSelect: () => setOpen({ kind: 'rotate', webhook: w }) },
-          { label: 'Delete', icon: <Trash2 />, destructive: true, separated: true, onSelect: () => setOpen({ kind: 'delete', webhook: w }) },
+          { label: 'New signing secret', icon: <KeyRound />, onSelect: () => show({ kind: 'rotate', webhook: w }) },
+          { label: 'Delete', icon: <Trash2 />, destructive: true, separated: true, onSelect: () => show({ kind: 'delete', webhook: w }) },
         ]
       : []
   const own: Column<Webhook>[] = [
@@ -199,9 +217,12 @@ export function WebhookList({ columns: change, rowActions, renderDialog = (o) =>
       rowHeader: true,
       cell: (w) => (
         <div className="min-w-0 py-1">
-          <button type="button" onClick={() => setSelected(w.id)} className="block max-w-full truncate text-left font-medium text-primary hover:underline">
-            {w.name}
-          </button>
+          <span className="flex items-center gap-2">
+            <button type="button" onClick={() => select(w.id)} className="block max-w-full min-w-0 truncate text-left font-medium text-primary hover:underline">
+              {w.name}
+            </button>
+            {latest.loading === w.id && <Spinner size={14} />}
+          </span>
           <span className="block truncate font-mono text-micro font-normal text-muted">{w.url}</span>
         </div>
       ),
@@ -211,7 +232,7 @@ export function WebhookList({ columns: change, rowActions, renderDialog = (o) =>
     { id: 'status', header: 'State', width: '7rem', cell: (w) => <WebhookStatus webhook={w} /> },
   ]
   const add = manage && (
-    <Button variant="primary" onClick={() => setOpen({ kind: 'form' })}>
+    <Button variant="primary" onClick={() => show({ kind: 'form' })}>
       <Plus aria-hidden="true" /> New webhook
     </Button>
   )
@@ -224,9 +245,9 @@ export function WebhookList({ columns: change, rowActions, renderDialog = (o) =>
         rowId={(w) => w.id}
         rowHeight={48}
         rowLabel={(w) => w.name}
-        onRowClick={(w) => setSelected(w.id)}
+        onRowClick={(w) => select(w.id)}
         selectedId={selected}
-        rowActions={manage || rowActions ? (w) => (rowActions ? rowActions(w, actionsFor(w)) : actionsFor(w)) : undefined}
+        rowActions={manage || rowActions ? (w) => dropping(latest.drop, rowActions ? rowActions(w, actionsFor(w)) : actionsFor(w)) : undefined}
         error={q.error}
         errorTitle="The webhooks could not be loaded"
         onRetry={() => void q.refetch()}
@@ -250,8 +271,15 @@ export function WebhookList({ columns: change, rowActions, renderDialog = (o) =>
           </DrawerContent>
         )}
       </Drawer>
-      {open?.kind === 'form' && renderDialog({ webhook: open.webhook, onClose: () => setOpen(undefined), onCreated: (webhook) => setOpen({ kind: 'secret', webhook }) })}
-      {open?.kind === 'secret' && <WebhookSecretDialog webhook={open.webhook} rotated={open.rotated} onClose={() => setOpen(undefined)} />}
+      {form &&
+        renderDialog({
+          webhook: form.webhook,
+          onClose: closeForm,
+          onCreated: (webhook) => {
+            closeForm()
+            showSecret({ webhook })
+          },
+        })}
       {open?.kind === 'rotate' && (
         <ConfirmDialog
           open
@@ -259,12 +287,13 @@ export function WebhookList({ columns: change, rowActions, renderDialog = (o) =>
           title={`New signing secret for ${open.webhook.name}?`}
           description="The old secret stops signing at once. The receiver needs the new one, or it will refuse deliveries."
           confirmLabel="Replace secret"
-          onConfirm={async () => setOpen({ kind: 'secret', webhook: await rotate.mutateAsync(open.webhook), rotated: true })}
+          onConfirm={async () => showSecret({ webhook: await rotate.mutateAsync(open.webhook), rotated: true })}
         />
       )}
       {open?.kind === 'delete' && (
         <ConfirmDialog open onOpenChange={closeConfirm} tone="danger" title={`Delete ${open.webhook.name}?`} description="Waiting deliveries are dropped, and the history goes with it." confirmLabel="Delete webhook" onConfirm={() => remove.mutateAsync(open.webhook)} />
       )}
+      {secrets[0] && <WebhookSecretDialog key={secrets[0].webhook.id + secrets[0].webhook.secret} webhook={secrets[0].webhook} rotated={secrets[0].rotated} onClose={() => setSecrets((all) => all.slice(1))} />}
     </SettingsSection>
   )
 }
