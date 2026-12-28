@@ -303,15 +303,17 @@ function Grid<T extends RowData>({ p, t, part, below, actionsOf }: GridProps<T>)
   const details = React.useRef(new Map<string, number>())
   // The browser says how high the density's row is: a theme may give it in any unit.
   const densityRow = React.useRef<HTMLDivElement>(null)
-  const [densityHeight, setDensityHeight] = React.useState(36)
+  const [densityHeight, setDensityHeight] = React.useState<number>()
+  const newHeight = React.useRef<(height: number) => void>(undefined)
+  const scrollTo = React.useRef<number>(undefined)
   React.useEffect(() => {
     const el = densityRow.current
     if (!el || typeof ResizeObserver === 'undefined') return
-    const ro = new ResizeObserver(() => el.offsetHeight && setDensityHeight(el.offsetHeight))
+    const ro = new ResizeObserver(() => el.offsetHeight && newHeight.current!(el.offsetHeight))
     ro.observe(el)
     return () => ro.disconnect()
   }, [virtualHeight])
-  const estimate = p.rowHeight ?? densityHeight
+  const estimate = p.rowHeight ?? densityHeight ?? 36
   const virtual = useVirtualizer({
     count: virtualHeight ? t.rows.length : 0,
     getScrollElement: () => scroll.current,
@@ -323,6 +325,34 @@ function Grid<T extends RowData>({ p, t, part, below, actionsOf }: GridProps<T>)
   })
   const expandedKey = t.expansion.expanded.join()
   React.useLayoutEffect(() => virtual.measure(), [expandedKey, estimate, virtual])
+  // Rows of another height keep the place: the first row in view stays first, and a focused row in view
+  // stays in it. Worked out before the render, which would else take the focused row off the page.
+  const known = React.useRef<number>(undefined)
+  newHeight.current = (height) => {
+    const old = known.current
+    if (height === old) return
+    known.current = height
+    setDensityHeight(height)
+    const el = scroll.current!
+    const top = virtual.scrollOffset ?? 0
+    const first = virtual.getVirtualItemForOffset(top)
+    // Not for the first measured height, which would move a restored scroll position.
+    if (!old || p.rowHeight || !first) return
+    /** Where a row will start. */
+    const start = (index: number) => index * height + (renderExpanded ? t.rows.slice(0, index).reduce((sum, r) => sum + (r.getIsExpanded() ? (details.current.get(r.id) ?? 160) : 0), 0) : 0)
+    let next = start(first.index) + ((top - first.start) / first.size) * (start(first.index + 1) - start(first.index))
+    const row = el.contains(document.activeElement) ? document.activeElement!.closest<HTMLElement>('tr[data-index]') : null
+    const focused = row && virtual.getVirtualItems().find((i) => i.index === Number(row.dataset.index))
+    const view = el.clientHeight - el.querySelector('thead')!.offsetHeight
+    if (focused && focused.end > top && focused.start < top + view) next = Math.max(Math.min(next, start(focused.index)), start(focused.index) + height - view)
+    virtual.scrollOffset = scrollTo.current = next
+  }
+  // After the render, when the spacers are as high as the box needs to scroll there.
+  React.useLayoutEffect(() => {
+    if (scrollTo.current === undefined) return
+    scroll.current!.scrollTop = scrollTo.current
+    scrollTo.current = undefined
+  }, [densityHeight])
   const items = virtual.getVirtualItems()
   const shown = virtualHeight ? items.flatMap((i) => (t.rows[i.index] ? [{ row: t.rows[i.index]!, index: i.index }] : [])) : t.rows.map((row, index) => ({ row, index }))
   const above = items[0]?.start ?? 0

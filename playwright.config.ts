@@ -21,6 +21,9 @@ export default defineConfig({
     // Engines list some time zones under different names.
     { name: 'zones-firefox', testMatch: 'time-zone-names.spec.ts', use: { browserName: 'firefox' } },
     { name: 'zones-webkit', testMatch: 'time-zone-names.spec.ts', use: { browserName: 'webkit' } },
+    // Engines move a scrolled box differently when its rows change height.
+    { name: 'density-firefox', testMatch: 'virtual-table-density.spec.ts', use: { browserName: 'firefox' } },
+    { name: 'density-webkit', testMatch: 'virtual-table-density.spec.ts', use: { browserName: 'webkit' } },
     // Engines tell about scrolls and focus differently.
     { name: 'follow-firefox', testMatch: 'timeline-follow.spec.ts', use: { browserName: 'firefox' } },
     { name: 'follow-webkit', testMatch: 'timeline-follow.spec.ts', use: { browserName: 'webkit' } },

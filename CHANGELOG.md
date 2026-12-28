@@ -9,8 +9,8 @@ below 1.0, a minor version can break things; such changes are marked.
 
 - A virtual `DataTable` took every row for 36 px high. At density
   `comfortable` the arrow keys could leave the focused row far out of view. It
-  now takes the row height of the density, also when the density changes. A
-  `rowHeight` of your own still wins.
+  now takes the row height of the density. When the density changes, it keeps
+  its place and the focused row. A `rowHeight` of your own still wins.
 - After a change of columns a terminal could stay one font step too wide, and
   with reduced motion more than that.
 - With reduced motion, the arrow keys of a virtual `DataTable` keep the

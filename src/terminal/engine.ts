@@ -89,6 +89,9 @@ const MAX_FONT = 13
 
 const canvasOf = (term: Terminal) => term.element?.querySelector('canvas')
 
+/** The width of a cell at each font size that a terminal was drawn with. */
+const cellWidths = new WeakMap<Terminal, Map<number, number>>()
+
 /** fitFont scales the font so that the columns fit the box; below the smallest size the box scrolls sideways. */
 export function fitFont(term: Terminal, box: HTMLElement) {
   const canvas = canvasOf(term)
@@ -99,10 +102,19 @@ export function fitFont(term: Terminal, box: HTMLElement) {
   const want = () => box.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
   // Not above zero: also when the terminal has written no width yet.
   if (!(have() > 0 && want() > 0)) return
-  const next = Math.max(MIN_FONT, Math.min(MAX_FONT, Math.floor(((term.options.fontSize * want()) / have()) * 2) / 2))
-  if (next !== term.options.fontSize) term.options.fontSize = next
+  const cells = cellWidths.get(term) ?? new Map<number, number>()
+  cellWidths.set(term, cells)
+  const draw = (size: number) => {
+    term.options.fontSize = size
+    cells.set(size, have() / term.cols)
+  }
+  let next = Math.max(MIN_FONT, Math.min(MAX_FONT, Math.floor(((term.options.fontSize * want()) / have()) * 2) / 2))
+  // Drawing is slow and a window that is resized asks for every width, so a size known to be too wide is not drawn again.
+  // A larger font is never narrower.
+  for (const [size, cell] of cells) if (cell * term.cols > want()) next = Math.max(MIN_FONT, Math.min(next, size - 0.5))
+  if (next !== term.options.fontSize) draw(next)
   // A cell is a whole number of px wide, so the width does not scale evenly with the font.
-  for (let size = next; size > MIN_FONT && have() > want(); ) term.options.fontSize = size -= 0.5
+  while (next > MIN_FONT && have() > want()) draw((next -= 0.5))
 }
 
 /** followCursor keeps the cursor's row in view as output arrives, unless the viewer scrolled away. Returns the cleanup. */

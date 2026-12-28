@@ -7,6 +7,7 @@ function setup(cols: number, boxWidth: number) {
   const element = document.createElement('div')
   const canvas = element.appendChild(document.createElement('canvas'))
   let fontSize = 13
+  const drawn: number[] = []
   const term = {
     element,
     cols,
@@ -16,6 +17,7 @@ function setup(cols: number, boxWidth: number) {
       },
       set fontSize(size: number) {
         fontSize = size
+        drawn.push(size)
         draw()
       },
     },
@@ -31,7 +33,7 @@ function setup(cols: number, boxWidth: number) {
   box.style.paddingLeft = box.style.paddingRight = '6px'
   Object.defineProperty(box, 'clientWidth', { value: boxWidth + 12 })
   const fit = () => fitFont(term as unknown as Terminal, box)
-  return { term, width, fit, resize }
+  return { term, width, fit, resize, drawn }
 }
 
 describe('fitFont', () => {
@@ -42,6 +44,14 @@ describe('fitFont', () => {
     expect(term.options.fontSize).toBe(10)
     fit()
     expect(term.options.fontSize).toBe(10)
+  })
+
+  it('does not draw again at a size that was too wide', () => {
+    const { fit, drawn } = setup(132, 886)
+    fit()
+    drawn.length = 0
+    fit()
+    expect(drawn).toEqual([])
   })
 
   it('takes the largest size again when there are fewer columns', () => {

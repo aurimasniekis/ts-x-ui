@@ -8,19 +8,20 @@ const columns: Column<(typeof rows)[number]>[] = [{ id: 'id', header: 'Run', cel
 interface Search {
   density?: Density
   rowHeight?: number
+  details?: number
 }
 
 /** A virtual table with a control in every row, to move through with the arrows. */
 export const Route = createFileRoute('/screens/virtual-table')({
-  validateSearch: (s: Record<string, unknown>): Search => ({ density: s.density as Density | undefined, rowHeight: Number(s.rowHeight) || undefined }),
+  validateSearch: (s: Record<string, unknown>): Search => ({ density: s.density as Density | undefined, rowHeight: Number(s.rowHeight) || undefined, details: Number(s.details) || undefined }),
   component: VirtualTable,
 })
 
 function VirtualTable() {
-  const { density, rowHeight } = Route.useSearch()
+  const { density, rowHeight, details } = Route.useSearch()
   return (
     <div className="p-4">
-      <DataTable label="Runs" columns={columns} rows={rows} rowId={(r) => r.id} selectable virtualHeight="20rem" density={density} rowHeight={rowHeight} />
+      <DataTable label="Runs" columns={columns} rows={rows} rowId={(r) => r.id} selectable virtualHeight="20rem" density={density} rowHeight={rowHeight} renderExpanded={details ? (r) => `Details of ${r.id}` : undefined} />
     </div>
   )
 }
