@@ -28,6 +28,8 @@ below 1.0, a minor version can break things; such changes are marked.
 
 ### Fixed
 
+- In Safari and other WebKit browsers, a send from a partly filled date or time
+  field keeps the caret in the part it was in. It went back to the first one.
 - "Show password" now takes a touch over 44 px on touch screens. It looks as
   before.
 - On the sign-in page at 320 px with very large text, "Use a recovery code" now

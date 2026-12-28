@@ -138,11 +138,30 @@ for (const [label, message, key] of [
   })
 }
 
+test('a send by Enter leaves the caret in the part it was in', async ({ page }) => {
+  await open(page)
+  const day = field(page, 'Day')
+  await day.focus()
+  // The third part is the year, in day-month and in month-day order.
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('Backspace')
+  expect(await badInput(page, 'Day')).toBe(true)
+  await page.keyboard.press('Enter')
+  await expect(dialog(page).getByRole('alert')).toBeVisible()
+  // The focus is set in the next frame, also where the field has it already.
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(done)))
+  await page.keyboard.type('2031')
+  await expect(day).toHaveValue('2031-01-15')
+})
+
 test('a field emptied on purpose removes the value', async ({ page }) => {
   await open(page)
   await halfEmpty(page, 'Starts')
   await save(page).click()
   await expect(dialog(page).getByRole('alert')).toBeVisible()
+  // The message is there a frame before the field has the focus back.
+  await expect(field(page, 'Starts')).toBeFocused()
   await emptyAll(page)
   await expect(dialog(page).getByRole('alert')).toHaveCount(0)
   expect(await badInput(page, 'Starts')).toBe(false)
