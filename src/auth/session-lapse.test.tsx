@@ -12,7 +12,7 @@ import { browserNavigation, NavigationProvider } from '../navigation/adapter.js'
 import { toast, Toaster } from '../notifications/index.js'
 import { SectionForm, SettingsTextField, useSettings } from '../settings/index.js'
 import { DataTable } from '../tables/index.js'
-import { AuthGuard, AuthProvider, SessionExpiredDialog, type AuthProviderProps } from './index.js'
+import { AuthGuard, AuthProvider, LoginForm, SessionExpiredDialog, useAuth, useLoginForm, type AuthProviderProps } from './index.js'
 
 const REFUSED = 'sign in or send an API token'
 const NOT_DONE = 'You are signed in again. Your last action may not have been carried out. Check, then try it again.'
@@ -742,7 +742,104 @@ describe('signing in again with a second factor', () => {
     await screen.findByLabelText('Authentication code')
     await act(async () => send())
     await waitFor(() => expect(t.s.changes).toContain('PUT /notes'))
+    // The refusal is answered after the request is seen; give it time to be said.
+    await act(() => new Promise((r) => setTimeout(r, 50)))
     expect(screen.queryByRole('dialog', { name: 'Confirm it is you' })).not.toBeInTheDocument()
-    expect(screen.queryByText('the second factor is pending')).not.toBeInTheDocument()
+    expect(t.toasts()).toEqual([])
+  })
+
+  /** A dialog of the application's own, with what it shows while the session has ended. */
+  function OwnDialog({ children }: { children: React.ReactNode }) {
+    return useAuth().expired ? (
+      <div role="dialog" aria-label="Your session has ended">
+        {children}
+      </div>
+    ) : null
+  }
+
+  /** A password step by hand, which knows nothing of a second one. */
+  function PasswordOnly({ onSecond }: { onSecond?: () => void }) {
+    const { adapter, store } = useAuth()
+    return (
+      <form
+        onSubmit={async (e) => {
+          e.preventDefault()
+          const now = await adapter.signIn(Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>)
+          store(now)
+          if (now.limited) onSecond?.()
+        }}
+      >
+        <input name="username" aria-label="Username" />
+        <input name="password" aria-label="Password" type="password" />
+        <button type="submit">Sign in</button>
+      </form>
+    )
+  }
+
+  function WithHook({ onStep }: { onStep?: () => void }) {
+    const form = useLoginForm({ fresh: true })
+    React.useEffect(() => {
+      if (form.step !== 'password') onStep?.()
+    }, [form.step, onStep])
+    return <LoginForm form={form} />
+  }
+
+  /** The code step comes late, as a part that is loaded on demand does. */
+  function HookAfterPassword() {
+    const [second, setSecond] = React.useState(false)
+    return second ? <WithHook /> : <PasswordOnly onSecond={() => setTimeout(() => setSecond(true), 20)} />
+  }
+
+  /** The hook is there for the password, and a code input of its own takes its place. */
+  function HookForPasswordOnly() {
+    const [code, setCode] = React.useState(false)
+    const next = React.useCallback(() => setCode(true), [])
+    return code ? <input aria-label="My code" /> : <WithHook onStep={next} />
+  }
+
+  async function endedWith(dialog: React.ReactNode, beside?: React.ReactNode) {
+    const t = setup(<NoteForm />, { expiredDialog: <OwnDialog>{dialog}</OwnDialog>, beside })
+    await t.user.type(await screen.findByLabelText('Title'), 'Groceries')
+    t.s.end()
+    await t.user.click(screen.getByRole('button', { name: 'Save' }))
+    await t.dialog()
+    return t
+  }
+  async function left(t: Awaited<ReturnType<typeof endedWith>>) {
+    await waitFor(() => expect(t.navigate).toHaveBeenCalledWith('/sign-in', { replace: true }))
+    expect(screen.queryByLabelText('Title')).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  }
+
+  it('keeps the page for a dialog of its own with useLoginForm', async () => {
+    const t = await endedWith(<WithHook />)
+    await t.password()
+    await t.user.type(await screen.findByLabelText('Authentication code'), '123456{Enter}')
+    await gone()
+    expect(title()).toHaveValue('Groceries')
+    expect(t.navigate).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['without useLoginForm', <PasswordOnly key="d" />, undefined],
+    ['without useLoginForm, although one is elsewhere on the page', <PasswordOnly key="d" />, <WithHook key="b" />],
+    ['with a useLoginForm that comes only after the password', <HookAfterPassword key="d" />, undefined],
+    ['with a useLoginForm that goes away at the code', <HookForPasswordOnly key="d" />, undefined],
+  ])('leaves for the sign-in page from a dialog %s', async (_, dialog, beside) => {
+    const t = await endedWith(dialog, beside)
+    await t.password()
+    await left(t)
+  })
+
+  it('leaves a dialog without useLoginForm open when the password was given in another tab', async () => {
+    const t = await endedWith(<PasswordOnly />)
+    Object.assign(t.s, { user: 'ada', limited: true, twoFactor: true })
+    const me = vi.spyOn(t.s, 'answer')
+    window.dispatchEvent(new Event('focus'))
+    await waitFor(() => expect(me).toHaveBeenCalled())
+    await act(() => new Promise((r) => setTimeout(r, 50)))
+    expect(screen.getByRole('dialog', dialogName)).toBeInTheDocument()
+    expect(title()).toHaveValue('Groceries')
+    expect(t.navigate).not.toHaveBeenCalled()
   })
 })

@@ -13,6 +13,11 @@ export interface PageSession {
    * `notDone` is what to say once a request it held back is answered by signing in.
    */
   cover: (notDone: string) => () => void
+  /**
+   * A useLoginForm inside `expiredDialog`, which knows the second step, is there
+   * until the returned function is called. Elsewhere it does nothing.
+   */
+  steps: () => () => void
 }
 
-export const PageSessionContext = React.createContext<PageSession>({ held: false, half: false, show: () => () => {}, cover: () => () => {} })
+export const PageSessionContext = React.createContext<PageSession>({ held: false, half: false, show: () => () => {}, cover: () => () => {}, steps: () => () => {} })

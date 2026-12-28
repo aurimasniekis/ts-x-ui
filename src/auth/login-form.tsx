@@ -8,6 +8,7 @@ import { Input, PasswordInput } from '../components/input.js'
 import { splitParts, useComponentProps, useParts, type Customizable } from '../theme/parts.js'
 import { safeNext, stepFor, type Me } from './adapter.js'
 import { useAuth } from './context.js'
+import { PageSessionContext } from './page.js'
 
 export type LoginStep = 'password' | 'code' | 'recovery'
 
@@ -50,6 +51,8 @@ export function useLoginForm({ next, onDone, error: initialError, fresh }: UseLo
   const [fields, setFields] = React.useState<Record<string, string>>({})
   const [busy, setBusy] = React.useState(false)
   const running = React.useRef(false)
+  const { steps } = React.useContext(PageSessionContext)
+  React.useEffect(() => steps(), [steps])
 
   const show = (s: LoginStep) => {
     setError(undefined)

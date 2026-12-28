@@ -72,22 +72,34 @@ export function AuthProvider({ children, adapter: own, features, loginPath = '/s
   }, [])
   // false is what `condition && <Dialog />` gives, and means no dialog as null does.
   const holds = expiredDialog !== null && expiredDialog !== false && guards > 0
+  // Who can ask for the second factor over the page: SessionExpiredDialog, or a useLoginForm
+  // inside `expiredDialog`. A useLoginForm elsewhere is not over the page and does not count.
+  const [dialogs, setDialogs] = React.useState(0)
+  const [forms, setForms] = React.useState(0)
+  const steps = React.useCallback(() => {
+    setForms((n) => n + 1)
+    return () => setForms((n) => n - 1)
+  }, [])
+  const knows = dialogs + forms > 0
   // A refetch may find nobody: the session ran out, or somebody signed out elsewhere. A guard's
   // page stays as it was, behind the dialog, until somebody signs in or this user signs out.
-  // It also stays while this user, and no other, still owes the second factor.
+  // It also stays while this user, and no other, still owes the second factor and can be asked
+  // for it there. Otherwise the sign-in page asks.
   const [kept, setKept] = React.useState<Me>()
   const found = session.data
   const complete = found !== undefined && stepFor(found) === 'done'
-  const returning = found?.limited === true && found.user?.id === kept?.user?.id
+  const returning = knows && found?.limited === true && found.user?.id === kept?.user?.id
   const last = left || !holds ? undefined : complete ? found : found?.authenticated && !returning ? undefined : kept
   if (last !== kept) setKept(last)
   const held = !complete && last !== undefined
   const half = held && found?.authenticated === true
   // For what is asked outside of rendering.
   const halfRef = React.useRef(false)
+  const knowsRef = React.useRef(false)
   React.useLayoutEffect(() => {
     halfRef.current = half
-  }, [half])
+    knowsRef.current = knows
+  }, [half, knows])
   const me = held ? last : found
   const signedIn = me?.authenticated === true && !me.limited
   const info = useQuery({ ...serverInfoQuery(adapter), enabled: signedIn && !!adapter.info })
@@ -187,7 +199,6 @@ export function AuthProvider({ children, adapter: own, features, loginPath = '/s
   // While SessionExpiredDialog is there to ask, a request it was refused for is its business,
   // and not an error for a form or a toast as well. A dialog of the application's own is not
   // known to be open, so errors are shown as they come.
-  const [dialogs, setDialogs] = React.useState(0)
   const notDone = React.useRef('')
   const cover = React.useCallback((message: string) => {
     notDone.current = message
@@ -313,7 +324,8 @@ export function AuthProvider({ children, adapter: own, features, loginPath = '/s
           (now) => {
             if (over) return
             // There this user gave the password alone: the dialog goes on with the code.
-            if (stepFor(now) === 'code' && now.user?.id === owner.current) return store(now)
+            // Only where the code can be asked for: otherwise storing it would take the page away.
+            if (stepFor(now) === 'code' && now.user?.id === owner.current && knowsRef.current) return store(now)
             if (stepFor(now) !== 'done') return
             store(now)
             void qc.invalidateQueries({ predicate: (q) => q.queryKey[0] !== 'session' })
@@ -359,7 +371,8 @@ export function AuthProvider({ children, adapter: own, features, loginPath = '/s
     await qc.invalidateQueries({ queryKey: ['session'] })
   }, [adapter, qc, navigate, loginPath, reauth, client])
 
-  const page = React.useMemo(() => ({ held, half, show, cover }), [held, half, show, cover])
+  const page = React.useMemo(() => ({ held, half, show, cover, steps: () => () => {} }), [held, half, show, cover])
+  const inDialog = React.useMemo(() => ({ ...page, steps }), [page, steps])
 
   const { refetch } = session
   const status: AuthStatus = !me ? (session.isError ? 'error' : 'loading') : signedIn ? 'signed-in' : me.authenticated ? 'second-factor' : 'signed-out'
@@ -397,7 +410,7 @@ export function AuthProvider({ children, adapter: own, features, loginPath = '/s
             <ServerTimeZone timeZone={info.data?.timezone}>
               {children}
               {reauthDialog}
-              {expiredDialog}
+              <PageSessionContext.Provider value={inDialog}>{expiredDialog}</PageSessionContext.Provider>
             </ServerTimeZone>
           </AppInfoProvider>
         </MutationGuardContext.Provider>
