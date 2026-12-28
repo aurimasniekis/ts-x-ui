@@ -61,7 +61,7 @@ below 1.0, a minor version can break things; such changes are marked.
   longer flash in the wrong place when they are dropped.
 - With reduced motion, the lines of a `LogViewer` are no longer drawn over each
   other or apart for a moment, and one that follows no longer stops just short
-  of the end.
+  of the end when a line arrives.
 - With reduced motion, the text and the line numbers of `CodeEditor`, and of the
   editors made of it, no longer come apart for a moment when it scrolls.
 

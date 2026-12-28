@@ -1,4 +1,4 @@
-import type { JSHandle, Page } from '@playwright/test'
+import type { JSHandle, Locator, Page } from '@playwright/test'
 import { expect, test } from './helpers'
 
 // Under reduced motion every element gets a transition of 1 ms, but body gets none:
@@ -60,6 +60,17 @@ test('a terminal fits its font again when the number of columns changes', async 
   await expect.poll(async () => (await width()) / 140, 'the width of a column').toBeLessThan(column)
 })
 
+/** The transitions of `top` and `height` that start in the element or in what is in it, from now on. A move that is animated is not in place when it is read. */
+const listenForMoves = (locator: Locator) =>
+  locator.evaluateHandle((el) => {
+    const moves: string[] = []
+    el.addEventListener('transitionrun', (e) => {
+      const name = (e as TransitionEvent).propertyName
+      if (name === 'top' || name === 'height') moves.push(name)
+    })
+    return moves
+  })
+
 /** Where the named items in `root` are: right after every change of their order, and in every animation frame, until it is stopped. */
 const recordItems = (page: Page, root: string, item: string) =>
   page.evaluate(
@@ -68,9 +79,9 @@ const recordItems = (page: Page, root: string, item: string) =>
       const seen: string[] = []
       let on = true
       const read = () => seen.push([...list.querySelectorAll(item!)].map((el) => `${el.textContent!.replace('Asked first', '').trim()} ${Math.round(el.getBoundingClientRect().top)}`).sort().join(', '))
-      // Read as soon as the new order is in the page, as code that measures would.
+      // Read as soon as a new order or position is in the page, as code that measures would.
       const changes = new MutationObserver(read)
-      changes.observe(list, { childList: true, subtree: true })
+      changes.observe(list, { childList: true, subtree: true, attributes: true, attributeFilter: ['style'] })
       const frame = () => {
         read()
         if (on) requestAnimationFrame(frame)
@@ -130,6 +141,33 @@ test('dropping a card elsewhere in its column of a board moves nothing', async (
   await expectNothingMoved(page)
 })
 
+test('dropping a card by mouse into another column moves nothing, and it lands before the card it is dropped on', async ({ page }) => {
+  await page.goto('/components/board')
+  const port = page.getByRole('region', { name: 'In port' })
+  const top = async (name: string) => (await port.locator('p').filter({ hasText: name }).boundingBox())?.y ?? Infinity
+  const [a, draco] = [(await page.getByText('Aurora', { exact: true }).first().boundingBox())!, (await port.locator('p').filter({ hasText: 'Draco' }).boundingBox())!]
+  await page.mouse.move(a.x + 5, a.y + 5)
+  await page.mouse.down()
+  await page.mouse.move(a.x + 40, a.y + 10, { steps: 4 })
+  await page.mouse.move(draco.x + 20, draco.y + 2, { steps: 10 })
+  await expect.poll(async () => (await top('Aurora')) < (await top('Draco')), 'Aurora is before Draco').toBe(true)
+  // The cards that slid aside on the way have settled; what is animated from here on is the drop.
+  await page.waitForTimeout(150)
+  const animated = await page.getByRole('region', { name: 'Ships' }).evaluateHandle((el) => {
+    const runs: string[] = []
+    el.addEventListener('transitionrun', (e) => {
+      if ((e as TransitionEvent).propertyName === 'transform') runs.push('transform')
+    })
+    return runs
+  })
+  await recordItems(page, '[aria-label="Ships"]', 'p')
+  await page.mouse.up()
+  await expect(port.locator('p').first()).toHaveText('Aurora')
+  await expect(page.getByText('Aurora: port')).toBeVisible()
+  await expectNothingMoved(page)
+  expect(await animated.jsonValue(), 'cards animated into place by the drop').toEqual([])
+})
+
 /** What `sample` says of each painted frame, from before `act` until `done` holds. Equal frames in a row are one entry. */
 async function painted(page: Page, sample: JSHandle<() => string>, act: () => Promise<unknown>, done: () => Promise<unknown>) {
   const frames = () => page.evaluate(() => new Promise<void>((next) => requestAnimationFrame(() => requestAnimationFrame(() => next()))))
@@ -166,6 +204,7 @@ async function painted(page: Page, sample: JSHandle<() => string>, act: () => Pr
 test('a log that follows stays at its end and is painted without gaps between its lines', async ({ page }) => {
   await page.goto('/screens/frame?show=log')
   const log = page.getByRole('log', { name: 'Long output' })
+  const moves = await listenForMoves(log)
   /** The last line, how far it ends from the end of the box, and the largest gap or overlap between lines. */
   const sample = await log.evaluateHandle((el) => () => {
     const rows = [...el.querySelectorAll<HTMLElement>('[data-index]')].sort((a, b) => Number(a.dataset.index) - Number(b.dataset.index))
@@ -196,12 +235,14 @@ test('a log that follows stays at its end and is painted without gaps between it
     const seen = await painted(page, sample, act, done)
     expect(seen.filter((s) => !s.endsWith('gap 0')), `${name}: frames with a gap or an overlap`).toEqual([])
   }
+  expect(await moves.jsonValue(), 'transitions of top or height').toEqual([])
 })
 
 test('the text and the line numbers of a code editor move together when it scrolls', async ({ page }) => {
   await page.goto('/screens/frame?show=code')
   const editor = page.locator('.cm-editor')
   await expect(editor.getByText('key1: value', { exact: true })).toBeVisible()
+  const moves = await listenForMoves(editor)
   /** How many of the lines in view have no number beside them, and of the numbers in view no line. */
   const sample = await editor.evaluateHandle((el) => () => {
     const box = el.getBoundingClientRect()
@@ -220,4 +261,5 @@ test('the text and the line numbers of a code editor move together when it scrol
     )
     expect(seen.filter((s) => s !== '0 lines without their number, 0 numbers without their line'), `scrolled to ${to}`).toEqual([])
   }
+  expect(await moves.jsonValue(), 'transitions of top or height').toEqual([])
 })
