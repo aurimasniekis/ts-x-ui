@@ -38,12 +38,14 @@ export default [
     title: 'DataTable',
     from: 'tables',
     description: 'Sorting, search, selection, paging, columns and row actions, on TanStack Table.',
-    controls: { density: variants(['normal', 'compact', 'comfortable']), selectable: bool(true), resizable: bool(), loading: bool() },
-    render: ({ density, selectable, resizable, loading }) => (
+    controls: { density: variants(['normal', 'compact', 'comfortable']), selectable: bool(true), resizable: bool(), loading: bool(), failed: bool() },
+    render: ({ density, selectable, resizable, loading, failed }) => (
       <DataTable
         label="Runs"
         columns={columns}
         rows={loading ? undefined : runs}
+        error={failed ? new Error('The server did not answer.') : undefined}
+        onRetry={() => {}}
         rowId={(r) => r.id}
         density={density}
         selectable={selectable}
