@@ -167,11 +167,11 @@ test.describe('with reduced motion', () => {
     await expect.poll(short).toBeLessThan(1)
     for (const width of [1280, 400, 900]) {
       await page.setViewportSize({ width, height: 800 })
+      await settled(page)
       await expect.poll(short, `at ${width}`).toBeLessThan(1)
     }
     await expect(state(page)).toHaveText('yes, 0 changes')
   })
-
 })
 
 test('hiding it and showing it again is no move', async ({ page }) => {
