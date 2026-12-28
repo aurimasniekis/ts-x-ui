@@ -80,6 +80,16 @@ An application whose server always revokes sets it on the provider too, so that 
 
 The three dialogs, and the switch "May sign in" of `UserDialog`, then say that the tokens are revoked. This changes only the texts: the server does the revoking.
 
+## Webhooks when access ends
+
+A server may turn off the webhooks that an account added when an administrator disables or deletes it. Enabling the account does not turn them on again. It says so with `stops_webhooks: true`, in the `features` of `GET /features` or on the provider. Unlike a module, a name that is missing counts as off.
+
+```tsx
+<AuthProvider features={{ stops_webhooks: true }}>…</AuthProvider>
+```
+
+An application whose server always does sets it on the provider, so that it also holds when `GET /features` fails. The questions for "Disable" and "Delete", and the switch "May sign in" of `UserDialog`, then say it. This changes only the texts: the server turns the webhooks off. What the webhook list shows of it is in [Integrations](integrations.md).
+
 ## A section of your own
 
 ```tsx

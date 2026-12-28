@@ -21,7 +21,7 @@ import { askAgain, leaveField } from '../core/refusal.js'
 import { useAlive, useFormRecord } from '../core/form-record.js'
 import { firstError, submitTo } from '../forms/index.js'
 import { useNavigation } from '../navigation/adapter.js'
-import { useCan, useFeature } from '../permissions/index.js'
+import { useCan, useFeature, usePermissions } from '../permissions/index.js'
 import { SectionedPage, type PageProps } from '../settings/page.js'
 import { DataTable, type Column, type RowAction } from '../tables/index.js'
 import { Timestamp } from '../components/time.js'
@@ -61,6 +61,36 @@ export const usersQuery = (client: BaseClient) => queryOptions({ queryKey: ['use
  * false.
  */
 const useKeptTokens = () => useFeature('keeps_api_tokens')
+
+/**
+ * Whether the server turns off the webhooks an account added when that account
+ * is disabled or deleted, which it says with the feature stops_webhooks: true.
+ * Unlike a module, a name that is missing counts as off: most servers do not.
+ */
+const useStopsWebhooks = () => usePermissions().access?.features?.stops_webhooks === true
+
+/** What the questions of UsersTable and the switch of UserDialog say of access that ends. */
+function accessTexts(keptTokens: boolean, stopsWebhooks: boolean) {
+  const webhooks = 'the webhooks they added are turned off'
+  const tokens = keptTokens ? 'They are signed out and their API tokens stop working until you enable the account again.' : 'They are signed out and their API tokens are revoked for good.'
+  return {
+    disable: !stopsWebhooks
+      ? keptTokens
+        ? tokens
+        : `${tokens} Enabling the account again does not bring the tokens back.`
+      : keptTokens
+        ? `${tokens} The webhooks they added are turned off, and enabling the account does not turn them on again.`
+        : `They are signed out, their API tokens are revoked for good and ${webhooks}. Enabling the account again brings back neither.`,
+    switch: !stopsWebhooks
+      ? keptTokens
+        ? undefined
+        : 'Turning this off revokes their API tokens for good.'
+      : keptTokens
+        ? 'Turning this off also turns off the webhooks they added. Enabling the account does not turn them on again.'
+        : 'Turning this off revokes their API tokens for good and turns off the webhooks they added. Enabling the account brings back neither.',
+    remove: `Their sessions and API tokens go with the account${stopsWebhooks ? `, and ${webhooks}` : ''}. The audit log keeps what they did.`,
+  }
+}
 
 /** useUserActions are the changes to users, with their announcements. */
 export function useUserActions() {
@@ -132,6 +162,7 @@ function OpenUserForm({ user: given, onClose, toInput = (i) => i, children, onSa
   const watch = useWatchSend()
   const u = user?.data
   const keptTokens = useKeptTokens()
+  const texts = accessTexts(keptTokens, useStopsWebhooks())
   const self = useSession()?.user?.id === u?.id && !!u
   const { roles, strongest, query } = useRoles()
   const { save } = useUserActions()
@@ -222,7 +253,7 @@ function OpenUserForm({ user: given, onClose, toInput = (i) => i, children, onSa
           )}
         </form.Field>
       )}
-      {u && !self && <form.Field name="enabled">{(f) => <SwitchRow label="May sign in" description={keptTokens || u.disabled ? undefined : 'Turning this off revokes their API tokens for good.'} checked={f.state.value} onCheckedChange={f.handleChange} />}</form.Field>}
+      {u && !self && <form.Field name="enabled">{(f) => <SwitchRow label="May sign in" description={u.disabled ? undefined : texts.switch} checked={f.state.value} onCheckedChange={f.handleChange} />}</form.Field>}
       {children}
       <DialogFooter className="mt-2">
         <Button onClick={onClose}>Cancel</Button>
@@ -261,6 +292,7 @@ export function UsersTable({ onEdit, columns: change, rowActions, auditPath = '/
   const me = useSession()?.user?.id
   const manage = useCan('users:manage')
   const keptTokens = useKeptTokens()
+  const texts = accessTexts(keptTokens, useStopsWebhooks())
   const mayAudit = useCan('audit:read')
   const audit = useFeature('audit') && mayAudit && auditPath !== false
   const { navigate } = useNavigation()
@@ -324,7 +356,7 @@ export function UsersTable({ onEdit, columns: change, rowActions, auditPath = '/
         onRetry={() => q.refetch()}
         empty={empty ?? <EmptyState icon={UsersIcon} title="No users" />}
       />
-      <ConfirmDialog open={asked?.kind === 'disable'} onOpenChange={close} title={`Disable ${name}?`} description={keptTokens ? 'They are signed out and their API tokens stop working until you enable the account again.' : 'They are signed out and their API tokens are revoked for good. Enabling the account again does not bring the tokens back.'} confirmLabel="Disable" onConfirm={() => actions.setDisabled.mutateAsync({ id: asked!.user.id, disabled: true })} />
+      <ConfirmDialog open={asked?.kind === 'disable'} onOpenChange={close} title={`Disable ${name}?`} description={texts.disable} confirmLabel="Disable" onConfirm={() => actions.setDisabled.mutateAsync({ id: asked!.user.id, disabled: true })} />
       <ConfirmDialog
         open={asked?.kind === 'two-factor'}
         onOpenChange={close}
@@ -334,7 +366,7 @@ export function UsersTable({ onEdit, columns: change, rowActions, auditPath = '/
         confirmLabel="Turn off"
         onConfirm={() => actions.resetTwoFactor.mutateAsync(asked!.user)}
       />
-      <ConfirmDialog open={asked?.kind === 'delete'} onOpenChange={close} tone="danger" title={`Delete ${name}?`} description="Their sessions and API tokens go with the account. The audit log keeps what they did." confirmLabel="Delete user" onConfirm={() => actions.remove.mutateAsync(asked!.user)} />
+      <ConfirmDialog open={asked?.kind === 'delete'} onOpenChange={close} tone="danger" title={`Delete ${name}?`} description={texts.remove} confirmLabel="Delete user" onConfirm={() => actions.remove.mutateAsync(asked!.user)} />
     </>
   )
 }

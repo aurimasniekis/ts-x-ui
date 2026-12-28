@@ -17,6 +17,10 @@ export interface Webhook {
   /** How the latest delivery ended: ok, failing, or empty when there was none. */
   last_status: string
   last_delivery_at?: string
+  /** Who added it; null: unknown. A server that does not keep this leaves it out. */
+  created_by?: { id: string; name: string } | null
+  /** Why the server turned it off: account_disabled or account_deleted, for the account that added it. */
+  disabled_reason?: string
   created_at: string
   updated_at: string
 }

@@ -37,6 +37,22 @@ export function WebhookStatus({ webhook: w }: { webhook: Pick<Webhook, 'enabled'
   return w.last_status === 'failing' ? <Badge tone="danger">Failing</Badge> : <Badge tone="success">{w.last_status === 'ok' ? 'Delivering' : 'Enabled'}</Badge>
 }
 
+const OFF_REASONS: Record<string, string> = {
+  account_disabled: 'Off: the account that added it was disabled',
+  account_deleted: 'Off: the account that added it was deleted',
+}
+
+/** Lines of their own and not a column: they are read on a phone too, so they wrap. */
+function WebhookOrigin({ webhook: w }: { webhook: Webhook }) {
+  const reason = !w.enabled && w.disabled_reason && Object.hasOwn(OFF_REASONS, w.disabled_reason) ? OFF_REASONS[w.disabled_reason] : undefined
+  return (
+    <>
+      {w.created_by !== undefined && <span className="block text-micro font-normal break-words text-muted">Added by {w.created_by ? w.created_by.name : 'an unknown account'}</span>}
+      {reason && <span className="block text-micro font-normal break-words text-secondary">{reason}</span>}
+    </>
+  )
+}
+
 const DELIVERY: Record<string, { label: string; tone: 'neutral' | 'success' | 'warning' | 'danger' }> = {
   pending: { label: 'Pending', tone: 'neutral' },
   succeeded: { label: 'Delivered', tone: 'success' },
@@ -224,6 +240,7 @@ export function WebhookList({ columns: change, rowActions, renderDialog = (o) =>
             {latest.loading === w.id && <Spinner size={14} />}
           </span>
           <span className="block truncate font-mono text-micro font-normal text-muted">{w.url}</span>
+          <WebhookOrigin webhook={w} />
         </div>
       ),
     },

@@ -480,9 +480,45 @@ describe('the other pages', () => {
     else expect(may).not.toHaveAccessibleDescription()
   })
 
+  const told = 'They are signed out and their API tokens stop working until you enable the account again.'
+  const revokedTold = 'They are signed out and their API tokens are revoked for good. Enabling the account again does not bring the tokens back.'
+  const gone = 'Their sessions and API tokens go with the account. The audit log keeps what they did.'
+  const goneStops = 'Their sessions and API tokens go with the account, and the webhooks they added are turned off. The audit log keeps what they did.'
+  it.each([
+    ['nobody says so', {}, undefined, told, undefined, gone],
+    ['the server says it does not', { stops_webhooks: false }, undefined, told, undefined, gone],
+    ['the server says so', { stops_webhooks: true }, undefined, `${told} The webhooks they added are turned off, and enabling the account does not turn them on again.`, 'Turning this off also turns off the webhooks they added. Enabling the account does not turn them on again.', goneStops],
+    ['the application says so', {}, { stops_webhooks: true }, `${told} The webhooks they added are turned off, and enabling the account does not turn them on again.`, 'Turning this off also turns off the webhooks they added. Enabling the account does not turn them on again.', goneStops],
+    ['the application says it does not', { stops_webhooks: true }, { stops_webhooks: false }, told, undefined, gone],
+    ['API tokens are revoked too', { stops_webhooks: true, keeps_api_tokens: false }, undefined, 'They are signed out, their API tokens are revoked for good and the webhooks they added are turned off. Enabling the account again brings back neither.', 'Turning this off revokes their API tokens for good and turns off the webhooks they added. Enabling the account brings back neither.', goneStops],
+    ['only API tokens are revoked', { keeps_api_tokens: false }, undefined, revokedTold, 'Turning this off revokes their API tokens for good.', gone],
+  ])('says what happens to webhooks when access ends, when %s', async (_, server, features, disabled, maySignIn, deleted) => {
+    const { user } = setup(<AuthProvider features={features}><UsersPage /></AuthProvider>, { 'GET /features': () => [200, { name: 'S', version: '1', features: server }], 'GET /auth/me': () => [200, { authenticated: true, limited: false, user: { id: 'u1', username: 'ada', name: 'Ada' }, roles: ['admin'], permissions: everything.grants, two_factor_enabled: false, has_password: true, csrf_token: 'c', providers: [] }], 'GET /users': () => [200, { items: [bob] }], 'GET /users/u2': () => [200, bob, '"3"'] })
+    const open = async (action: string) => {
+      await user.click(await screen.findByRole('button', { name: 'Actions for Bob' }))
+      await user.click(await screen.findByRole('menuitem', { name: action }))
+    }
+    await screen.findByRole('button', { name: 'Bob' })
+
+    await open('Disable')
+    const disable = await screen.findByRole('alertdialog')
+    await waitFor(() => expect(disable).toHaveAccessibleDescription(disabled))
+    await user.click(within(disable).getByRole('button', { name: 'Cancel' }))
+
+    await open('Delete')
+    const remove = await screen.findByRole('alertdialog')
+    expect(remove).toHaveAccessibleDescription(deleted)
+    await user.click(within(remove).getByRole('button', { name: 'Cancel' }))
+
+    await open('Change')
+    const may = within(await screen.findByRole('dialog')).getByRole('switch', { name: 'May sign in' })
+    if (maySignIn) expect(may).toHaveAccessibleDescription(maySignIn)
+    else expect(may).not.toHaveAccessibleDescription()
+  })
+
   it('says nothing beside "May sign in" of an account that is already disabled', async () => {
     const off = { ...bob, disabled: true }
-    const { user } = setup(<AuthProvider><UsersPage /></AuthProvider>, { 'GET /features': () => [200, { name: 'S', version: '1', features: { keeps_api_tokens: false } }], 'GET /auth/me': () => [200, { authenticated: true, limited: false, user: { id: 'u1', username: 'ada', name: 'Ada' }, roles: ['admin'], permissions: everything.grants, two_factor_enabled: false, has_password: true, csrf_token: 'c', providers: [] }], 'GET /users': () => [200, { items: [off] }], 'GET /users/u2': () => [200, off, '"3"'] })
+    const { user } = setup(<AuthProvider><UsersPage /></AuthProvider>, { 'GET /features': () => [200, { name: 'S', version: '1', features: { keeps_api_tokens: false, stops_webhooks: true } }], 'GET /auth/me': () => [200, { authenticated: true, limited: false, user: { id: 'u1', username: 'ada', name: 'Ada' }, roles: ['admin'], permissions: everything.grants, two_factor_enabled: false, has_password: true, csrf_token: 'c', providers: [] }], 'GET /users': () => [200, { items: [off] }], 'GET /users/u2': () => [200, off, '"3"'] })
     await user.click(await screen.findByRole('button', { name: 'Actions for Bob' }))
     await user.click(await screen.findByRole('menuitem', { name: 'Change' }))
     const change = await screen.findByRole('dialog')
@@ -602,6 +638,30 @@ describe('the other pages', () => {
     await user.click(await screen.findByRole('button', { name: /actions.*chat|chat.*actions/i }))
     await user.click(await screen.findByRole('menuitem', { name: /send test/i }))
     expect(await screen.findByText(message)).toBeInTheDocument()
+  })
+
+  const listed = { id: 'w1', name: 'Chat', url: 'https://x.example/hook', enabled: false, event_types: [], secret_hint: 'abcd', timeout_seconds: 10, max_attempts: 8, last_status: '', created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z' }
+  const by = { id: 'u2', name: 'Bob' }
+  const disabledBy = 'Off: the account that added it was disabled'
+  it.each([
+    ['the server sends nothing of it', {}, undefined, undefined],
+    ['somebody added it', { created_by: by, enabled: true }, 'Added by Bob', undefined],
+    ['nobody knows who added it', { created_by: null }, 'Added by an unknown account', undefined],
+    ['the account was disabled', { created_by: by, disabled_reason: 'account_disabled' }, 'Added by Bob', disabledBy],
+    ['the account was deleted', { disabled_reason: 'account_deleted' }, undefined, 'Off: the account that added it was deleted'],
+    ['it was turned on again', { disabled_reason: 'account_disabled', enabled: true }, undefined, undefined],
+    ['the reason is another', { disabled_reason: 'too_many_failures' }, undefined, undefined],
+    ['the reason is the name of a property', { disabled_reason: 'constructor' }, undefined, undefined],
+  ])('says who added a webhook and why it is off, when %s', async (_, more, added, reason) => {
+    setup(<WebhooksPage header="Starter" />, {
+      'GET /webhooks': () => [200, { items: [{ ...listed, ...more }] }],
+      'GET /webhook-deliveries': () => [200, { items: [] }],
+      'GET /event-types': () => [200, { items: [] }],
+      'GET /settings/webhooks': () => [200, { allow_http: false, allowed_networks: [] }, '"1"'],
+    })
+    const cell = await screen.findByRole('rowheader', { name: /Chat/ })
+    const lines = within(cell).queryAllByText(/^(Added by|Off:)/).map((e) => e.textContent)
+    expect(lines).toEqual([added, reason].filter(Boolean))
   })
 
   it('matches event patterns as the server does', () => {
