@@ -1,10 +1,10 @@
 import * as React from 'react'
-import { useQueryClient } from '@tanstack/react-query'
 import { errorMessage } from '../api/client.js'
 import { Button } from '../components/button.js'
 import { Dialog, DialogContent, DialogFooter } from '../components/dialog.js'
 import { Field } from '../components/field.js'
 import { Input } from '../components/input.js'
+import { lastPlace, returnFocusWhenEnabled, type Place } from '../core/return-focus.js'
 import { useStore } from '../core/store.js'
 import { secondFactorProof } from './adapter.js'
 import { PageSessionContext } from './page.js'
@@ -100,9 +100,20 @@ export function SessionExpiredDialog({ title = 'Your session has ended', descrip
   const name = displayName(me)
   const { cover } = React.useContext(PageSessionContext)
   React.useEffect(() => cover(notDone), [cover, notDone])
+  // Where the page had the focus. Signing in gives it back there.
+  const place = React.useRef<Place>(undefined)
+  React.useEffect(() => (expired ? undefined : lastPlace('[data-txu-session]', (p) => (place.current = p))), [expired])
+  const giveBack = (e: Event) => {
+    const to = place.current
+    if (!to?.element.isConnected) return
+    const at = document.activeElement
+    if (at && at !== document.body && !(e.target as Element).contains(at)) return
+    e.preventDefault()
+    returnFocusWhenEnabled(to)
+  }
   return (
     <Dialog open={expired}>
-      <DialogContent title={title} description={description ?? `Sign in again${name ? ` as ${name}` : ''} to go on where you were.`} size="sm" dismissible={false}>
+      <DialogContent title={title} description={description ?? `Sign in again${name ? ` as ${name}` : ''} to go on where you were.`} size="sm" dismissible={false} data-txu-session="" onCloseAutoFocus={giveBack}>
         {expired && <ExpiredForm onLeave={() => void signOut()} />}
       </DialogContent>
     </Dialog>
@@ -110,10 +121,9 @@ export function SessionExpiredDialog({ title = 'Your session has ended', descrip
 }
 
 function ExpiredForm({ onLeave }: { onLeave: () => void }) {
-  const qc = useQueryClient()
-  const form = useLoginForm({ next: here(), fresh: true, onDone: () => void qc.invalidateQueries({ predicate: (q) => q.queryKey[0] !== 'session' }) })
   // The password may have been given elsewhere, such as in another tab.
-  const { half } = React.useContext(PageSessionContext)
+  const { half, readAgain } = React.useContext(PageSessionContext)
+  const form = useLoginForm({ next: here(), fresh: true, onDone: readAgain })
   const askCode = React.useEffectEvent(() => form.step === 'password' && form.show('code'))
   React.useEffect(() => {
     if (half) askCode()
@@ -121,7 +131,7 @@ function ExpiredForm({ onLeave }: { onLeave: () => void }) {
   return (
     <div className="flex flex-col gap-3">
       <LoginForm form={form} />
-      <Button variant="ghost" size="sm" className="self-center" onClick={onLeave}>
+      <Button variant="ghost" size="sm" className="self-center pointer-coarse:h-11" onClick={onLeave}>
         Sign out instead
       </Button>
     </div>

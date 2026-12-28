@@ -4,7 +4,9 @@ import { createFileRoute } from '@tanstack/react-router'
 import { mock, mockClient } from '../mock'
 
 const signedOut = { authenticated: false, limited: false, user: null, roles: [], permissions: [], two_factor_enabled: false, has_password: true, csrf_token: 'x', providers: [{ id: 'company', label: 'Company account' }] }
-mock('GET /auth/me', () => signedOut)
+// With ?2fa the password was given, and the second factor is asked for.
+const second = { ...signedOut, authenticated: true, limited: true, user: { id: 'u1', username: 'ada', name: 'Ada' }, providers: [] }
+mock('GET /auth/me', () => (new URLSearchParams(window.location.search).has('2fa') ? second : signedOut))
 mock('GET /setup', () => ({ required: false }))
 mock('GET /features', () => ({ features: {} }))
 const adapter = goxAuth(mockClient)

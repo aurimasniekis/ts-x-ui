@@ -20,8 +20,12 @@ export interface Reauth {
   cancel: (reason?: Error) => void
 }
 
-/** createReauth makes the guard of a provider. `kindOf` says why a request was refused. */
-export function createReauth(kindOf: (error: unknown) => ReauthKind | undefined): Reauth {
+/**
+ * createReauth makes the guard of a provider. `kindOf` says why a request was
+ * refused. `early` is asked as a request is sent: true means that the sign-in is
+ * not complete, so its refusal asks nothing, however late the answer comes.
+ */
+export function createReauth(kindOf: (error: unknown) => ReauthKind | undefined, early: () => boolean = () => false): Reauth {
   const store = new Store<ReauthRequest | null>(null)
   let turn = 0
   let why: Error | undefined
@@ -48,10 +52,11 @@ export function createReauth(kindOf: (error: unknown) => ReauthKind | undefined)
     guard: async (run) => {
       const mine = turn
       for (let asked = 0; ; asked++) {
+        const unfinished = early()
         try {
           return await run()
         } catch (e) {
-          const kind = kindOf(e)
+          const kind = unfinished ? undefined : kindOf(e)
           // Asked again after the answer: it may have been cancelled meanwhile.
           if (!kind || asked === 2) throw e
           if (mine === turn && (await ask(kind)) && mine === turn) continue

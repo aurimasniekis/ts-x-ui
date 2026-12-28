@@ -27,9 +27,23 @@ below 1.0, a minor version can break things; such changes are marked.
   has given only the password in another tab. Another account still gets a new
   page. A dialog of your own given as `expiredDialog` keeps the page and asks
   for the code when a `LoginForm` is inside it; any other leaves for the
-  sign-in page, as before. It does not go on to the code by itself when the
-  password was given in another tab: it stays at the password step, as before.
-  Single sign-on from the dialog still leaves the page.
+  sign-in page, as before. With
+  `useLoginForm({ fresh: true })` it does not go on to the code by itself when
+  the password was given in another tab: it stays at the password step, as
+  before. Single sign-on from the dialog still leaves the page.
+- A change that was sent while the second factor was pending, and answered
+  after it was accepted, asked for a code a second time.
+- After signing in again with a second factor, or after the session was found to
+  have ended, each list on screen was requested twice.
+- After signing in in the "Your session has ended" dialog the focus was on the
+  page body when a button that was busy had it before. It returns there.
+- A click beside a dialog that stays open (`dismissible={false}`) no longer
+  takes the focus out of it.
+- "Start over", "Use a recovery code" and "Sign out instead" are 44 px high on
+  touch screens.
+- A `useLoginForm` without `fresh` that appears over a held page when only the
+  second factor is owed starts at the code. Before, it asked for the password
+  again.
 - The "Your session has ended" dialog could come back right after signing in,
   with live updates off behind it, when an earlier question who is signed in was
   answered late.

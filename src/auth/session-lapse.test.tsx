@@ -33,6 +33,8 @@ function server() {
     /** Answers to changes of a signed-in user, first one first. */
     answers: [] as Answer[],
     changes: [] as string[],
+    /** Holds the answer to this request back; it was decided when the request arrived. */
+    slow: undefined as { to: string; until: Promise<void> } | undefined,
     end: () => void (s.user = undefined),
     answer(method: string, path: string, body?: string): Answer {
       const me = () => ({ authenticated: !!s.user, limited: s.limited, user: s.user ? { id: s.user, username: s.user, name: s.user } : null, roles: [], permissions: [{ object: '*', action: '*' }], two_factor_enabled: false, has_password: true, csrf_token: s.user ? `t-${s.user}` : 'visitor', providers: [] })
@@ -72,7 +74,9 @@ function setup(ui: React.ReactNode, o: Pick<AuthProviderProps, 'expiredDialog'> 
   const s = server()
   const client = createClient({
     fetch: async (input, init) => {
-      const [status, body] = s.answer(init?.method ?? 'GET', String(input).replace('/api/v1', ''), init?.body as string | undefined)
+      const path = String(input).replace('/api/v1', '')
+      const [status, body] = s.answer(init?.method ?? 'GET', path, init?.body as string | undefined)
+      if (s.slow?.to === `${init?.method ?? 'GET'} ${path}`) await s.slow.until
       return new Response(body === undefined ? null : JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', ETag: '"1"' } })
     },
   })
@@ -870,5 +874,133 @@ describe('signing in again with a second factor', () => {
     expect(screen.getByRole('dialog', dialogName)).toBeInTheDocument()
     expect(title()).toHaveValue('Groceries')
     expect(t.navigate).not.toHaveBeenCalled()
+  })
+})
+
+describe('around the session dialog', () => {
+  const sleep = () => act(() => new Promise((r) => setTimeout(r, 50)))
+  const gone = () => waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+
+  /** A list on screen, and how often it was asked for. */
+  function List() {
+    const client = useClient()
+    useQuery({ queryKey: ['list'], queryFn: () => client.request('/list') })
+    return <NoteForm />
+  }
+  async function ended(ui: React.ReactNode = <List />, o?: Parameters<typeof setup>[1]) {
+    const t = setup(ui, o)
+    const asked = vi.spyOn(t.s, 'answer')
+    const lists = () => asked.mock.calls.filter((c) => c[1] === '/list').length
+    await t.user.type(await screen.findByLabelText('Title'), 'Groceries')
+    t.s.end()
+    await t.user.click(screen.getByRole('button', { name: 'Save' }))
+    await t.dialog()
+    return { ...t, lists }
+  }
+
+  it('asks nothing for a change that was sent at the code and answered after it', async () => {
+    let send = () => {}
+    function Automatic() {
+      const client = useClient()
+      const save = useAppMutation({ mutationFn: () => client.request('/notes', { method: 'PUT' }) })
+      send = () => save.mutate()
+      return <NoteForm />
+    }
+    const t = await ended(<Automatic />)
+    await t.password()
+    await screen.findByLabelText('Authentication code')
+    let answer = () => {}
+    t.s.slow = { to: 'PUT /notes', until: new Promise<void>((r) => (answer = r)) }
+    await act(async () => send())
+    await waitFor(() => expect(t.s.changes).toContain('PUT /notes'))
+    await t.user.keyboard('123456{Enter}')
+    await gone()
+    await act(async () => answer())
+    await waitFor(() => expect(t.toasts()).toContain('the second factor is pending'))
+    expect(screen.queryByRole('dialog', { name: 'Confirm it is you' })).not.toBeInTheDocument()
+  })
+
+  it.each(['with the password', 'with a code', 'in another tab', 'after a refetch found nobody'])('asks for a list once after signing in %s', async (how) => {
+    const t = how === 'after a refetch found nobody' ? await (async () => {
+      const t = await ended()
+      await act(() => t.qc.refetchQueries({ queryKey: ['session'] }))
+      return t
+    })() : await ended()
+    await sleep()
+    const before = t.lists()
+    if (how === 'with a code') {
+      await t.password()
+      await t.user.type(await screen.findByLabelText('Authentication code'), '123456{Enter}')
+    } else if (how === 'in another tab') {
+      t.s.user = 'ada'
+      window.dispatchEvent(new Event('focus'))
+    } else await t.signIn()
+    await gone()
+    await sleep()
+    expect(t.lists() - before).toBe(1)
+  })
+
+  /** A dialog of the application's own that puts in a form of its own for every step. */
+  function NewFormPerStep() {
+    const [at, setAt] = React.useState('password')
+    const Part = () => {
+      const form = useLoginForm()
+      React.useEffect(() => setAt(form.step), [form.step])
+      return <LoginForm form={form} />
+    }
+    const Stable = React.useRef(Part).current
+    return useAuth().expired ? (
+      <div role="dialog" aria-label="Your session has ended">
+        <Stable key={at} />
+      </div>
+    ) : null
+  }
+
+  it('starts a new useLoginForm at the code when only that is owed', async () => {
+    const t = await ended(<List />, { expiredDialog: <NewFormPerStep /> })
+    t.s.next = 'ada'
+    t.s.twoFactor = true
+    // By the element: the dialog's form is replaced as it goes.
+    await t.user.type(screen.getByLabelText('Username'), 'ada')
+    await t.user.type(screen.getByLabelText('Password'), 'pw{Enter}')
+    await sleep()
+    expect(screen.queryByLabelText('Password')).not.toBeInTheDocument()
+    await t.user.type(screen.getByLabelText('Authentication code'), '123456{Enter}')
+    await gone()
+  })
+
+  it.each(['with the password', 'with a code'])('gives the focus back to the button that was busy, after signing in %s', async (how) => {
+    const t = await ended()
+    if (how === 'with a code') {
+      await t.password()
+      await t.user.type(await screen.findByLabelText('Authentication code'), '123456{Enter}')
+    } else await t.signIn()
+    await gone()
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save' })).toHaveFocus())
+  })
+
+  it('goes on to the code in a dialog of its own without fresh, after the password in another tab', async () => {
+    function NotFresh() {
+      return <LoginForm form={useLoginForm()} />
+    }
+    function Own() {
+      return useAuth().expired ? (
+        <div role="dialog" aria-label="Your session has ended">
+          <NotFresh />
+        </div>
+      ) : null
+    }
+    const t = await ended(<List />, { expiredDialog: <Own /> })
+    Object.assign(t.s, { user: 'ada', limited: true, twoFactor: true })
+    window.dispatchEvent(new Event('focus'))
+    expect(await screen.findByLabelText('Authentication code')).toBeInTheDocument()
+  })
+
+  it('keeps the focus in the dialog on a click beside it', async () => {
+    const t = await ended()
+    const user = screen.getByLabelText('Username')
+    expect(user).toHaveFocus()
+    await t.user.click(document.querySelector<HTMLElement>('[data-part=overlay]')!)
+    expect(user).toHaveFocus()
   })
 })
