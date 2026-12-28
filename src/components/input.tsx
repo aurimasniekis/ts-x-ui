@@ -4,6 +4,7 @@ import { cn } from '../core/cn.js'
 import { composeRefs } from '../core/compose.js'
 import { useComponentProps, useThemeClasses } from '../theme/parts.js'
 import { IconButton } from './button.js'
+import { useIncomplete } from './incomplete-field.js'
 
 /** The look every field shares. */
 export const inputClass = cn(
@@ -30,13 +31,21 @@ export interface InputProps extends Omit<React.ComponentProps<'input'>, 'size' |
 export function Input(given: InputProps) {
   const { className, inputSize = 'md', leading, trailing, ...props } = useComponentProps('Input', given)
   const themed = useThemeClasses('Input', { size: inputSize })
-  if (!leading && !trailing) return <input className={cn(inputClass, inputSizes[inputSize], themed, className)} {...props} />
+  const incomplete = useIncomplete(props)
+  // The message follows the control in a fragment, so the control stays the same element when it appears.
   return (
-    <span className={cn('relative flex w-full items-center', className)}>
-      {leading && <span className="pointer-events-none absolute left-2.5 flex items-center text-[13px] text-muted [&_svg]:size-4">{leading}</span>}
-      <input className={cn(inputClass, inputSizes[inputSize], leading && 'pl-8.5', trailing && 'pr-10', themed)} {...props} />
-      {trailing && <span className="absolute right-1.5 flex items-center gap-1 text-[13px] text-muted">{trailing}</span>}
-    </span>
+    <>
+      {!leading && !trailing ? (
+        <input className={cn(inputClass, inputSizes[inputSize], themed, className)} {...props} {...incomplete.props} />
+      ) : (
+        <span className={cn('relative flex w-full items-center', className)}>
+          {leading && <span className="pointer-events-none absolute left-2.5 flex items-center text-[13px] text-muted [&_svg]:size-4">{leading}</span>}
+          <input className={cn(inputClass, inputSizes[inputSize], leading && 'pl-8.5', trailing && 'pr-10', themed)} {...props} {...incomplete.props} />
+          {trailing && <span className="absolute right-1.5 flex items-center gap-1 text-[13px] text-muted">{trailing}</span>}
+        </span>
+      )}
+      {incomplete.message}
+    </>
   )
 }
 
@@ -100,6 +109,8 @@ export function NumberInput({ value, onValueChange, integer, unit, step, ...prop
       type="text"
       inputMode={integer ? 'numeric' : 'decimal'}
       data-step={step}
+      // A sign or a point alone is no number yet.
+      data-incomplete={text !== '' && !Number.isFinite(Number(text)) ? 'Complete the number, or clear it' : undefined}
       value={text}
       trailing={unit ? <span className="pr-1.5">{unit}</span> : props.trailing}
       onChange={(e) => {

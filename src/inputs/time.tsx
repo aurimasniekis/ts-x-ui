@@ -8,6 +8,7 @@ import { addDays, instantOf, zoned } from '../core/zoned.js'
 import { composeRefs } from '../core/compose.js'
 import { Button, IconButton } from '../components/button.js'
 import { RadioGroup } from '../components/choice.js'
+import { ProblemContext, useProblems } from '../components/incomplete-field.js'
 import { Input, NumberInput, type InputProps } from '../components/input.js'
 import { useTimeZone } from '../components/time-zone.js'
 import { Combobox, matchesQuery, type ComboboxOption, type ComboboxProps } from './combobox.js'
@@ -72,6 +73,8 @@ export function DurationInput({ value, onValueChange, min, max, onBlur, ...props
       value={text}
       spellCheck={false}
       autoComplete="off"
+      // Sent without a value it would take away what was stored. A stored value outside min or max can be sent as it is.
+      data-incomplete={value === undefined ? now.error : undefined}
       title={now.error}
       aria-invalid={now.error ? true : props['aria-invalid']}
       onChange={(e) => {
@@ -437,6 +440,10 @@ export function DateRangeInput({ value, onValueChange, presets = [], timeZone, f
   const zone = useTimeZone(timeZone)
   const set = (patch: DateRange) => onValueChange({ ...value, ...patch })
   const wrong = !!value.from && !!value.to && value.from > value.to
+  // Inside a Field it shows what is unfinished about a day; else the range does, below both.
+  const around = React.useContext(ProblemContext)
+  const errorId = React.useId()
+  const { problem, problems } = useProblems(errorId)
   // A required range keeps both its days.
   const emptying = clearable && !aria.required
   // With the clear button a day needs more room.
@@ -444,16 +451,23 @@ export function DateRangeInput({ value, onValueChange, presets = [], timeZone, f
   // An empty date without the browser's look can have no width of its own, so it gets one: that of a filled one.
   return (
     <div role="group" {...aria} aria-invalid={undefined} className={cn('flex flex-wrap items-center gap-2', className)}>
-      <DateInput id={id} aria-label={fromLabel} disabled={disabled} className={day} clearable={emptying} clearLabel={clearFromLabel} max={value.to} aria-invalid={wrong || aria['aria-invalid']} value={value.from} onValueChange={(from) => set({ from })} />
-      <span aria-hidden="true" className="text-muted">
-        –
-      </span>
-      <DateInput aria-label={toLabel} disabled={disabled} className={day} clearable={emptying} clearLabel={clearToLabel} min={value.from} aria-invalid={wrong || aria['aria-invalid']} value={value.to} onValueChange={(to) => set({ to })} />
+      <ProblemContext value={around ?? problems}>
+        <DateInput id={id} aria-label={fromLabel} disabled={disabled} className={day} clearable={emptying} clearLabel={clearFromLabel} max={value.to} aria-invalid={wrong || aria['aria-invalid']} value={value.from} onValueChange={(from) => set({ from })} />
+        <span aria-hidden="true" className="text-muted">
+          –
+        </span>
+        <DateInput aria-label={toLabel} disabled={disabled} className={day} clearable={emptying} clearLabel={clearToLabel} min={value.from} aria-invalid={wrong || aria['aria-invalid']} value={value.to} onValueChange={(to) => set({ to })} />
+      </ProblemContext>
       {presets.map((p) => (
         <Button key={p.label} size="sm" variant="ghost" disabled={disabled} onClick={() => onValueChange(p.range(zone))}>
           {p.label}
         </Button>
       ))}
+      {problem && (
+        <p id={errorId} role="alert" className="basis-full text-meta font-normal text-danger-fg">
+          {problem}
+        </p>
+      )}
     </div>
   )
 }

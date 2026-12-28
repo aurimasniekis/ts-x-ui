@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogFooter } from '../components/dialog.js'
 import { Notice } from '../components/feedback.js'
 import { Field } from '../components/field.js'
 import { NumberInput } from '../components/input.js'
+import { holdIncomplete } from '../core/incomplete.js'
 import { formatBytes, formatCount } from '../core/format.js'
 import type { StorageCategory } from './queries.js'
 
@@ -65,6 +66,7 @@ function OpenCleanupDialog({ category, onClose, defaultDays = 90, title, descrip
           className="flex flex-col gap-(--space-form)"
           onSubmit={(e) => {
             e.preventDefault()
+            if (holdIncomplete(e.currentTarget)) return
             if (bad || run.isPending || preview.isPending) return
             if (!found) return preview.mutate(days)
             if (found.count > 0 && confirmed)

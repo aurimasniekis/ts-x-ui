@@ -2,6 +2,7 @@ import * as React from 'react'
 import { Label as L } from 'radix-ui'
 import { cn } from '../core/cn.js'
 import { splitParts, useComponentProps, useParts, type Customizable } from '../theme/parts.js'
+import { ProblemContext, useProblems } from './incomplete-field.js'
 
 export function Label({ className, ...props }: React.ComponentProps<typeof L.Root>) {
   return <L.Root className={cn('text-meta text-secondary', className)} {...props} />
@@ -34,9 +35,12 @@ export interface FieldProps extends Customizable<FieldPart, { invalid: boolean }
 
 /** Field ties label, hint and error to its control. */
 export function Field(given: FieldProps) {
-  const [custom, { label, error, hint, required, aside, orientation = 'vertical', children }] = splitParts(useComponentProps('Field', given))
-  const part = useParts<FieldPart, { invalid: boolean }>('Field', custom, { invalid: !!error }, { orientation })
+  const [custom, { label, error: other, hint, required, aside, orientation = 'vertical', children }] = splitParts(useComponentProps('Field', given))
   const id = React.useId()
+  // What is unfinished in the control is newer than any other error.
+  const { problem, problems } = useProblems(`${id}-err`)
+  const error = problem ?? other
+  const part = useParts<FieldPart, { invalid: boolean }>('Field', custom, { invalid: !!error }, { orientation })
   const describedBy = error ? `${id}-err` : hint ? `${id}-hint` : undefined
   const control: FieldControlProps = { id, 'aria-invalid': error ? true : undefined, 'aria-describedby': describedBy, required }
   const horizontal = orientation === 'horizontal'
@@ -54,10 +58,14 @@ export function Field(given: FieldProps) {
   const below = (
     <>
       {hint && !error && part('hint', 'p', { id: `${id}-hint`, className: 'text-meta font-normal break-words text-muted' }, hint)}
-      {error && part('error', 'p', { id: `${id}-err`, className: 'text-meta font-normal break-words text-danger-fg' }, error)}
+      {error && part('error', 'p', { id: `${id}-err`, role: problem ? 'alert' : undefined, className: 'text-meta font-normal break-words text-danger-fg' }, error)}
     </>
   )
-  const body = typeof children === 'function' ? children(control) : React.cloneElement(children, control)
+  const body = (
+    <ProblemContext key="control" value={problems}>
+      {typeof children === 'function' ? children(control) : React.cloneElement(children, control)}
+    </ProblemContext>
+  )
   if (horizontal)
     return part(
       'root',

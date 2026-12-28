@@ -17,6 +17,7 @@ import { Route as ComponentsIndexRouteImport } from './routes/components.index'
 import { Route as ComponentsIdRouteImport } from './routes/components.$id'
 import { Route as ScreensCalendarRouteImport } from './routes/screens.calendar'
 import { Route as ScreensFrameRouteImport } from './routes/screens.frame'
+import { Route as ScreensIncompleteRouteImport } from './routes/screens.incomplete'
 import { Route as ScreensLoginRouteImport } from './routes/screens.login'
 import { Route as ScreensNarrowRouteImport } from './routes/screens.narrow'
 import { Route as ScreensPulseRouteImport } from './routes/screens.pulse'
@@ -68,6 +69,11 @@ const ScreensCalendarRoute = ScreensCalendarRouteImport.update({
 const ScreensFrameRoute = ScreensFrameRouteImport.update({
   id: '/screens/frame',
   path: '/screens/frame',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ScreensIncompleteRoute = ScreensIncompleteRouteImport.update({
+  id: '/screens/incomplete',
+  path: '/screens/incomplete',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ScreensLoginRoute = ScreensLoginRouteImport.update({
@@ -139,6 +145,7 @@ export interface FileRoutesByFullPath {
   '/components/$id': typeof ComponentsIdRoute
   '/screens/calendar': typeof ScreensCalendarRoute
   '/screens/frame': typeof ScreensFrameRoute
+  '/screens/incomplete': typeof ScreensIncompleteRoute
   '/screens/login': typeof ScreensLoginRoute
   '/screens/narrow': typeof ScreensNarrowRoute
   '/screens/pulse': typeof ScreensPulseRoute
@@ -161,6 +168,7 @@ export interface FileRoutesByTo {
   '/components/$id': typeof ComponentsIdRoute
   '/screens/calendar': typeof ScreensCalendarRoute
   '/screens/frame': typeof ScreensFrameRoute
+  '/screens/incomplete': typeof ScreensIncompleteRoute
   '/screens/login': typeof ScreensLoginRoute
   '/screens/narrow': typeof ScreensNarrowRoute
   '/screens/pulse': typeof ScreensPulseRoute
@@ -184,6 +192,7 @@ export interface FileRoutesById {
   '/components/$id': typeof ComponentsIdRoute
   '/screens/calendar': typeof ScreensCalendarRoute
   '/screens/frame': typeof ScreensFrameRoute
+  '/screens/incomplete': typeof ScreensIncompleteRoute
   '/screens/login': typeof ScreensLoginRoute
   '/screens/narrow': typeof ScreensNarrowRoute
   '/screens/pulse': typeof ScreensPulseRoute
@@ -208,6 +217,7 @@ export interface FileRouteTypes {
     | '/components/$id'
     | '/screens/calendar'
     | '/screens/frame'
+    | '/screens/incomplete'
     | '/screens/login'
     | '/screens/narrow'
     | '/screens/pulse'
@@ -230,6 +240,7 @@ export interface FileRouteTypes {
     | '/components/$id'
     | '/screens/calendar'
     | '/screens/frame'
+    | '/screens/incomplete'
     | '/screens/login'
     | '/screens/narrow'
     | '/screens/pulse'
@@ -252,6 +263,7 @@ export interface FileRouteTypes {
     | '/components/$id'
     | '/screens/calendar'
     | '/screens/frame'
+    | '/screens/incomplete'
     | '/screens/login'
     | '/screens/narrow'
     | '/screens/pulse'
@@ -275,6 +287,7 @@ export interface RootRouteChildren {
   ComponentsIdRoute: typeof ComponentsIdRoute
   ScreensCalendarRoute: typeof ScreensCalendarRoute
   ScreensFrameRoute: typeof ScreensFrameRoute
+  ScreensIncompleteRoute: typeof ScreensIncompleteRoute
   ScreensLoginRoute: typeof ScreensLoginRoute
   ScreensNarrowRoute: typeof ScreensNarrowRoute
   ScreensPulseRoute: typeof ScreensPulseRoute
@@ -343,6 +356,13 @@ declare module '@tanstack/react-router' {
       path: '/screens/frame'
       fullPath: '/screens/frame'
       preLoaderRoute: typeof ScreensFrameRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/screens/incomplete': {
+      id: '/screens/incomplete'
+      path: '/screens/incomplete'
+      fullPath: '/screens/incomplete'
+      preLoaderRoute: typeof ScreensIncompleteRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/screens/login': {
@@ -456,6 +476,7 @@ const rootRouteChildren: RootRouteChildren = {
   ComponentsIdRoute: ComponentsIdRoute,
   ScreensCalendarRoute: ScreensCalendarRoute,
   ScreensFrameRoute: ScreensFrameRoute,
+  ScreensIncompleteRoute: ScreensIncompleteRoute,
   ScreensLoginRoute: ScreensLoginRoute,
   ScreensNarrowRoute: ScreensNarrowRoute,
   ScreensPulseRoute: ScreensPulseRoute,

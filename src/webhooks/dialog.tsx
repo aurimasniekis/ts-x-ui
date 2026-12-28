@@ -13,6 +13,7 @@ import { Dialog, DialogContent, DialogFooter } from '../components/dialog.js'
 import { Notice } from '../components/feedback.js'
 import { Field } from '../components/field.js'
 import { Input, NumberInput } from '../components/input.js'
+import { holdIncomplete } from '../core/incomplete.js'
 import { cn } from '../core/cn.js'
 import { useAlive } from '../core/form-record.js'
 import { firstError, submitTo } from '../forms/index.js'
@@ -155,6 +156,7 @@ function OpenWebhookDialog({ webhook: given, onClose, onCreated }: WebhookDialog
           className="flex flex-col gap-(--space-form)"
           onSubmit={(e) => {
             e.preventDefault()
+            if (holdIncomplete(e.currentTarget)) return
             void form.handleSubmit()
           }}
         >
