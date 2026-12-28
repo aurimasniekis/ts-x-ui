@@ -20,11 +20,15 @@ below 1.0, a minor version can break things; such changes are marked.
 
 ### Fixed
 
+- The field that takes the focus when a form is held back is now scrolled into
+  view with its label and message, also above a save bar or footer that sticks.
+  This holds for `holdIncomplete`, `FormRoot`, `SectionForm` and the dialogs of
+  the library. Before, the message under a field near the end of a dialog could
+  stay out of view.
 - Turning a phone and back, with another `hourWidth` for each way, moved a
   `TimelineView` that does not follow.
 - A hidden `TimelineView` whose `range` changed came back at the start of the
   range.
-
 - `DataTable` said nothing when a reload failed while it showed rows. It now
   keeps them and shows a notice above them, with a retry button when there is
   `onRetry`. **An application that already passes `error` gets this notice
