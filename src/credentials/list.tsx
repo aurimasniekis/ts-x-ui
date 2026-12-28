@@ -38,22 +38,24 @@ export interface CredentialListProps extends Partial<SettingsSectionProps> {
   empty?: React.ReactNode
 }
 
+type Secret = { name: string; value: string }
 type Asked = { kind: 'rotate' | 'disable' | 'delete'; credential: Credential }
 
 /** CredentialList lists stored credentials, and adds, tests, rotates, disables and deletes them, as far as the source and the provider can. */
 export function CredentialList(props: CredentialListProps) {
   // Here, so that a new secret stays when the source changes: it is shown only once.
-  const [secret, setSecret] = React.useState<{ name: string; value: string }>()
+  const [secrets, setSecrets] = React.useState<readonly Secret[]>([])
+  const secret = secrets[0]
   return (
     <>
       {/* Credentials belong to their source: another one starts again. */}
-      <SourceList key={hashKey(props.source.key)} {...props} onSecret={setSecret} />
-      {secret && <SecretOnceDialog title="Copy the new secret now" label={secret.name} secret={secret.value} onClose={() => setSecret(undefined)} />}
+      <SourceList key={hashKey(props.source.key)} {...props} onSecret={(next) => setSecrets((all) => [...all, next])} />
+      {secret && <SecretOnceDialog key={secret.name + secret.value} title="Copy the new secret now" label={secret.name} secret={secret.value} onClose={() => setSecrets((all) => all.slice(1))} />}
     </>
   )
 }
 
-function SourceList({ source, providers, canManage = true, rowActions, empty, onSecret, ...section }: CredentialListProps & { onSecret: (secret: { name: string; value: string }) => void }) {
+function SourceList({ source, providers, canManage = true, rowActions, empty, onSecret, ...section }: CredentialListProps & { onSecret: (secret: Secret) => void }) {
   const q = useQuery(credentialsQuery(source))
   const [open, setOpen] = React.useState<{ credential?: Versioned<Credential> }>()
   const [asked, setAsked] = React.useState<Asked>()

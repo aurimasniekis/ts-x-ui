@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { ApiProvider, createClient, createQueryClient, useClient, type Versioned } from '../api/index.js'
 import { AuthProvider } from '../auth/index.js'
 import { Toaster } from '../notifications/index.js'
-import { CredentialDialog, CredentialForm, CredentialList, restCredentials, type Credential, type CredentialProvider } from '../credentials/index.js'
+import { CredentialDialog, CredentialForm, CredentialList, restCredentials, type Credential, type CredentialProvider, type CredentialSource } from '../credentials/index.js'
 import { AccessProvider, type Access } from '../permissions/index.js'
 import { CleanupDialog, type StorageCategory } from '../storage/index.js'
 import { UserDialog, UserForm, UsersPage, type User } from '../users/index.js'
@@ -268,6 +268,33 @@ describe('the list of another source', () => {
     expect(t.writes()).toEqual([])
   })
 
+  it('shows two new secrets one after the other', async () => {
+    const first = held([200, { secret: 's3cret_first' }])
+    const second = held([200, { secret: 's3cret_second' }])
+    const t = open({ 'POST /credentials/a/rotate': first.route, 'POST /others/a/rotate': second.route })
+    const replace = async (name: string) => {
+      await t.user.click(await screen.findByRole('button', { name: `Actions for ${name}` }))
+      await t.user.click(await screen.findByRole('menuitem', { name: 'New secret' }))
+      await t.user.click(await screen.findByRole('button', { name: 'Replace secret' }))
+    }
+    await replace('Alpha')
+    t.toOther()
+    await replace('Omega')
+    await first.release()
+    await second.release()
+    expect(screen.getByText('s3cret_first')).toBeInTheDocument()
+    expect(screen.queryByText('s3cret_second')).not.toBeInTheDocument()
+    await t.user.click(screen.getByRole('button', { name: 'Copy' }))
+    expect(await screen.findByRole('button', { name: 'Copied' })).toBeInTheDocument()
+    await t.user.click(screen.getByRole('button', { name: 'I have copied it' }))
+    expect(await screen.findByText('s3cret_second')).toBeInTheDocument()
+    // The next one starts afresh: it has not been copied yet.
+    expect(screen.getByRole('button', { name: 'Copy' })).toBeInTheDocument()
+    expect(screen.queryByText('s3cret_first')).not.toBeInTheDocument()
+    await t.user.click(screen.getByRole('button', { name: 'I have copied it' }))
+    expect(screen.queryByText('s3cret_second')).not.toBeInTheDocument()
+  })
+
   it('still shows a new secret, which is shown only once', async () => {
     const slow = held([200, { secret: 's3cret_once' }])
     const t = open({ 'POST /credentials/a/rotate': slow.route })
@@ -371,6 +398,37 @@ describe('a dialog that was closed before its save was answered', () => {
   })
 })
 
+describe('two new webhooks whose answers arrive late', () => {
+  it('show their secrets one after the other', async () => {
+    const chat = held([201, { ...webhook('c', 'Chat'), secret: 'whsec_first' }])
+    const mail = held([201, { ...webhook('d', 'Mail'), secret: 'whsec_second' }])
+    let posts = 0
+    const t = setup(<WebhooksPage />, {
+      'GET /webhooks': () => [200, { items: [webhook('b', 'Bravo')] }],
+      'POST /webhooks': () => (posts++ === 0 ? chat.route() : mail.route()),
+      'GET /webhook-deliveries': () => [200, { items: [] }],
+    })
+    const create = async (name: string) => {
+      await t.user.click((await screen.findAllByRole('button', { name: 'New webhook' }))[0]!)
+      await retype(t, 'Name', name)
+      await retype(t, 'Address', 'https://example.com/new')
+      await t.user.click(screen.getByRole('button', { name: 'Create webhook' }))
+      await t.user.click(screen.getByRole('button', { name: 'Cancel' }))
+    }
+    await create('Chat')
+    await create('Mail')
+    await chat.release()
+    await mail.release()
+    expect(screen.getByText('whsec_first')).toBeInTheDocument()
+    expect(screen.queryByText('whsec_second')).not.toBeInTheDocument()
+    await t.user.click(screen.getByRole('button', { name: 'I have copied it' }))
+    expect(await screen.findByText('whsec_second')).toBeInTheDocument()
+    expect(screen.queryByText('whsec_first')).not.toBeInTheDocument()
+    await t.user.click(screen.getByRole('button', { name: 'I have copied it' }))
+    expect(screen.queryByText('whsec_second')).not.toBeInTheDocument()
+  })
+})
+
 // ---- Exported dialogs and forms ------------------------------------------------
 
 const alice = account('a', 'Alice')
@@ -451,6 +509,45 @@ describe.each(forms)('$name', ({ path, field, one, newer, two, shown, form }) =>
     expect(input()).toHaveValue(valueOf(two))
     await t.user.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(t.writes()).toMatchObject([{ to: `PUT ${path}/b`, ifMatch: '"b1"', body: { [shown]: valueOf(two) } }]))
+  })
+})
+
+describe.each([
+  ['CredentialDialog', (source: CredentialSource, data: Credential, etag: string) => <CredentialDialog source={source} providers={[provider]} credential={{ data, etag }} onClose={() => {}} />],
+  [
+    'CredentialForm',
+    (source: CredentialSource, data: Credential, etag: string) => (
+      <div role="dialog">
+        <CredentialForm source={source} provider={provider} credential={{ data, etag }} onSaved={() => {}} onCancel={() => {}} />
+      </div>
+    ),
+  ],
+] as const)('%s of another source', (_, form) => {
+  it('starts again, also for a credential with the same id', async () => {
+    const t = setup(null, { 'PUT /others/a': () => [200, {}, '"o2"'] })
+    t.show(form(restCredentials(t.client, '/credentials'), credential('a', 'Alpha'), '"a1"'))
+    await retype(t, 'Name', 'Mine')
+    t.show(form(restCredentials(t.client, '/others'), credential('a', 'Omega'), '"o1"'))
+    expect(within(screen.getByRole('dialog')).getByLabelText(/^Name/)).toHaveValue('Omega')
+    await t.user.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(t.writes()).toMatchObject([{ to: 'PUT /others/a', ifMatch: '"o1"', body: { name: 'Omega' } }]))
+  })
+})
+
+describe('a CredentialForm of another provider', () => {
+  it('starts again with its fields', async () => {
+    const mail: CredentialProvider = { id: 'mail', label: 'Mail', fields: [{ name: 'server', label: 'Server', initial: 'mail.example.com' }] }
+    const t = setup(null, { 'POST /credentials': () => [201, {}] })
+    const source = restCredentials(t.client, '/credentials')
+    const form = (p: CredentialProvider) => <CredentialForm source={source} provider={p} onSaved={() => {}} onCancel={() => {}} />
+    t.show(form(provider))
+    await t.user.type(screen.getByLabelText(/^Name/), 'Mine')
+    t.show(form(mail))
+    expect(screen.getByLabelText(/^Name/)).toHaveValue('')
+    expect(screen.getByLabelText('Server')).toHaveValue('mail.example.com')
+    await t.user.type(screen.getByLabelText(/^Name/), 'Post')
+    await t.user.click(screen.getByRole('button', { name: 'Add credential' }))
+    await waitFor(() => expect(t.writes()).toMatchObject([{ to: 'POST /credentials', body: { name: 'Post', provider: 'mail', server: 'mail.example.com' } }]))
   })
 })
 
