@@ -16,16 +16,19 @@ function Places() {
   const [sent, setSent] = React.useState('')
   const form = useAppForm({ defaultValues: { name: 'Review', day }, onSubmit: ({ value }) => setSent(JSON.stringify(value)) })
   const count = () => setClicks((n) => n + 1)
+  const [alone, setAlone] = React.useState<string | undefined>(day)
+  const [away, setAway] = React.useState<string | undefined>(day)
+  const [picked, setPicked] = React.useState<string | undefined>(day)
   return (
     <main className="flex max-w-md flex-col items-start gap-4 p-6">
       <output aria-label="Clicks">{clicks}</output>
       <section aria-label="Alone" className="flex flex-col items-start gap-2">
-        <DateInput aria-label="Alone day" value={day} onValueChange={() => {}} />
+        <DateInput aria-label="Alone day" value={alone} onValueChange={setAlone} />
         <Button onClick={count}>Count</Button>
       </section>
       <section aria-label="Away" className="flex flex-col items-start gap-2">
         <form id="away" noValidate onSubmit={(e) => e.preventDefault()}>
-          <DateInput aria-label="Away day" value={day} onValueChange={() => {}} />
+          <DateInput aria-label="Away day" value={away} onValueChange={setAway} />
         </form>
         <Button type="submit" form="away" onClick={count}>
           Send away
@@ -48,7 +51,7 @@ function Places() {
           <Button onClick={() => setOpen(true)}>Pick</Button>
           <Dialog open={open} onOpenChange={setOpen}>
             <DialogContent title="Pick a day">
-              <DateInput aria-label="Picked" value={day} onValueChange={() => {}} />
+              <DateInput aria-label="Picked" value={picked} onValueChange={setPicked} />
             </DialogContent>
           </Dialog>
         </div>

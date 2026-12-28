@@ -160,22 +160,28 @@ for (const [label, button] of [
   })
 }
 
-test('nothing moves while a button is held, also when the press ends elsewhere', async ({ page }) => {
-  await places(page)
-  const day = await breakDay(page, 'Alone day')
-  const count = page.getByRole('button', { name: 'Count' })
-  const before = (await count.boundingBox())!
-  await page.mouse.move(before.x + before.width / 2, before.y + before.height / 2)
-  await page.mouse.down()
-  // Longer than the turn the message waits for.
-  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
-  expect(await count.boundingBox()).toEqual(before)
-  await page.mouse.move(400, 10)
-  expect(await count.boundingBox()).toEqual(before)
-  await page.mouse.up()
-  await expect(day).toHaveAccessibleDescription('Complete the date, or clear it')
-  await expect(page.getByLabel('Clicks')).toHaveText('0')
-})
+// Where a button can send, also one outside the form, the message waits for the send.
+for (const [label, button, said] of [
+  ['Alone day', 'Count', 'Complete the date, or clear it'],
+  ['Away day', 'Send away', ''],
+] as const) {
+  test(`"${button}" does not move while it is held, also when the press ends elsewhere`, async ({ page }) => {
+    await places(page)
+    const day = await breakDay(page, label)
+    const count = page.getByRole('button', { name: button })
+    const before = (await count.boundingBox())!
+    await page.mouse.move(before.x + before.width / 2, before.y + before.height / 2)
+    await page.mouse.down()
+    // Longer than the turn the message waits for.
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+    expect(await count.boundingBox()).toEqual(before)
+    await page.mouse.move(400, 10)
+    expect(await count.boundingBox()).toEqual(before)
+    await page.mouse.up()
+    await expect(day).toHaveAccessibleDescription(said)
+    await expect(page.getByLabel('Clicks')).toHaveText('0')
+  })
+}
 
 test.describe('with a finger', () => {
   test.use({ hasTouch: true })
