@@ -49,10 +49,13 @@ export function Input(given: InputProps) {
   )
 }
 
+// An icon button inside a field: 36 px to see on touch and 44 px to touch, in a field that is 44 px high.
+const touchInField = "pointer-coarse:relative pointer-coarse:before:absolute pointer-coarse:before:-inset-[5px] pointer-coarse:before:content-['']"
+
 /** PasswordInput can show what was typed. */
 export function PasswordInput({ showLabel = 'Show password', hideLabel = 'Hide password', ...props }: Omit<InputProps, 'type' | 'trailing'> & { showLabel?: string; hideLabel?: string }) {
   const [shown, setShown] = React.useState(false)
-  return <Input {...props} type={shown ? 'text' : 'password'} spellCheck={false} autoCapitalize="none" trailing={<IconButton size="icon-sm" tooltip={false} label={shown ? hideLabel : showLabel} aria-pressed={shown} icon={shown ? <EyeOff /> : <Eye />} onClick={() => setShown((s) => !s)} disabled={props.disabled} />} />
+  return <Input {...props} type={shown ? 'text' : 'password'} spellCheck={false} autoCapitalize="none" trailing={<IconButton size="icon-sm" tooltip={false} className={touchInField} label={shown ? hideLabel : showLabel} aria-pressed={shown} icon={shown ? <EyeOff /> : <Eye />} onClick={() => setShown((s) => !s)} disabled={props.disabled} />} />
 }
 
 /** SearchInput has a magnifier and a button that empties it. */
@@ -74,8 +77,7 @@ export function SearchInput({ value, onValueChange, clearLabel = 'Clear search',
           <IconButton
             size="icon-sm"
             tooltip={false}
-            // 36 px to see and 44 px to touch, inside a field that is 44 px high.
-            className="pointer-coarse:relative pointer-coarse:before:absolute pointer-coarse:before:-inset-[5px] pointer-coarse:before:content-['']"
+            className={touchInField}
             label={clearLabel}
             icon={<X />}
             onClick={() => {

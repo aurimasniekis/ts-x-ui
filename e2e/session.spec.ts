@@ -72,6 +72,30 @@ test.describe('with a second factor, on a phone', () => {
     await tall('Use a recovery code', page)
   })
 
+  test('takes a touch over 44 px on "Show password"', async ({ page }) => {
+    await page.goto('/screens/login')
+    const show = page.getByRole('button', { name: 'Show password' })
+    await expect(show).toBeVisible()
+    // 21 px above and below the middle is still the button, though it looks smaller.
+    const hit = () =>
+      show.evaluate((el) => {
+        const box = el.getBoundingClientRect()
+        return [-21, 21].map((dy) => el.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2 + dy)))
+      })
+    await expect.poll(hit).toEqual([true, true])
+  })
+
+  test('wraps a long button and does not scroll sideways with very large text', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 700 })
+    // The card's own padding leaves the least room.
+    await page.goto('/screens/login?2fa&plain')
+    await expect(page.getByLabel('Authentication code')).toBeVisible()
+    await page.addStyleTag({ content: 'html { font-size: 200% }' })
+    // The size comes with a short transition, so wait for the second line before measuring.
+    await expect.poll(async () => (await page.getByRole('button', { name: 'Use a recovery code' }).boundingBox())?.height).toBeGreaterThan(60)
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+  })
+
   test('keeps both buttons under the code on a narrow screen with large text', async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 700 })
     await page.goto('/screens/login?2fa')

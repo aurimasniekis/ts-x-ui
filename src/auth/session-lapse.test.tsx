@@ -3,7 +3,8 @@ import { QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-q
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ApiProvider, createClient, createQueryClient, errorMessage, useAppMutation, useClient } from '../api/index.js'
+import { claimLapse } from '../api/session-lapse.js'
+import { ApiError, ApiProvider, createClient, createQueryClient, errorMessage, useAppMutation, useClient } from '../api/index.js'
 import { ConfirmDialog } from '../components/dialog.js'
 import { Notice } from '../components/feedback.js'
 import { useAppForm, serverSubmit, submitTo } from '../forms/index.js'
@@ -1190,5 +1191,68 @@ describe('around the session dialog', () => {
     expect(await screen.findByLabelText('Authentication code')).toBeInTheDocument()
     // In the dialog: the page shows its own refusals beside one of your own.
     expect(within(screen.getByRole('dialog')).queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('takes a refusal for a second factor only while the sign-in is not complete', async () => {
+    const t = await ended()
+    await t.password()
+    await screen.findByLabelText('Authentication code')
+    const refusal = () => new ApiError(401, 'mfa_required', 'the second factor is pending')
+    // Inside act nothing is drawn in between, as for a change that onDone sends.
+    act(() => {
+      expect(claimLapse(refusal())).toBeDefined()
+      t.qc.setQueryData<{ limited: boolean }>(['session'], (me) => ({ ...me!, limited: false }))
+      expect(claimLapse(refusal())).toBeUndefined()
+    })
+  })
+
+  /** A dialog of the application's own, which also shows what the form keeps about the fields. */
+  function OwnForm({ error }: { error?: string }) {
+    const form = useLoginForm({ error })
+    return (
+      <>
+        <LoginForm form={form} />
+        <output aria-label="Field errors">{Object.keys(form.fields).join()}</output>
+      </>
+    )
+  }
+  function Lapsed({ children }: { children: React.ReactNode }) {
+    return useAuth().expired ? (
+      <div role="dialog" aria-label="Your session has ended">
+        {children}
+      </div>
+    ) : null
+  }
+  const passwordElsewhere = (t: Awaited<ReturnType<typeof ended>>) => {
+    Object.assign(t.s, { user: 'ada', limited: true, twoFactor: true })
+    window.dispatchEvent(new Event('focus'))
+    return screen.findByLabelText('Authentication code')
+  }
+
+  it('keeps the error a form started with when the password is given in another tab', async () => {
+    const t = await ended(<List />, {
+      expiredDialog: (
+        <Lapsed>
+          <OwnForm error="single sign-on failed" />
+        </Lapsed>
+      ),
+    })
+    await passwordElsewhere(t)
+    expect(within(screen.getByRole('dialog')).getByText('single sign-on failed')).toBeInTheDocument()
+  })
+
+  it('forgets the field errors of the password step when the password is given in another tab', async () => {
+    const t = await ended(<List />, {
+      expiredDialog: (
+        <Lapsed>
+          <OwnForm />
+        </Lapsed>
+      ),
+    })
+    const fields = () => screen.getByRole('status', { name: 'Field errors' })
+    await t.user.click(screen.getByRole('button', { name: 'Sign in' }))
+    expect(fields()).toHaveTextContent('username,password')
+    await passwordElsewhere(t)
+    expect(fields()).toBeEmptyDOMElement()
   })
 })
