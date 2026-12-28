@@ -47,6 +47,28 @@ test('the arrow keys of a virtual table keep the focused row in view', async ({ 
   }
 })
 
+test('the completions of an expression editor move without a transition', async ({ page }) => {
+  await page.goto('/components/expression-editor')
+  const editor = page.locator('.cm-editor')
+  const runs = await editor.evaluateHandle((el) => {
+    const seen: string[] = []
+    el.addEventListener('transitionrun', (e) => seen.push((e as TransitionEvent).propertyName))
+    return seen
+  })
+  await editor.locator('.cm-content').click()
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.type('event')
+  const options = editor.getByRole('option')
+  await expect(options.first()).toBeVisible()
+  // The list takes no keys in its first moment, and these tests stand the clock still.
+  await page.clock.setFixedTime('2026-01-06T09:30:01Z')
+  await page.keyboard.press('ArrowDown')
+  await expect(options.nth(1)).toHaveAttribute('aria-selected', 'true')
+  // A transition of 1 ms is told about with the next frames.
+  await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
+  expect(await runs.jsonValue()).toEqual([])
+})
+
 test('a terminal fits its font again when the number of columns changes', async ({ page }) => {
   await page.goto('/components/terminal-live')
   const canvas = page.getByRole('region', { name: 'Shell in web-1: screen' }).locator('canvas')

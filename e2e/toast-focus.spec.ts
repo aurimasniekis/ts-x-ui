@@ -1,8 +1,8 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from './helpers'
 
-// Where the focus goes from a toast. Every engine runs this file: they differ
-// in what a press and Tab focus.
+// Where the focus goes from a toast, and with Escape from what is open. Every
+// engine runs this file: they differ in what a press and Tab focus.
 
 const toastOf = (page: Page) => page.locator('[data-sonner-toast]')
 const dialogOf = (page: Page) => page.getByRole('dialog', { name: 'New note' })
@@ -115,4 +115,51 @@ test('a press beside everything lets go of the focus for good', async ({ page })
   await toastOf(page).getByRole('button', { name: 'Close toast' }).dispatchEvent('click')
   await expect(toastOf(page)).toHaveCount(0)
   await expect(page.getByLabel('Search')).not.toBeFocused()
+})
+
+for (const under of ['the page', 'a dialog'] as const) {
+  test(`Escape in the footer of a combobox on ${under} gives the focus to its field`, async ({ page }) => {
+    const surface = under === 'a dialog' ? await openDialog(page) : page
+    const field = surface.getByRole('combobox', { name: under === 'a dialog' ? 'With a footer' : 'Footer on the page' })
+    await field.click()
+    const manage = page.getByRole('button', { name: 'Manage' })
+    await manage.focus()
+    await expect(manage).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(manage).toHaveCount(0)
+    await expect(field).toBeFocused()
+    await expect(field).toHaveAttribute('aria-expanded', 'false')
+    if (under === 'a dialog') await expect(surface as Locator).toBeVisible()
+  })
+}
+
+test('a toast that is entered from nowhere does not give the focus to where an earlier one was', async ({ page }) => {
+  await show(page, page)
+  const search = page.getByLabel('Search')
+  const action = toastOf(page).getByRole('button', { name: 'Ask' })
+  await search.focus()
+  // Into the toast from a field, then out of it by a press on nothing.
+  await page.keyboard.press('Alt+KeyT')
+  await action.focus()
+  await page.mouse.click(1100, 600)
+  await expect.poll(() => page.evaluate(() => document.activeElement === document.body)).toBe(true)
+  // In again from nowhere, and the toast goes.
+  await page.keyboard.press('Alt+KeyT')
+  await toastOf(page).getByRole('button', { name: 'Close toast' }).press('Enter')
+  await expect(toastOf(page)).toHaveCount(0)
+  await expect(search).not.toBeFocused()
+})
+
+test('a press on a toast after a Tab that went nowhere lets the button move the focus', async ({ page }) => {
+  await show(page, page, 'Show a toast that jumps')
+  await page.getByLabel('Search').focus()
+  const action = toastOf(page).getByRole('button', { name: 'Go to it' })
+  await action.focus()
+  // As content of a toast that takes Tab for itself.
+  await page.evaluate(() => document.addEventListener('keydown', (e) => e.key === 'Tab' && e.preventDefault(), true))
+  await page.keyboard.press('Tab')
+  await expect(action).toBeFocused()
+  await action.click()
+  await expect(toastOf(page)).toHaveCount(0)
+  await expect(page.getByLabel('Name on the page')).toBeFocused()
 })

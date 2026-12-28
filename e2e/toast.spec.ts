@@ -231,11 +231,12 @@ for (const { name, viewport } of sizes) {
     })
 
     test('a toast over the command palette stays at the bottom', async ({ page }) => {
-      await page.getByRole('button', { name: 'Show a toast', exact: true }).click()
       await page.getByRole('button', { name: 'Open the palette' }).click()
+      await expect(page.getByRole('dialog', { name: 'Command palette' })).toBeVisible()
+      // A toast keeps its place while it is shown, so this one comes when the palette is open.
+      await page.evaluate(() => window.dispatchEvent(new Event('say')))
       await atRest(toastOf(page))
-      await toastOf(page).getByRole('button', { name: 'Close toast' }).click()
-      await expect(toastOf(page)).toHaveCount(0)
+      await expect(toastOf(page)).toHaveAttribute('data-y-position', 'bottom')
       // Ran from the palette's own field, which the toast must not hide.
       expect(await onTop(page.getByRole('combobox'))).toBe(true)
     })
@@ -300,3 +301,22 @@ test.describe('touch', () => {
     await expect(sheet).toBeVisible()
   })
 })
+
+for (const by of ['Escape', 'Cancel on a phone'] as const) {
+  test(`a command palette over a dialog gives the focus back into it: ${by}`, async ({ page }) => {
+    if (by !== 'Escape') await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/screens/toast')
+    await page.getByRole('button', { name: 'Open a dialog' }).click()
+    const dialog = page.getByRole('dialog', { name: 'New note' })
+    const title = dialog.getByLabel('Title')
+    await title.focus()
+    await page.evaluate(() => window.dispatchEvent(new Event('palette')))
+    const palette = page.getByRole('dialog', { name: 'Command palette' })
+    await expect(palette.getByRole('combobox')).toBeFocused()
+    if (by === 'Escape') await page.keyboard.press('Escape')
+    else await palette.getByRole('button', { name: 'Cancel' }).click()
+    await expect(palette).toHaveCount(0)
+    await expect(title).toBeFocused()
+    await expect(dialog).toBeVisible()
+  })
+}

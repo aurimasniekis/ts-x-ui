@@ -237,6 +237,7 @@ const optionClass = 'relative flex min-h-(--menu-item-height) cursor-default ite
 
 function List<O extends ComboboxOption>({ box, part, props, label, field }: { field: React.RefObject<HTMLElement | null>; box: ReturnType<typeof useCombobox<O>>; part: PartRenderer<ComboboxPart>; props: SharedProps<O>; label?: string }) {
   const container = usePortalContainer()
+  const content = React.useRef<HTMLDivElement>(null)
   const { items } = box
   const groupOf = (i: ComboboxItem<O>) => (i.kind === 'option' ? i.option.group : undefined)
   const groups = [...new Set(items.map(groupOf))]
@@ -276,14 +277,19 @@ function List<O extends ComboboxOption>({ box, part, props, label, field }: { fi
         'content',
         P.Content,
         {
+          ref: content,
           align: 'start',
           sideOffset: 6,
           collisionPadding: 8,
           'aria-label': label,
           onOpenAutoFocus: (e: Event) => e.preventDefault(),
           onCloseAutoFocus: (e: Event) => e.preventDefault(),
-          // The field closes the list itself. With the focus elsewhere, such as on a toast, it does not hear of the key.
-          onEscapeKeyDown: (e: Event) => field.current?.contains(document.activeElement) && e.preventDefault(),
+          onEscapeKeyDown: (e: Event) => {
+            // The field closes the list itself. With the focus elsewhere, it does not hear of the key.
+            if (field.current?.contains(document.activeElement)) return e.preventDefault()
+            // A control in the list goes with it, so the field takes the focus. One outside, such as on a toast, keeps it.
+            if (content.current?.contains(document.activeElement)) field.current?.querySelector<HTMLElement>('[role=combobox]')?.focus()
+          },
           // A click on the field itself is not a click outside.
           onInteractOutside: (e: Event) => field.current?.contains(e.target as Node) && e.preventDefault(),
           // A modal dialog stops scrolling outside itself, and this list is a portal.

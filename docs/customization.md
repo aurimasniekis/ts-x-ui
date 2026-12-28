@@ -72,7 +72,8 @@ trigger. One that is opened by state returns it to what had it when it opened.
 For an item of a `DropdownMenu` that is the button of the menu, for a
 `ContextMenu` what had the focus when it opened, for a `Popover` that has closed
 its button, and for the command palette where the palette was opened from. The
-page is not scrolled to it.
+command palette also returns the focus there when it closes itself. The page is
+not scrolled to it.
 
 It returns there also when only the query or the hash of the address has changed
 meanwhile. After a change of the path, also a path that a router keeps in the

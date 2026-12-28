@@ -44,12 +44,14 @@ function ToastFocusScreen() {
       </DropdownMenu>
       <Select aria-label="Select" value={value} onValueChange={setValue} options={options} />
       <Combobox aria-label="Combobox" options={options} />
+      <Combobox aria-label="With a footer" options={options} renderFooter={() => <Button>Manage</Button>} />
     </div>
   )
   return (
     <main className="flex flex-col items-start gap-3 p-6">
       <Input aria-label="Search" />
       <Input id="page-name" aria-label="Name on the page" />
+      <Combobox aria-label="Footer on the page" options={options} renderFooter={() => <Button>Manage</Button>} />
       <Button onClick={ask}>Show a toast</Button>
       <Button onClick={() => jump('page-name')}>Show a toast that jumps</Button>
       <Dialog>

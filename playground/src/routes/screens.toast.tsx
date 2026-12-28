@@ -14,6 +14,15 @@ function ToastScreen() {
     setTimeout(() => {
       toast('Note not saved', { description: 'Check, then try it again.', duration: Infinity, action: { label: 'Try again', onClick: () => setUndone((n) => n + 1) }, closeButton: true })
     }, 100)
+  // For what has to happen while something modal is open, where no button of the page can be pressed.
+  React.useEffect(() => {
+    window.addEventListener('say', say)
+    window.addEventListener('palette', openPalette)
+    return () => {
+      window.removeEventListener('say', say)
+      window.removeEventListener('palette', openPalette)
+    }
+  })
   const inside = (
     <div className="flex flex-col gap-3">
       <Field label="Title">

@@ -37,7 +37,10 @@ below 1.0, a minor version can break things; such changes are marked.
   where it was before the toast. The focus went back to the page under it.
   `onFocus` of an element of your own inside a toast is no longer called.
 - With the focus outside its field, such as in `renderFooter`, `Escape` closes
-  the list of a `Combobox`.
+  the list of a `Combobox` or `MultiSelect`. From a control in the list the
+  focus goes to the field, and no longer to the page.
+- The command palette gives the focus back to where it was opened from when it
+  closes, such as to a field of the dialog under it. It left it on the page.
 - `DateInput`, `TimeInput`, `DateTimeInput` and `NumberInput` no longer report
   `undefined` while they are only partly filled: `onValueChange` comes when the
   field is whole or empty, and the value stays until then.
@@ -58,6 +61,7 @@ below 1.0, a minor version can break things; such changes are marked.
   of the end when a line arrives.
 - With reduced motion, the text and the line numbers of `CodeEditor`, and of the
   editors made of it, no longer come apart for a moment when it scrolls.
+  `ExpressionEditor` has no transitions inside it either.
 
 ## 0.4.0 (2026-12-28)
 
