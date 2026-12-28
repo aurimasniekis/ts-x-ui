@@ -495,6 +495,169 @@ describe('a send after a refusal', () => {
     expect(field('End')).not.toHaveAttribute('aria-invalid')
   })
 
+  /** A form with what a test says of it; `own` are the validators of the field Start. */
+  function Own({ options, own, rows }: { options: object; own?: object; rows?: boolean }) {
+    const form = useAppForm({ defaultValues: { start: '5', end: '3', rows: ['a', 'b'].map((n) => ({ n })) }, ...options })
+    return (
+      <form.AppForm>
+        <form.FormRoot>
+          <form.FormErrors />
+          <form.AppField name="start" validators={own}>{(f) => <f.TextField label="Start" />}</form.AppField>
+          <form.AppField name="end">{(f) => <f.TextField label="End" />}</form.AppField>
+          {rows && (
+            <form.AppField name="rows" mode="array">
+              {(r) => (
+                <>
+                  {r.state.value.map((_, i) => (
+                    <form.AppField key={i} name={`rows[${i}].n`}>
+                      {(f) => <f.TextField label={`Row ${i}`} />}
+                    </form.AppField>
+                  ))}
+                  <button type="button" onClick={() => r.removeValue(1)}>
+                    Drop
+                  </button>
+                </>
+              )}
+            </form.AppField>
+          )}
+          <form.SubmitButton />
+        </form.FormRoot>
+      </form.AppForm>
+    )
+  }
+  const press = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(save())
+    await frame()
+  }
+  const retype = async (user: ReturnType<typeof userEvent.setup>, name: string, value: string) => {
+    await user.clear(field(name))
+    await user.type(field(name), value)
+  }
+  const order = ({ value }: { value: Times }) => (value.start < value.end ? undefined : { fields: { end: 'End is before start' } })
+
+  it.each([false, true])('is sent once another field satisfies a validator of the whole form, canSubmitWhenInvalid %s', async (canSubmitWhenInvalid) => {
+    const user = userEvent.setup()
+    const onSubmit = vi.fn()
+    render(<Own options={{ canSubmitWhenInvalid, validators: { onSubmit: order }, onSubmit }} />)
+    await press(user)
+    expect(field('End')).toHaveAccessibleDescription('End is before start')
+    await retype(user, 'Start', '1')
+    await press(user)
+    expect(onSubmit).toHaveBeenCalledTimes(1)
+    expect(field('End')).not.toHaveAttribute('aria-invalid')
+  })
+
+  it('asks a validator of the whole form again about what it said of the form', async () => {
+    const user = userEvent.setup()
+    const onSubmit = vi.fn()
+    let open = false
+    render(<Own options={{ validators: { onSubmit: () => (open ? undefined : 'Not now') }, onSubmit }} />)
+    await press(user)
+    expect(screen.getByRole('alert')).toHaveTextContent('Not now')
+    open = true
+    await press(user)
+    expect(onSubmit).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['at a field', { fields: { end: 'Taken' } }],
+    ['of the whole form', 'Taken'],
+  ])('is sent again after the application set a message %s', async (_, message) => {
+    const user = userEvent.setup()
+    let calls = 0
+    const onSubmit = ({ formApi }: { formApi: { setErrorMap: (map: object) => void } }) => {
+      if (++calls === 1) formApi.setErrorMap({ onSubmit: message })
+    }
+    render(<Own options={{ onSubmit }} />)
+    await press(user)
+    expect(document.body).toHaveTextContent('Taken')
+    await press(user)
+    expect(calls).toBe(2)
+    expect(document.body).not.toHaveTextContent('Taken')
+  })
+
+  it('keeps a message of the application when a field stops the next send', async () => {
+    const user = userEvent.setup()
+    const onSubmit = vi.fn(({ formApi }: { formApi: { setErrorMap: (map: object) => void } }) => formApi.setErrorMap({ onSubmit: 'Not now' }))
+    render(<Own options={{ onSubmit }} own={{ onSubmit: ({ value }: { value: string }) => (value ? undefined : 'Needed') }} />)
+    await press(user)
+    await user.clear(field('Start'))
+    // The change takes the message away, so it is put there once more.
+    await user.type(field('Start'), '1')
+    await press(user)
+    await user.clear(field('Start'))
+    await press(user)
+    expect(onSubmit).toHaveBeenCalledTimes(2)
+    expect(field('Start')).toHaveAccessibleDescription('Needed')
+  })
+
+  it.each(['onBlurAsync', 'onChangeAsync'])('is sent while %s of the form runs', async (cause) => {
+    const user = userEvent.setup()
+    const send = vi.fn(async (v: Times) => {
+      if (!(v.start < v.end)) throw refused('body.end')
+    })
+    const server = serverSubmit(send, ['start', 'end'])
+    const check = () => new Promise<undefined>((done) => setTimeout(done, 100))
+    render(<Own options={{ ...server, validators: { ...server.validators, [cause]: check } }} />)
+    const settled = () => act(() => new Promise<void>((done) => setTimeout(done, 250)))
+    await user.click(save())
+    await settled()
+    await retype(user, 'Start', '1')
+    await user.click(save())
+    await settled()
+    expect(send).toHaveBeenCalledTimes(2)
+    expect(field('End')).not.toHaveAttribute('aria-invalid')
+  })
+
+  /** A send that is refused, then one during which the check of Start is answered by hand. */
+  async function held(wrong: string) {
+    const user = userEvent.setup()
+    const check = later<string | undefined>()
+    let wait = false
+    const send = vi.fn(async () => {}).mockRejectedValueOnce(refused(wrong))
+    render(<Own rows options={serverSubmit(send, ['start', 'end', 'rows[1].n'])} own={{ onSubmitAsync: () => (wait ? check.promise : undefined) }} />)
+    await press(user)
+    wait = true
+    await user.click(save())
+    return { user, check, send, pass: () => (wait = false) }
+  }
+
+  it('takes a row that goes away while a field is checked', async () => {
+    const { user, check, send, pass } = await held('body.rows[1].n')
+    await user.click(screen.getByRole('button', { name: 'Drop' }))
+    await check.answer('Start is taken')
+    await frame()
+    pass()
+    await press(user)
+    expect(send).toHaveBeenCalledTimes(2)
+  })
+
+  it('does not put a message back on a value that changed meanwhile', async () => {
+    const { user, check } = await held('body.end')
+    await user.type(field('End'), '9')
+    await check.answer('Start is taken')
+    await frame()
+    expect(field('Start')).toHaveAccessibleDescription('Start is taken')
+    expect(field('End')).not.toHaveAttribute('aria-invalid')
+  })
+
+  it('leaves the message above the form where it is while the server is asked again', async () => {
+    const user = userEvent.setup()
+    const second = later()
+    const send = vi.fn(() => second.promise).mockRejectedValueOnce(new ApiError(409, 'conflict', 'Not now'))
+    render(<Own options={serverSubmit(send, [])} />)
+    await press(user)
+    const alert = screen.getByRole('alert')
+    await press(user)
+    expect(send).toHaveBeenCalledTimes(2)
+    expect(alert).toBeInTheDocument()
+    await second.refuse(new ApiError(409, 'conflict', 'Still not'))
+    await frame()
+    expect(screen.getByRole('alert')).toBe(alert)
+    expect(alert).toHaveTextContent('Still not')
+  })
+
   it('is still stopped by a validator of the field itself', async () => {
     const user = userEvent.setup()
     const send = vi.fn(async () => {})

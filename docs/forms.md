@@ -76,11 +76,21 @@ and a press on a button can then miss it, as the button moves.
 
 **The next send asks the server again**, also about a value that has not
 changed: another field may have been what was wrong, or the name may be free by
-now. `FormRoot` and the library's own forms clear what the form's validators
-and the server said, and a validator of the field itself runs again. TanStack's
-own `form.handleSubmit()` does not send while a field holds such an error. If
-you call it yourself, from a button that is not of type `submit` or in an
-`onSubmit` that prevents the default, clear them first with
+now. With `FormRoot` and the library's own forms, what the form's validators and
+the server said does not stop the send. The message stays until the new answer,
+and a validator of the field itself runs again. Messages that your own
+`onSubmit` set with `form.setErrorMap` are cleared by the press, so set them
+again when they still hold.
+
+The messages at fields are not shown for a moment while a field's own
+`onSubmitAsync` validator runs, or when an `onBlurAsync` or `onChangeAsync`
+validator of the whole form already runs at the press. A field that is left
+while its form waits for such a validator of a field can stop that send; the
+next press sends.
+
+TanStack's own `form.handleSubmit()` does not send while a field holds such an
+error. If you call it yourself, from a button that is not of type `submit` or in
+an `onSubmit` that prevents the default, clear them first with
 `form.setErrorMap({ onSubmit: { fields: {} } })`.
 
 `useAppForm` returns TanStack's own form: `form.Field`, `form.Subscribe`,

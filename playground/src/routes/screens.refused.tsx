@@ -9,10 +9,10 @@ export const Route = createFileRoute('/screens/refused')({ component: Refused })
 
 const lines = (n: number) => Array.from({ length: n }, (_, i) => <p key={i}>Line {i + 1}</p>)
 
-/** Answers after a moment, with both fields refused. */
+/** Answers after a moment: both fields refused, and one that the form does not have. */
 const refuse = () =>
   new Promise<never>((_, no) =>
-    setTimeout(() => no(new ApiError(422, 'validation_failed', 'Not valid', { fields: ['seats', 'name'].map((field) => ({ field, message: 'Refused' })) })), 600),
+    setTimeout(() => no(new ApiError(422, 'validation_failed', 'Not valid', { fields: ['seats', 'name', 'plan'].map((field) => ({ field, message: 'Refused' })) })), 600),
   )
 
 function Refused() {
@@ -40,6 +40,7 @@ function Server() {
   return (
     <form.AppForm>
       <form.FormRoot>
+        <form.FormErrors />
         {/* A section that is closed, but keeps its fields. */}
         <Button className="self-start" aria-expanded={advanced} onClick={() => setAdvanced(!advanced)}>
           Advanced

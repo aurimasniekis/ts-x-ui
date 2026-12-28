@@ -58,6 +58,20 @@ test('a double click on a second send still moves the focus', async ({ page }) =
   await expect(name).toBeFocused()
 })
 
+// Taken away and put back, it would move the buttons and be read out again.
+test('the message above the form is the same element at the next send', async ({ page }) => {
+  await page.getByRole('button', { name: 'Save' }).click()
+  const alert = page.getByRole('alert')
+  await expect(alert).toContainText('plan: Refused')
+  const first = (await alert.elementHandle())!
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByText('Asked 2, cancelled 0')).toBeVisible()
+  expect(await first.evaluate((e) => e.isConnected)).toBe(true)
+  // The answer comes after a moment, and the button is busy until then.
+  await expect(page.getByRole('button', { name: 'Save' })).toBeEnabled()
+  expect(await first.evaluate((e) => e.isConnected)).toBe(true)
+})
+
 test('the focus stays with a reader who went on during the check', async ({ page }) => {
   await page.getByRole('button', { name: 'Save' }).click()
   const note = page.getByLabel('Note')
