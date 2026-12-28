@@ -16,15 +16,22 @@ for (const reducedMotion of ['reduce', 'no-preference'] as const) {
     await page.emulateMedia({ reducedMotion })
     await page.goto('/screens/terminal-fit')
     await expect(page.locator('canvas')).toBeVisible()
-    const before = await fitted(page)
+    const change = () => page.getByRole('button', { name: 'Change the columns' }).click()
+    // Once there and back first: the terminal may have measured its cells before its web font
+    // had loaded, and it measures again only when the size of the font changes.
+    await change()
+    await fitted(page)
+    await change()
+    const narrow = await fitted(page)
+    expect(narrow.width).toBeLessThanOrEqual(narrow.room)
     for (let i = 0; i < 3; i++) {
-      await page.getByRole('button', { name: 'Change the columns' }).click()
+      await change()
       const wide = await fitted(page)
       expect(wide.width).toBeLessThanOrEqual(wide.room)
       // And no smaller than it has to be: the next font size would not fit.
       expect(wide.width).toBeGreaterThan(wide.room - 132 - 1)
-      await page.getByRole('button', { name: 'Change the columns' }).click()
-      expect(await fitted(page)).toEqual(before)
+      await change()
+      expect(await fitted(page)).toEqual(narrow)
     }
   })
 }
