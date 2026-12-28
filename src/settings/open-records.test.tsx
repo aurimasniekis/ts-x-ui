@@ -2,9 +2,10 @@ import * as React from 'react'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { ApiProvider, createClient, createQueryClient, type Versioned } from '../api/index.js'
 import { AuthProvider } from '../auth/index.js'
+import { Toaster } from '../notifications/index.js'
 import { CredentialDialog, CredentialForm, CredentialList, restCredentials, type Credential, type CredentialProvider } from '../credentials/index.js'
 import { AccessProvider, type Access } from '../permissions/index.js'
 import { CleanupDialog, type StorageCategory } from '../storage/index.js'
@@ -27,7 +28,13 @@ function held(answer: Answer) {
   const wait = new Promise<Answer>((resolve) => {
     release = () => resolve(answer)
   })
-  return { route: () => wait, release: () => act(async () => release()) }
+  const letGo = () =>
+    act(async () => {
+      release()
+      // What the answer leads to, a message too, is on the screen after this.
+      await new Promise((done) => setTimeout(done, 50))
+    })
+  return { route: () => wait, release: letGo }
 }
 
 function setup(ui: React.ReactNode, routes: Record<string, Route>) {
@@ -48,7 +55,10 @@ function setup(ui: React.ReactNode, routes: Record<string, Route>) {
   const wrap = (node: React.ReactNode) => (
     <QueryClientProvider client={qc}>
       <ApiProvider client={client}>
-        <AccessProvider value={everything}>{node}</AccessProvider>
+        <AccessProvider value={everything}>
+          {node}
+          <Toaster />
+        </AccessProvider>
       </ApiProvider>
     </QueryClientProvider>
   )
@@ -83,8 +93,7 @@ const webhook = (id: string, name: string): Webhook => ({ id, name, url: `https:
 const credential = (id: string, name: string): Credential => ({ id, name, provider: 'api', host: `${id}.example.com` })
 const provider: CredentialProvider = { id: 'api', label: 'API', fields: [{ name: 'host', label: 'Host', type: 'text' }] }
 
-function Credentials() {
-  const [client] = React.useState(() => createClient({ fetch: (...a) => globalThis.fetch(...a) }))
+function Credentials({ client }: { client: ReturnType<typeof createClient> }) {
   return <CredentialList source={React.useMemo(() => restCredentials(client, '/credentials'), [client])} providers={[provider]} />
 }
 
@@ -121,10 +130,8 @@ describe.each(lists)('the $noun list', ({ noun, one, two, path, add, field, crea
       'GET /settings/webhooks': () => [200, { allow_http: false, allowed_networks: [] }, '"1"'],
     }
     if (noun !== 'credential') return setup(page, routes)
-    // restCredentials gets a client of its own, so the fake server answers the global fetch.
     const t = setup(null, routes)
-    vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => t.client.requestRaw(String(input).replace('/api/v1', ''), { method: init?.method, body: init?.body ? JSON.parse(String(init.body)) : undefined, headers: init?.headers as Record<string, string> }))
-    t.show(<Credentials />)
+    t.show(<Credentials client={t.client} />)
     return t
   }
   const addButton = async () => (await screen.findAllByRole('button', { name: add }))[0]!
@@ -164,23 +171,57 @@ describe.each(lists)('the $noun list', ({ noun, one, two, path, add, field, crea
   })
 
   it('says nothing about a load that is no longer wanted', async () => {
-    const slow = held([500, { code: 'broken', title: 'It broke', status: 500 }])
+    const slow = held([500, { code: 'broken', title: `It broke ${noun} unwanted`, status: 500 }])
     const t = open(slow.route)
     await change(t, nameOf(one))
     await t.user.click(await addButton())
     await slow.release()
     await t.user.click(screen.getByRole('button', { name: 'Cancel' }))
-    expect(screen.queryByText(/It broke/)).not.toBeInTheDocument()
+    expect(screen.queryByText(new RegExp(`It broke ${noun} unwanted`))).not.toBeInTheDocument()
     expect(screen.queryByText('Loading')).not.toBeInTheDocument()
   })
 
-  it('drops a load when the page is left', async () => {
+  it('drops a load for another row action', async () => {
     const slow = held([200, one, '"a1"'])
+    const t = open(slow.route)
+    await change(t, nameOf(one))
+    await t.user.click(await screen.findByRole('button', { name: `Actions for ${nameOf(two)}` }))
+    await t.user.click(await screen.findByRole('menuitem', { name: 'Delete' }))
+    await screen.findByRole('alertdialog')
+    await slow.release()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument()
+  })
+
+  it('drops a load when the page is left, with its error', async () => {
+    const slow = held([500, { code: 'broken', title: `It broke ${noun} left`, status: 500 }])
     const t = open(slow.route)
     await change(t, nameOf(one))
     t.show(null)
     await slow.release()
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.queryByText(new RegExp(`It broke ${noun} left`))).not.toBeInTheDocument()
+  })
+
+  it('says why a load that is still wanted failed', async () => {
+    const t = open(() => [500, { code: 'broken', title: `It broke ${noun} wanted`, status: 500 }])
+    await change(t, nameOf(one))
+    expect((await screen.findAllByText(new RegExp(`It broke ${noun} wanted`))).length).toBeGreaterThan(0)
+  })
+})
+
+describe('the webhook list with a drawer', () => {
+  it('drops a load when a webhook is opened', async () => {
+    const slow = held([200, webhook('a', 'Alpha'), '"a1"'])
+    const t = setup(<WebhooksPage />, {
+      'GET /webhooks': () => [200, { items: [webhook('a', 'Alpha'), webhook('b', 'Bravo')] }],
+      'GET /webhooks/a': slow.route,
+      'GET /webhook-deliveries': () => [200, { items: [] }],
+    })
+    await change(t, 'Alpha')
+    await t.user.click(screen.getByRole('button', { name: 'Bravo' }))
+    await screen.findByRole('dialog', { name: 'Bravo' })
+    await slow.release()
+    expect(screen.queryByRole('dialog', { name: 'Change Alpha' })).not.toBeInTheDocument()
   })
 })
 
@@ -222,6 +263,8 @@ describe('a dialog that was closed before its save was answered', () => {
     await slow.release()
     expect(await screen.findByText('whsec_once')).toBeInTheDocument()
     await t.user.click(screen.getByRole('button', { name: 'I have copied it' }))
+    expect(screen.getByRole('dialog', { name: 'Change Bravo' })).toBeInTheDocument()
+    expect(typed).toBeInTheDocument()
     expect(typed).toHaveValue('Changed')
   })
 })
@@ -353,7 +396,7 @@ describe('SectionForm', () => {
 
 describe('CleanupDialog', () => {
   it('counts again for another category', async () => {
-    const category = (id: string, label: string): StorageCategory => ({ id, label, count: 5, bytes: 10, cleanable: true })
+    const category = (id: string, label: string): StorageCategory => ({ id, label, description: '', count: 5, bytes: 10, cleanable: true })
     const t = setup(<CleanupDialog category={category('a', 'Logs')} onClose={() => {}} />, { 'POST /storage/a/cleanup': () => [200, { count: 3, bytes: 6, dry_run: true }] })
     await t.user.click(await screen.findByRole('button', { name: 'Check what would go' }))
     await screen.findByRole('button', { name: 'Remove 3' })

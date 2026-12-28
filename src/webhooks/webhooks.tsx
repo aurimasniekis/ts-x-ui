@@ -287,7 +287,11 @@ export function WebhookList({ columns: change, rowActions, renderDialog = (o) =>
           title={`New signing secret for ${open.webhook.name}?`}
           description="The old secret stops signing at once. The receiver needs the new one, or it will refuse deliveries."
           confirmLabel="Replace secret"
-          onConfirm={async () => showSecret({ webhook: await rotate.mutateAsync(open.webhook), rotated: true })}
+          onConfirm={async () => {
+            const webhook = await rotate.mutateAsync(open.webhook)
+            setOpen(undefined)
+            showSecret({ webhook, rotated: true })
+          }}
         />
       )}
       {open?.kind === 'delete' && (
