@@ -3,6 +3,18 @@
 This project follows [Semantic Versioning](https://semver.org). While it is
 below 1.0, a minor version can break things; such changes are marked.
 
+## Unreleased
+
+### Fixed
+
+- With reduced motion, the arrow keys of a virtual `DataTable` keep the
+  focused row in view. It could end up far above or below what is shown.
+- With reduced motion, `TerminalScreen`, and so the live and recorded
+  terminals, fits its font to a new number of columns. It was fitted to the old
+  width, and the terminal was cut off or too small.
+- With reduced motion, an item of a `SortableList` no longer flashes in the
+  wrong place when it is dropped.
+
 ## 0.4.0 (2026-12-28)
 
 ### Breaking

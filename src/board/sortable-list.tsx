@@ -63,7 +63,7 @@ function Item({ id, label, disabled, part, content }: { id: string; label: strin
   return part(
     'item',
     'li',
-    { ref: setNodeRef, style: { transform: CSS.Translate.toString(transform), transition }, className: cn('flex min-h-10 items-center gap-2 rounded-md border border-subtle bg-surface p-1 pr-3', isDragging && 'relative z-10 border-default bg-elevated shadow-md') },
+    { ref: setNodeRef, style: { transform: CSS.Translate.toString(transform), transition }, className: cn('flex min-h-10 items-center gap-2 rounded-md border border-subtle bg-surface p-1 pr-3 motion-reduce:transition-none', isDragging && 'relative z-10 border-default bg-elevated shadow-md') },
     disabled
       ? null
       : part(
