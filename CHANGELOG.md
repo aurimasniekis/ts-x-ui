@@ -63,8 +63,9 @@ below 1.0, a minor version can break things; such changes are marked.
   `SectionForm` and the library's forms send nothing until it is complete or
   empty, and say so at the field. The same holds for an unreadable
   `DurationInput`.
-- A virtual `DataTable` that was scrolled, taken off the page and put back
-  stayed blank until the next scroll. It now shows its place again.
+- A virtual `DataTable` that was scrolled, taken off the page or hidden, and put
+  back later, could stay blank until the next scroll or jump to the top. It now
+  shows its place again.
 - With reduced motion, the arrow keys of a virtual `DataTable` keep the
   focused row in view. It could end up far above or below what is shown.
 - With reduced motion, `TerminalScreen`, and so the live and recorded

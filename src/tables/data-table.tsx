@@ -379,14 +379,22 @@ function Grid<T extends RowData>({ p, t, part, below, actionsOf }: GridProps<T>)
 
   // A region that scrolls has to be reachable by keyboard.
   const [scrolls, setScrolls] = React.useState(!!virtualHeight)
+  const [, redraw] = React.useReducer((n: number) => n + 1, 0)
   React.useEffect(() => {
     const el = scroll.current
     if (!el || typeof ResizeObserver === 'undefined') return
     let gone = false
     const check = () => {
-      // A box that was taken off the page comes back at the top, with no scroll event: the rows drawn
-      // would be the ones of the old place.
-      if (gone && el.clientHeight) el.scrollTop = virtual.scrollOffset ?? 0
+      if (gone && el.clientHeight && place.current !== undefined) {
+        // A box that was taken off the page comes back at the top. One that kept its place, or was
+        // moved by the application since, is left there.
+        if (!el.scrollTop) el.scrollTop = place.current
+        // The virtualizer reads the box once more after a scroll, and may have read 0 while it was
+        // away. No scroll event tells it of a place that was kept. An event sent from here would
+        // reach the application's onScroll, so the place is handed over.
+        virtual.scrollOffset = el.scrollTop
+        redraw()
+      }
       gone = !el.clientHeight
       setScrolls(el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1)
     }
