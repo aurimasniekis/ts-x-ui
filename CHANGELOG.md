@@ -5,6 +5,8 @@ below 1.0, a minor version can break things; such changes are marked.
 
 ## Unreleased
 
+## 0.6.0 (2026-12-28)
+
 ### Added
 
 - For a server that turns off the webhooks an account added when that account is
@@ -13,14 +15,14 @@ below 1.0, a minor version can break things; such changes are marked.
   `stops_webhooks: true`, from `GET /features` or the `features` of
   `AuthProvider`, the questions for "Disable" and "Delete" in `UsersPage` and
   "May sign in" in `UserDialog` say so. Without them everything is as before.
-
 - `TimelineView` takes `tolerance`, in minutes: events that overlap by no more
-  share a lane, and the earlier one is drawn shorter. Off by default.
+  than `tolerance` share a lane, and the earlier one is drawn shorter. Off by
+  default.
 - For a server that revokes the API tokens of an account for good when an
   administrator disables it, sets a new password for it or turns off its
-  two-factor sign-in: with the feature `keeps_api_tokens: false`, from `GET /features` or the `features` of
-  `AuthProvider`, `UsersPage` and `UserDialog` say so. Without it the texts are
-  as before.
+  two-factor sign-in: with the feature `keeps_api_tokens: false`, from
+  `GET /features` or the `features` of `AuthProvider`, `UsersPage` and
+  `UserDialog` say so. Without it the texts are as before.
 
 ### Changed
 
@@ -32,14 +34,14 @@ below 1.0, a minor version can break things; such changes are marked.
   for server errors shown at fields, not for a reader who went on meanwhile,
   which `SectionForm` now respects too. An application that moves the focus
   itself wins. To keep the focus where it is with `FormRoot`, call
-  `preventDefault` and `stopPropagation` in its `onSubmit` and send it
-  yourself; see [Forms](docs/forms.md).
+  `preventDefault` and `stopPropagation` in its `onSubmit` and send it yourself;
+  see [Forms](docs/forms.md).
 - **Leaving a field no longer takes away what a refused send said of it.** The
-  message stays until the value changes, in the bound fields, in
-  `useBoundField` and in the users, tokens and webhooks forms; the next send
-  asks again. Before, the next
-  press on Save or Cancel could be lost, as the message went and the button
-  moved. A field that calls TanStack's `handleBlur` itself still drops it.
+  message stays until the value changes, in the bound fields, in `useBoundField`
+  and in the users, tokens and webhooks forms; the next send asks again. Before,
+  the next press on Save or Cancel could be lost, as the message went and the
+  button moved. A field that calls TanStack's `handleBlur` itself still drops
+  it.
 - `TimelineView` opens faster. Made in the browser, it now draws its first
   events about where it starts, not at the left edge and for a 1280 px width.
   The times of its events are worked out once for each day.
@@ -57,9 +59,9 @@ below 1.0, a minor version can break things; such changes are marked.
 ### Fixed
 
 - A refused send moved the focus nowhere when what was wrong was a
-  `CheckboxGroup`, a `KeyValueEditor`, a `Slider`, a stored secret, the events of
-  a webhook or a list of objects in `SchemaForm`. Their parts now say that they
-  are wrong, and the first one to act on takes the focus; see
+  `CheckboxGroup`, a `KeyValueEditor`, a `Slider`, a stored secret, the events
+  of a webhook or a list of objects in `SchemaForm`. Their parts now say that
+  they are wrong, and the first one to act on takes the focus; see
   [Forms](docs/forms.md). `CheckboxGroup` takes `id`, `aria-invalid` and
   `aria-describedby`, and `Slider` gives the last two to its thumb.
 - A screen reader did not say the message of a `DateRangeInput` at its days, and
@@ -89,8 +91,8 @@ below 1.0, a minor version can break things; such changes are marked.
   before.
 - On touch screens a tap at the end of a long text in `PasswordInput`,
   `SearchInput` or a `clearable` `Combobox` pressed the button after it instead
-  of placing the cursor. The text now ends before the button. In WebKit a tap
-  or click at the end of a long search also emptied the field, through the
+  of placing the cursor. The text now ends before the button. In WebKit a tap or
+  click at the end of a long search also emptied the field, through the
   browser's own clear button; that button is hidden now.
 - On the sign-in page at 320 px with very large text, "Use a recovery code" now
   wraps, and the page no longer scrolls sideways.
@@ -100,14 +102,13 @@ below 1.0, a minor version can break things; such changes are marked.
   and the page stays until it is accepted. It does the same when the same user
   has given only the password in another tab. Another account still gets a new
   page. A dialog of your own given as `expiredDialog` keeps the page and asks
-  for the code when a `LoginForm` is inside it; any other leaves for the
-  sign-in page, as before. With
-  `useLoginForm({ fresh: true })` it does not go on to the code by itself when
-  the password was given in another tab: it stays at the password step, as
-  before. Single sign-on from the dialog still leaves the page.
+  for the code when a `LoginForm` is inside it; any other leaves for the sign-in
+  page, as before. With `useLoginForm({ fresh: true })` it does not go on to the
+  code by itself when the password was given in another tab: it stays at the
+  password step, as before. Single sign-on from the dialog still leaves the
+  page.
 - A change that a tab sent once it knew that the second factor was pending, and
-  that was answered after the code was accepted, asked for a code a second
-  time.
+  that was answered after the code was accepted, asked for a code a second time.
 - After signing in again with a second factor, or after the session was found to
   have ended, each list on screen was requested twice.
 - After signing in in the "Your session has ended" dialog the focus was on the
@@ -138,16 +139,16 @@ below 1.0, a minor version can break things; such changes are marked.
 - `DataTable` said nothing when a reload failed while it showed rows. It now
   keeps them and shows a notice above them, with a retry button when there is
   `onRetry`. **An application that already passes `error` gets this notice
-  too:** remove a message of your own for a failed reload, or there are two.
-  The notice is the `error` part, so `classNames.error`, its style and its
-  slot apply to it as well as to the large error. Give an `errorTitle` that is
-  also right above rows that are shown. No notice is shown while
+  too:** remove a message of your own for a failed reload, or there are two. The
+  notice is the `error` part, so `classNames.error`, its style and its slot
+  apply to it as well as to the large error. Give an `errorTitle` that is also
+  right above rows that are shown. No notice is shown while
   `SessionExpiredDialog` asks to sign in again.
 - A failed next page of `loadMore` with `isFetchNextPageError`, as an infinite
   query has it, is said beside "Load more", which tries again, and not by the
   notice. `autoLoad` then waits; it asked for the page again without end.
-- `autoLoad` asks for nothing while there is an `error`. It cancelled a reload of
-  the whole list to ask for the next page.
+- `autoLoad` asks for nothing while there is an `error`. It cancelled a reload
+  of the whole list to ask for the next page.
 - When "Load more" goes away with the last page while it has the focus, the
   focus goes to the first new row or card, or to the last one when none is new.
   Tab and Shift+Tab go on from there.
