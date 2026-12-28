@@ -31,6 +31,8 @@ function Following() {
   const [{ day, at, follow }, set] = React.useState<{ day: number; at?: number; follow: boolean }>({ day: 0, follow: true })
   const [changes, setChanges] = React.useState(0)
   const [zoom, setZoom] = React.useState(false)
+  // A field in the head of the first row that asks for the focus as it mounts.
+  const [field] = React.useState(() => new URLSearchParams(window.location.search).has('field'))
   const range = React.useMemo(() => ({ from: new Date(today + day * DAY), to: new Date(today + (day + 1) * DAY) }), [today, day])
   return (
     <main className="flex min-w-0 flex-col gap-3 p-3">
@@ -53,6 +55,7 @@ function Following() {
         label="Departures"
         timeZone="UTC"
         rows={rows}
+        renderRowHead={(row, own) => (field && row.id === '0' ? <input autoFocus aria-label="Find a line" className="w-full min-w-0" /> : own)}
         events={events}
         range={range}
         showTime={at === undefined ? undefined : new Date(at)}

@@ -7,7 +7,7 @@ import { useMediaQuery } from '../core/platform.js'
 import { composeRefs, useControlled, useEvent } from '../hooks/index.js'
 import { NavLink } from '../navigation/adapter.js'
 import { splitParts, useComponentProps, useParts, type Customizable, type PartRenderer } from '../theme/parts.js'
-import { DAY_MINUTES, rangeTitle, shortDate, timelineLabel, timelineTimes, zoneLabel, type CalendarOptions, type Item, type Prefs } from './model.js'
+import { DAY_MINUTES, rangeTitle, shortDate, timelineLabel, timelineTimes, zoneLabel, zoneStands, type CalendarOptions, type Item, type Prefs } from './model.js'
 import { eventClass, eventStyle, EventTitle, useNow, useNowOf, usePrefs } from './parts.js'
 import { HOUR_MS, inView, MIN_HOUR_WIDTH, onAt, placeRow, placeRows, rowItems, rowsInView, rowTops, severalDays, SLIVER, tickStep, timelineDays, timelineTicks, xOf, type PlacedEvent, type TimelineEvent, type TimelineRowLayout, type TimeRange } from './timeline.js'
 import { keyAt, MINUTE } from './time.js'
@@ -175,6 +175,8 @@ interface RowSize {
 
 const NONE: ReadonlySet<string> = new Set()
 const plain = (_: unknown, own: React.ReactNode) => own
+/** For useSyncExternalStore: what never changes. */
+const never = () => () => {}
 
 interface GridProps extends Omit<TimelineViewProps, keyof Customizable<never> | 'className' | 'style'> {
   part: PartRenderer<TimelineViewPart>
@@ -191,7 +193,9 @@ function Grid({ part, ref, maxHeight = '44rem', rows, events, range: given, rowH
   const hourWidth = Math.max(o.hourWidth ?? 120, MIN_HOUR_WIDTH)
   const tolerance = minutes > 0 ? minutes * MINUTE : 0
   const size = useMediaQuery('(pointer: coarse)') ? COARSE : FINE
-  const { view, at, read } = useView(root)
+  // False on the server, and in the browser while it hydrates what came from there.
+  const inBrowser = React.useSyncExternalStore(never, () => true, () => false)
+  const { view, at, read, started } = useView(root, () => (inBrowser ? guessView(showTime?.getTime(), range, hourWidth) : UNKNOWN))
   const narrow = view.width < NARROW
   const width = xOf(to, range, hourWidth)
 
@@ -395,7 +399,7 @@ function Grid({ part, ref, maxHeight = '44rem', rows, events, range: given, rowH
       else if (old && managed && !following) keep = before < from ? from : to
       // It dropped out because the range moved on, as "the last 24 hours" do: the new start is nearest.
       else if (old && to > old.to && from < old.to && before < from) keep = from
-      const start = keep ?? [show ?? NaN, Date.now()].find(inside) ?? from
+      const start = keep ?? startOf(show, range)
       // At a new start a little of what was before stays in view.
       left = xOf(start, { from, to }, hourWidth) - (keep === undefined ? room / 8 : 0)
     } else if (old.hourWidth !== hourWidth || old.width !== width) {
@@ -416,6 +420,7 @@ function Grid({ part, ref, maxHeight = '44rem', rows, events, range: given, rowH
     // second asks for a thirtieth of a pixel, which is left until it adds up to one.
     const exact = keep === undefined && !followed && !same
     if (!theirs && (exact || Math.abs(el.scrollLeft - Math.max(0, left)) >= 1)) el.scrollLeft = Math.max(0, left)
+    started.current = true
     read()
     own.current = { left: at.current.left, content: el.scrollWidth }
     // The view's own way is no part of a gesture that goes on.
@@ -609,9 +614,10 @@ function Grid({ part, ref, maxHeight = '44rem', rows, events, range: given, rowH
   // Times are slow to write, and the label and the box of an event both say them.
   const timesOf = React.useMemo(() => {
     const made = new WeakMap<Item, ReturnType<typeof timelineTimes>>()
+    const standAt = zoneStands(prefs.timeZone)
     return (item: Item) => {
       let times = made.get(item)
-      if (!times) made.set(item, (times = timelineTimes(item, prefs)))
+      if (!times) made.set(item, (times = timelineTimes(item, prefs, standAt)))
       return times
     }
   }, [prefs])
@@ -827,19 +833,48 @@ function movedByReader(el: HTMLElement, own: { current?: Placed }, hand: Hand): 
   return false
 }
 
+/** Where a view starts that has no time to keep. */
+function startOf(show: number | undefined, { from, to }: TimeRange): number {
+  return [show ?? NaN, Date.now()].find((t) => t >= from && t < to) ?? from
+}
+
+/** A usual size, at the left edge. */
+const UNKNOWN = { left: 0, width: 1280, height: 800 }
+
+/**
+ * A guess at the size of a view that is not measured yet, and at where it opens,
+ * so that its first draw has most of what stays. Its rows are there from that
+ * draw on, for the caller's effects and refs and for what suspends inside them.
+ */
+function guessView(show: number | undefined, range: TimeRange, hourWidth: number): typeof UNKNOWN {
+  const width = Math.min(UNKNOWN.width, window.innerWidth)
+  const room = width - (width < NARROW ? NARROW_HEAD : HEAD)
+  // As the browser will cut it: not before the start, nor past the end.
+  const left = Math.max(0, Math.min(xOf(startOf(show, range), range, hourWidth) - room / 8, xOf(range.to, range, hourWidth) - room))
+  return { left, width, height: Math.min(UNKNOWN.height, window.innerHeight) }
+}
+
+const stepped = (n: number) => Math.floor(Math.max(0, n) / STEP) * STEP
+
 /** Follows the size and the scroll position of the view. */
-function useView(root: React.RefObject<HTMLDivElement | null>) {
-  // Until it is measured, as on a server, a usual size.
-  const [view, setView] = React.useState({ left: 0, top: 0, width: 1280, height: 800, measured: false, hidden: false })
+function useView(root: React.RefObject<HTMLDivElement | null>, guess: () => typeof UNKNOWN) {
+  // Until it is measured, what is guessed.
+  const [view, setView] = React.useState(() => {
+    const g = guess()
+    return { ...g, left: stepped(g.left), top: 0, measured: false, hidden: false }
+  })
+  /** The view has written where it opens. Before, its position says nothing. */
+  const started = React.useRef(false)
   /** The exact position. The browser moves it when the content gets smaller. */
   const at = React.useRef({ left: 0, top: 0 })
   const read = React.useCallback(() => {
     const el = root.current
     if (!el) return
     at.current = { left: el.scrollLeft, top: el.scrollTop }
-    const step = (n: number) => Math.floor(Math.max(0, n) / STEP) * STEP
-    const next = { left: step(el.scrollLeft), top: step(el.scrollTop), width: el.clientWidth || 1280, height: el.clientHeight || 800, measured: true, hidden: !el.clientWidth }
-    setView((v) => (v.left === next.left && v.top === next.top && v.width === next.width && v.height === next.height && v.measured && v.hidden === next.hidden ? v : next))
+    const left = started.current ? stepped(el.scrollLeft) : undefined
+    const next = { top: stepped(el.scrollTop), width: el.clientWidth || UNKNOWN.width, height: el.clientHeight || UNKNOWN.height, measured: true, hidden: !el.clientWidth }
+    // Until it has started, the guessed position stays: the left edge would be drawn for nothing.
+    setView((v) => (v.left === (left ?? v.left) && v.top === next.top && v.width === next.width && v.height === next.height && v.measured && v.hidden === next.hidden ? v : { ...next, left: left ?? v.left }))
   }, [root])
   React.useLayoutEffect(() => {
     const el = root.current
@@ -869,7 +904,7 @@ function useView(root: React.RefObject<HTMLDivElement | null>) {
       sized?.disconnect()
     }
   }, [root, read])
-  return { view, at, read }
+  return { view, at, read, started }
 }
 
 /** On its own, so that its clock does not draw the events again. */

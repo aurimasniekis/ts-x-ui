@@ -30,7 +30,8 @@ export const utcOf = (k: DateKey) => {
   return utc(y, m, d)
 }
 
-const keyOfUTC = (ms: number) => {
+/** The day of an instant in UTC, or of a wall clock written as one. */
+export const keyOfUTC = (ms: number) => {
   const t = new Date(ms)
   return dateKey(t.getUTCFullYear(), t.getUTCMonth() + 1, t.getUTCDate())
 }
@@ -65,7 +66,7 @@ export function zoned(ms: number, tz: string): ZonedParts {
 }
 
 /** offset is how far the zone's wall clock is ahead of UTC at an instant. */
-function offset(ms: number, tz: string): number {
+export function offset(ms: number, tz: string): number {
   const p = zoned(ms, tz)
   return utc(p.y, p.m, p.d) + ((p.h * 60 + p.min) * 60 + p.s) * 1000 - Math.floor(ms / 1000) * 1000
 }
