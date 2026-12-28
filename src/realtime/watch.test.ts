@@ -153,6 +153,12 @@ describe('createWatch', () => {
       expect(marks).toEqual([true, undefined])
     })
 
+    it('is not set on numbers that start again, as after a restore from a backup', () => {
+      FakeSource.last.emit('position', { seq: 90, within: 12, latest: 100 })
+      emit(91, 92, 51, 52)
+      expect(marks).toEqual([true, true, undefined, undefined])
+    })
+
     it('keeps it over a later start, which continues', () => {
       FakeSource.last.emit('position', { seq: 4, within: 12, latest: 6 })
       other.stop()

@@ -211,7 +211,7 @@ describe('what was fetched before the first position of the stream', () => {
 
     it('fetches what a replayed change affects', async () => {
       await start()
-      covered()
+      act(() => source().emit('position', { seq: 4, within: Number(within()), latest: 5 }))
       server = 'new'
       change(5)
       await pass(200)

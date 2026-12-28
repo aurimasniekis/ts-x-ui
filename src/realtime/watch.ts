@@ -129,6 +129,8 @@ export function createWatch(o: WatchOptions) {
     })
     on('change', (data) => {
       const c = JSON.parse(data) as ChangeEvent
+      // Numbers that start again, as from a restored server, are not replays.
+      if (last !== undefined && c.seq <= last) replayedUpTo = 0
       last = c.seq
       o.onChange(c.seq <= replayedUpTo ? { ...c, replayed: true } : c)
     })

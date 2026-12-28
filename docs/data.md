@@ -159,8 +159,10 @@ useLiveEvent('ship', (e) => {
 `replayed` is true for a change up to `latest`, the newest one there was when the
 stream connected, which go-x changefeed 0.4.0 sends in `position`. After a later
 start, such as `enabled` again, a change that the listener already got comes a
-second time and is marked too, as is one made while the stream was off. A change
-missed during a reconnect of an open stream is not marked: it counts as new.
+second time and is marked too, as is one made while the stream was off. If the
+server cannot look back that far, a listener does not get those changes at all;
+the queries are fetched again. A change missed during a reconnect of an open
+stream is not marked: it counts as new.
 `createWatch` marks the same way if its `url` adds `within`.
 
 With an older server nothing is marked. There, compare the change with what the
