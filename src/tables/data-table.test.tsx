@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider, useInfiniteQuery } from '@tanstack/react-query'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -292,6 +292,32 @@ describe('DataTable', () => {
     expect(to).toHaveAttribute('tabindex', '-1')
     act(() => to!.blur())
     expect(to).not.toHaveAttribute('tabindex')
+  })
+
+  it('leaves the arrows to the browser on a focused row without a control', () => {
+    render(<Table columns={[{ id: 'name', header: 'Name', cell: (r) => r.name }]} />)
+    const row = screen.getByText('Item 2').closest('tr')!
+    // True when nothing prevented the key, so the page scrolls.
+    expect(fireEvent.keyDown(row, { key: 'ArrowDown' })).toBe(true)
+    expect(fireEvent.keyDown(row, { key: 'ArrowUp' })).toBe(true)
+  })
+
+  it('keeps drawing the focused row of a virtual table when only the window loses the focus', async () => {
+    // jsdom has no layout
+    vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(360)
+    const many = Array.from({ length: 200 }, (_, i) => ({ id: String(i), name: `Item ${i}`, size: i, kind: null }))
+    const table = (rows: Item[], hasNextPage: boolean) => <Table rows={rows} virtualHeight="360px" loadMore={{ hasNextPage, fetchNextPage: () => {} }} />
+    const { rerender } = render(table(many.slice(0, 100), true))
+    screen.getByRole('button', { name: 'Load more' }).focus()
+    // The first new row is far out of view: it is drawn only because it has the focus.
+    rerender(table(many, false))
+    const row = () => document.querySelector('tr[data-id="100"]')
+    await waitFor(() => expect(row()).toHaveFocus())
+    // As when the window loses the focus: the event comes, the row stays the active element.
+    fireEvent.focusOut(row()!)
+    await act(() => new Promise((resolve) => setTimeout(resolve, 10)))
+    expect(row()).toHaveFocus()
+    vi.restoreAllMocks()
   })
 
   it('keeps the focus of cards when a retry of the large error fails again', async () => {

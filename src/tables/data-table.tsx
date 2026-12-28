@@ -503,6 +503,8 @@ function Grid<T extends RowData>({ p, t, part, below, actionsOf, keep, onLeave }
     if (!tr || el.matches('input:not([type=checkbox]), textarea, select, [aria-haspopup], [role=slider], [contenteditable=true]') || !scroll.current?.contains(el)) return
     const next = Number(tr.dataset.index) + (e.key === 'ArrowDown' ? 1 : -1)
     if (next < 0 || next >= t.rows.length) return
+    // A focused row without a control has nothing to move to: the arrows scroll.
+    if (el === tr && !tr.querySelector(FOCUSABLE)) return
     e.preventDefault()
     const at = [...tr.querySelectorAll(FOCUSABLE)].indexOf(el)
     const focus = () => {
@@ -633,8 +635,9 @@ function Grid<T extends RowData>({ p, t, part, below, actionsOf, keep, onLeave }
           ref: scroll,
           ...(scrolls && { role: 'region', 'aria-label': `${label}, scrollable`, tabIndex: 0 }),
           onKeyDown,
-          // Later: the focus has not arrived where it goes yet.
-          ...(keep !== undefined && { onBlur: (e: React.FocusEvent) => !e.currentTarget.contains(e.relatedTarget) && setTimeout(onLeave) }),
+          // Later: the focus has not arrived where it goes yet. When only the window
+          // loses the focus, the row still has it then.
+          ...(keep !== undefined && { onBlur: (e: React.FocusEvent) => !e.currentTarget.contains(e.relatedTarget) && setTimeout(() => !scroll.current?.contains(document.activeElement) && onLeave()) }),
           style: virtualHeight ? { height: virtualHeight } : { maxHeight: p.maxHeight },
           className: 'overflow-auto rounded-lg border border-subtle bg-table has-[>table:focus-visible]:outline-2 has-[>table:focus-visible]:outline-offset-2 has-[>table:focus-visible]:outline-(--focus-ring)',
         },
