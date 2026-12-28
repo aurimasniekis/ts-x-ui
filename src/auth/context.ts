@@ -11,7 +11,7 @@ export interface Auth {
   me: Me | undefined
   /** What the server has; undefined until it is known, or when it does not say. */
   server: ServerInfo | undefined
-  /** The session and what the server has are known. */
+  /** The session and what the server has are known, or asking for the latter has failed. It stays true while that is asked again. */
   ready: boolean
   error: unknown
   retry: () => void
