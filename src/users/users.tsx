@@ -305,8 +305,8 @@ export function UsersTable({ onEdit, columns: change, rowActions, auditPath = '/
         rowLabel={userName}
         rowActions={(u) => dropping(drop, rowActions ? rowActions(u, actionsFor(u)) : actionsFor(u))}
         error={q.error}
-        errorTitle="The users could not be loaded"
-        onRetry={() => void q.refetch()}
+        errorTitle={q.data ? 'The users could not be reloaded' : 'The users could not be loaded'}
+        onRetry={() => q.refetch()}
         empty={empty ?? <EmptyState icon={UsersIcon} title="No users" />}
       />
       <ConfirmDialog open={asked?.kind === 'disable'} onOpenChange={close} title={`Disable ${name}?`} description="They are signed out and their API tokens stop working until you enable the account again." confirmLabel="Disable" onConfirm={() => actions.setDisabled.mutateAsync({ id: asked!.user.id, disabled: true })} />

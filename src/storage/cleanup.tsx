@@ -1,4 +1,5 @@
 import * as React from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { useClient } from '../api/context.js'
 import { useAppMutation } from '../api/mutation.js'
 import { errorMessage } from '../api/client.js'
@@ -20,12 +21,15 @@ export interface CleanupResult {
 /** useCleanup counts what a cleanup would remove (`preview`), and removes it (`run`). Both take a number of days. */
 export function useCleanup(category: Pick<StorageCategory, 'id' | 'label'>) {
   const client = useClient()
+  const queries = useQueryClient()
   const send = (older_than_days: number, dry_run: boolean) => client.request<CleanupResult>(`/storage/${encodeURIComponent(category.id)}/cleanup`, { method: 'POST', body: { older_than_days, dry_run } })
   return {
     preview: useAppMutation({ mutationFn: (days: number) => send(days, true), silentErrors: true }),
     run: useAppMutation({
       mutationFn: (days: number) => send(days, false),
       invalidate: [['storage']],
+      // A cleanup that stopped halfway has removed something.
+      onError: () => void queries.invalidateQueries({ queryKey: ['storage'] }),
       silentErrors: true,
       success: (r) => `${category.label}: ${formatCount(r.count)} removed, ${formatBytes(r.bytes)} freed.`,
     }),
@@ -68,13 +72,19 @@ function OpenCleanupDialog({ category, onClose, defaultDays = 90, title, descrip
             e.preventDefault()
             if (holdIncomplete(e.currentTarget)) return
             if (bad || run.isPending || preview.isPending) return
-            if (!found) return preview.mutate(days)
+            if (!found) {
+              // The error of the removal that failed goes with the new count.
+              run.reset()
+              return preview.mutate(days)
+            }
             if (found.count > 0 && confirmed)
               run.mutate(days, {
                 onSuccess: (r) => {
                   onCleaned?.(r)
                   onClose()
                 },
+                // Some of what was counted may be gone, so the count is wrong now.
+                onError: () => preview.reset(),
               })
           }}
         >

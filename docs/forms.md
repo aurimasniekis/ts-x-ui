@@ -262,14 +262,50 @@ import { holdIncomplete } from '@aurimasniekis/ts-x-ui'
 }}>
 ```
 
-It takes a `<form>` or any element around the fields, shows the messages, moves
-the focus and returns `true` when nothing may be sent. It also returns `true`,
+It takes a `<form>`, or any other element around the fields, such as the body of a
+dialog that has no form: it shows the messages, moves the focus and returns `true`
+when nothing may be sent. It also returns `true`,
 once and without a message, when only now it finds that a date or time was
 emptied, as by "Clear" in the browser's picker: the value is taken away, and the
 next send goes without it. Call it also before
 `form.handleSubmit()` from a button or a shortcut outside `FormRoot`. A
 `<form>` without `noValidate` is refused by the browser itself, with its own
 words.
+
+**In a dialog** the fields are often not in a `<form>`. Pass the element
+around them, such as the `DialogContent`, and call the check in each button that
+sends. The dialog stands inside a `<Dialog>`:
+
+```tsx
+import { Button, Dialog, DialogContent, Field, holdIncomplete } from '@aurimasniekis/ts-x-ui'
+import { DateInput } from '@aurimasniekis/ts-x-ui/inputs'
+
+function DueDialog({ save }: { save: (due?: string) => void }) {
+  const [due, setDue] = useState<string>()
+  const body = useRef<HTMLDivElement>(null)
+
+  return (
+    <DialogContent title="Due date">
+      <div ref={body}>
+        <Field label="Due">
+          <DateInput value={due} onValueChange={setDue} />
+        </Field>
+      </div>
+      <Button onClick={() => { if (!holdIncomplete(body.current!)) save(due) }}>
+        Save
+      </Button>
+    </DialogContent>
+  )
+}
+
+<Dialog>
+  <Dialog.Trigger>Set due date</Dialog.Trigger>
+  <DueDialog save={save} />
+</Dialog>
+```
+
+Every action that sends the values needs the call, not only the save: a **Try it**
+button that sends them to a test endpoint calls it too.
 
 **Steps, tabs and hidden fields.** Only fields that are on the page are asked. A
 field that goes away before the send, in a tab, a step or a popover, leaves the
