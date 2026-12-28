@@ -28,6 +28,12 @@ const COARSE = { lane: 46, least: 44 }
 const SHORT = 48
 /** The view is followed in steps, so that most scroll events draw nothing. */
 const STEP = 100
+/** A scroll by wheel or finger that also goes up or down counts as sideways from this many px, and from a quarter of the way up or down. */
+const SLANT = 8
+/** A gesture ends after this many ms without a scroll event. */
+const GESTURE = 150
+/** A scroll this many ms after a wheel or a finger is taken for theirs. */
+const INPUT = 500
 /** Between the text of an event and the edge of the window. */
 const TIP_MARGIN = 8
 
@@ -264,20 +270,49 @@ function Grid({ part, ref, maxHeight = '44rem', rows, events, range: given, rowH
     told.current = true
     setFollow(false)
   }
+  const hand = React.useRef<Hand>({ input: false, last: { left: 0, top: 0 } })
   // Every way to scroll ends here: wheel, touch, scrollbar, keys and focus.
   const onScrolled = useEvent(() => {
-    if (follow && !told.current && root.current && movedByReader(root.current, own)) leave()
+    const el = root.current
+    if (!el) return
+    const h = hand.current
+    h.gesture ??= { from: h.last, byHand: false }
+    h.gesture.byHand ||= h.input
+    h.last = { left: el.scrollLeft, top: el.scrollTop }
+    clearTimeout(h.ends)
+    h.ends = setTimeout(() => (h.gesture = undefined), GESTURE)
+    if (follow && !told.current && movedByReader(el, own, h)) leave()
   })
   React.useLayoutEffect(() => {
     const el = root.current
-    el?.addEventListener('scroll', onScrolled, { passive: true })
-    return () => el?.removeEventListener('scroll', onScrolled)
+    if (!el) return
+    const h = hand.current
+    // Only tells a slanted trackpad or finger from a script, which has neither.
+    let over: ReturnType<typeof setTimeout>
+    const onInput = () => {
+      h.input = true
+      clearTimeout(over)
+      over = setTimeout(() => (h.input = false), INPUT)
+    }
+    const inputs = ['wheel', 'touchstart', 'touchmove'] as const
+    for (const type of inputs) el.addEventListener(type, onInput, { passive: true })
+    el.addEventListener('scroll', onScrolled, { passive: true })
+    return () => {
+      for (const type of inputs) el.removeEventListener(type, onInput)
+      el.removeEventListener('scroll', onScrolled)
+      clearTimeout(over)
+      clearTimeout(h.ends)
+      h.input = false
+      h.gesture = undefined
+    }
   }, [root, onScrolled])
   React.useLayoutEffect(() => {
     const el = root.current
     // Where the view opens depends on its width, as the heads do: not before that is measured.
     if (!el || !view.measured) return
     const old = shown.current
+    // A view that was never shown has no position yet: it opens when it is.
+    if (!old && !el.clientWidth) return
     shown.current = { from, to, hourWidth, show, follow }
     // A hidden view has no position. When it is shown again, nobody has moved it.
     if (follow && !el.clientWidth) {
@@ -285,8 +320,14 @@ function Grid({ part, ref, maxHeight = '44rem', rows, events, range: given, rowH
       return
     }
     let following = follow
+    // Followed again, maybe before the range with now is there: where the view is
+    // was not a move against this, and the next move counts.
+    if (follow && old && !old.follow) {
+      told.current = false
+      own.current = { left: el.scrollLeft, content: el.scrollWidth }
+    }
     // The reader can have moved it before the browser told: do not write over that.
-    if (following && old?.follow && !told.current && movedByReader(el, own)) {
+    if (following && old?.follow && !told.current && movedByReader(el, own, hand.current)) {
       following = false
       at.current.left = el.scrollLeft
       leave()
@@ -319,6 +360,9 @@ function Grid({ part, ref, maxHeight = '44rem', rows, events, range: given, rowH
     if ((keep === undefined && !followed) || Math.abs(el.scrollLeft - Math.max(0, left)) >= 1) el.scrollLeft = Math.max(0, left)
     read()
     own.current = { left: at.current.left, content: el.scrollWidth }
+    // The view's own way is no part of a gesture that goes on.
+    hand.current.last = at.current
+    if (hand.current.gesture) hand.current.gesture.from = at.current
     if (following) told.current = false
     // Not where the content ended before the position asked for: the view shows an earlier time then.
     kept.current = keep === undefined || Math.abs(at.current.left - left) >= 1 ? undefined : { left: at.current.left, time: keep }
@@ -341,6 +385,8 @@ function Grid({ part, ref, maxHeight = '44rem', rows, events, range: given, rowH
     if (!by) return
     el.scrollTop = y + by
     read()
+    hand.current.last = at.current
+    if (hand.current.gesture) hand.current.gesture.from = at.current
   }, [rows, tops, root, at, read])
 
   // ---- Focus and keys ----
@@ -651,15 +697,35 @@ interface Placed {
   content: number
 }
 
+/** What tells a gesture of a hand from other moves. */
+interface Hand {
+  /** A wheel or a finger was on the view just now. */
+  input: boolean
+  /** Where the view was last seen. */
+  last: { left: number; top: number }
+  /** The scroll that is going on, if one is: from where, and whether by hand. */
+  gesture?: { from: { left: number; top: number }; byHand: boolean }
+  /** The timer that ends the gesture. */
+  ends?: ReturnType<typeof setTimeout>
+}
+
 /**
  * The view is elsewhere sideways than it left itself, and not because the
- * browser cut the position when the view got wider or the content narrower.
+ * browser cut the position when the view got wider or the content narrower, or
+ * because a hand that scrolled up or down was not quite straight.
  */
-function movedByReader(el: HTMLElement, own: { current?: Placed }): boolean {
+function movedByReader(el: HTMLElement, own: { current?: Placed }, hand: Hand): boolean {
   const placed = own.current
   const x = el.scrollLeft
   // Browsers round positions to their pixels.
   if (!placed || !el.clientWidth || Math.abs(x - placed.left) <= 1) return false
+  const from = hand.gesture?.from ?? hand.last
+  const side = Math.abs(x - from.left)
+  const down = Math.abs(el.scrollTop - from.top)
+  if ((hand.gesture?.byHand || hand.input) && down > 1 && (side < SLANT || side * 4 < down)) {
+    own.current = { left: x, content: el.scrollWidth }
+    return false
+  }
   // A cut position is at the end, of the content as it is or as it was: the
   // heads of the rows can have got wider since the browser cut it.
   if (x > placed.left || x < Math.min(placed.content, el.scrollWidth) - el.clientWidth - 1) return true

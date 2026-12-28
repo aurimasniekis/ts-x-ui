@@ -707,6 +707,29 @@ describe('following the clock', () => {
     until(10)
     expect(region().scrollLeft).toBe(left(14))
   })
+  it('counts the next move when follow is true again before the range with now is there', () => {
+    const { again } = following({ range: next, showTime: at(24 + 8) })
+    vi.setSystemTime(at(9))
+    scrollTo(2000)
+    again({ follow: true, showTime: undefined })
+    // Neither the clock nor up and down takes the old position for a new move.
+    until(10)
+    scrollTo(2000, 10)
+    expect(onFollowChange).toHaveBeenCalledTimes(1)
+    scrollTo(1500, 10)
+    expect(onFollowChange).toHaveBeenCalledTimes(2)
+    // It does not follow now, so the other range does not take it to now.
+    again({ range })
+    expect(region().scrollLeft).toBe(24 * 120)
+  })
+  it('goes to now when the range with it arrives after follow', () => {
+    const { again } = following({ range: next, showTime: at(24 + 8) })
+    scrollTo(2000)
+    again({ follow: true, showTime: undefined })
+    again({ range })
+    expect(region().scrollLeft).toBe(left(9))
+    expect(onFollowChange).toHaveBeenCalledTimes(1)
+  })
   it('opens at showTime without following, and then leaves the position alone', () => {
     const { again } = following({ follow: false, showTime: at(12) })
     expect(region().scrollLeft).toBe(left(12))
@@ -775,6 +798,93 @@ describe('following the clock', () => {
     scrollTo(3000)
     again({ showTime: at(2) })
     expect(region().scrollLeft).toBe(left(2))
+  })
+})
+
+describe('following, by hand and slightly slanted', () => {
+  const onFollowChange = vi.fn()
+  beforeEach(() => {
+    onFollowChange.mockClear()
+    vi.useFakeTimers({ now: START + 9 * HOUR, toFake: ['Date', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout'] })
+  })
+  const start = 9 * 120 - 824 / 8
+  const days = { from: range.from, to: next.to }
+  const open = () => view({ range: days, rows: many, events: crowd, defaultFollow: true, onFollowChange })
+  /** A step of a wheel or a finger, as a trackpad gives many in one gesture. */
+  const step = (x: number, y: number, input: 'wheel' | 'touchMove' | 'script' = 'wheel') => {
+    if (input !== 'script') fireEvent[input](region())
+    scrollTo(region().scrollLeft + x, region().scrollTop + y)
+    act(() => vi.advanceTimersByTime(16))
+  }
+  const rest = () => act(() => vi.advanceTimersByTime(1000))
+
+  it.each([
+    [1, 30],
+    [2, 20],
+    [3, 20],
+    [-3, -20],
+  ])('keeps following over steps of %i sideways and %i down', (x, y) => {
+    open()
+    if (y < 0) step(0, 1000)
+    rest()
+    for (let n = 0; n < 12; n++) step(x, y)
+    expect(onFollowChange).not.toHaveBeenCalled()
+    // Nor does what is left of the way count with the next one.
+    rest()
+    step(0, 30)
+    expect(onFollowChange).not.toHaveBeenCalled()
+  })
+  it('judges each gesture on its own', () => {
+    open()
+    for (let gesture = 0; gesture < 5; gesture++) {
+      for (let n = 0; n < 4; n++) step(1, 30)
+      rest()
+    }
+    expect(onFollowChange).not.toHaveBeenCalled()
+  })
+  it.each([
+    [6, 20],
+    [20, 20],
+    [150, 0],
+    [2, 0],
+  ])('stops over steps of %i sideways and %i down', (x, y) => {
+    open()
+    for (let n = 0; n < 12; n++) step(x, y)
+    expect(onFollowChange.mock.calls).toEqual([[false]])
+  })
+  it('keeps following under a finger that is not quite straight', () => {
+    open()
+    for (let n = 0; n < 12; n++) step(1, 30, 'touchMove')
+    expect(onFollowChange).not.toHaveBeenCalled()
+  })
+  it('takes a script that moves it both ways for a move, however long the way down', () => {
+    open()
+    step(0, 30)
+    rest()
+    step(-100, 2000, 'script')
+    expect(onFollowChange.mock.calls).toEqual([[false]])
+  })
+  it('keeps following when the clock ticks in a slanted gesture', () => {
+    open()
+    for (let n = 0; n < 5; n++) step(1, 30)
+    act(() => {
+      vi.setSystemTime(START + 10 * HOUR - 30_000)
+      vi.advanceTimersByTime(30_000)
+    })
+    expect(region().scrollLeft).toBe(start + 120)
+    for (let n = 0; n < 5; n++) step(1, 30)
+    expect(onFollowChange).not.toHaveBeenCalled()
+  })
+})
+
+describe('a view that mounts hidden', () => {
+  it.each([{}, { follow: false }])('opens at showTime when it is shown (%o)', (props) => {
+    let width = 0
+    Object.defineProperty(Element.prototype, 'clientWidth', { configurable: true, get: () => width })
+    view({ ...props, showTime: new Date(START + 12 * HOUR) })
+    width = 1000
+    fireEvent.scroll(region())
+    expect(region().scrollLeft).toBe(12 * 120 - 824 / 8)
   })
 })
 

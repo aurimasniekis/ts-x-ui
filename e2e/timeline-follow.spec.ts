@@ -97,6 +97,25 @@ test('stops when a script moves it elsewhere, not to the same place', async ({ p
   await expect(state(page)).toHaveText('no, 1 changes')
 })
 
+test('a slightly slanted wheel goes on following, a slanted one does not', async ({ page }) => {
+  await open(page)
+  const top = () => grid(page).evaluate((el) => el.scrollTop)
+  for (let n = 0; n < 12; n++) await wheel(page, 1, 30)
+  await expect.poll(top).toBeGreaterThan(200)
+  await rest(page)
+  await expect(state(page)).toHaveText('yes, 0 changes')
+  await later(page, '2026-01-06T10:30:00Z')
+  await at(page, await opens(page, 10.5))
+  for (let n = 0; n < 12; n++) await wheel(page, 20, 20)
+  await expect(state(page)).toHaveText('no, 1 changes')
+})
+
+test('takes a script that moves it far down and a little sideways for a move', async ({ page }) => {
+  await open(page)
+  await grid(page).evaluate((el) => el.scrollTo(el.scrollLeft - 40, 400))
+  await expect(state(page)).toHaveText('no, 1 changes')
+})
+
 test('takes another day with its time at once, and keeps it', async ({ page }) => {
   await open(page)
   const tomorrow = page.getByRole('button', { name: 'Tomorrow at 8' })
