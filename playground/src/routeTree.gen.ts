@@ -19,6 +19,7 @@ import { Route as ScreensCalendarRouteImport } from './routes/screens.calendar'
 import { Route as ScreensFailedLoadRouteImport } from './routes/screens.failed-load'
 import { Route as ScreensFieldEndsRouteImport } from './routes/screens.field-ends'
 import { Route as ScreensFrameRouteImport } from './routes/screens.frame'
+import { Route as ScreensGroupsRouteImport } from './routes/screens.groups'
 import { Route as ScreensIncompleteRouteImport } from './routes/screens.incomplete'
 import { Route as ScreensIncompletePlacesRouteImport } from './routes/screens.incomplete-places'
 import { Route as ScreensLoginRouteImport } from './routes/screens.login'
@@ -89,6 +90,11 @@ const ScreensFieldEndsRoute = ScreensFieldEndsRouteImport.update({
 const ScreensFrameRoute = ScreensFrameRouteImport.update({
   id: '/screens/frame',
   path: '/screens/frame',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ScreensGroupsRoute = ScreensGroupsRouteImport.update({
+  id: '/screens/groups',
+  path: '/screens/groups',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ScreensIncompleteRoute = ScreensIncompleteRouteImport.update({
@@ -207,6 +213,7 @@ export interface FileRoutesByFullPath {
   '/screens/failed-load': typeof ScreensFailedLoadRoute
   '/screens/field-ends': typeof ScreensFieldEndsRoute
   '/screens/frame': typeof ScreensFrameRoute
+  '/screens/groups': typeof ScreensGroupsRoute
   '/screens/incomplete': typeof ScreensIncompleteRoute
   '/screens/incomplete-places': typeof ScreensIncompletePlacesRoute
   '/screens/login': typeof ScreensLoginRoute
@@ -240,6 +247,7 @@ export interface FileRoutesByTo {
   '/screens/failed-load': typeof ScreensFailedLoadRoute
   '/screens/field-ends': typeof ScreensFieldEndsRoute
   '/screens/frame': typeof ScreensFrameRoute
+  '/screens/groups': typeof ScreensGroupsRoute
   '/screens/incomplete': typeof ScreensIncompleteRoute
   '/screens/incomplete-places': typeof ScreensIncompletePlacesRoute
   '/screens/login': typeof ScreensLoginRoute
@@ -274,6 +282,7 @@ export interface FileRoutesById {
   '/screens/failed-load': typeof ScreensFailedLoadRoute
   '/screens/field-ends': typeof ScreensFieldEndsRoute
   '/screens/frame': typeof ScreensFrameRoute
+  '/screens/groups': typeof ScreensGroupsRoute
   '/screens/incomplete': typeof ScreensIncompleteRoute
   '/screens/incomplete-places': typeof ScreensIncompletePlacesRoute
   '/screens/login': typeof ScreensLoginRoute
@@ -309,6 +318,7 @@ export interface FileRouteTypes {
     | '/screens/failed-load'
     | '/screens/field-ends'
     | '/screens/frame'
+    | '/screens/groups'
     | '/screens/incomplete'
     | '/screens/incomplete-places'
     | '/screens/login'
@@ -342,6 +352,7 @@ export interface FileRouteTypes {
     | '/screens/failed-load'
     | '/screens/field-ends'
     | '/screens/frame'
+    | '/screens/groups'
     | '/screens/incomplete'
     | '/screens/incomplete-places'
     | '/screens/login'
@@ -375,6 +386,7 @@ export interface FileRouteTypes {
     | '/screens/failed-load'
     | '/screens/field-ends'
     | '/screens/frame'
+    | '/screens/groups'
     | '/screens/incomplete'
     | '/screens/incomplete-places'
     | '/screens/login'
@@ -409,6 +421,7 @@ export interface RootRouteChildren {
   ScreensFailedLoadRoute: typeof ScreensFailedLoadRoute
   ScreensFieldEndsRoute: typeof ScreensFieldEndsRoute
   ScreensFrameRoute: typeof ScreensFrameRoute
+  ScreensGroupsRoute: typeof ScreensGroupsRoute
   ScreensIncompleteRoute: typeof ScreensIncompleteRoute
   ScreensIncompletePlacesRoute: typeof ScreensIncompletePlacesRoute
   ScreensLoginRoute: typeof ScreensLoginRoute
@@ -500,6 +513,13 @@ declare module '@tanstack/react-router' {
       path: '/screens/frame'
       fullPath: '/screens/frame'
       preLoaderRoute: typeof ScreensFrameRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/screens/groups': {
+      id: '/screens/groups'
+      path: '/screens/groups'
+      fullPath: '/screens/groups'
+      preLoaderRoute: typeof ScreensGroupsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/screens/incomplete': {
@@ -678,6 +698,7 @@ const rootRouteChildren: RootRouteChildren = {
   ScreensFailedLoadRoute: ScreensFailedLoadRoute,
   ScreensFieldEndsRoute: ScreensFieldEndsRoute,
   ScreensFrameRoute: ScreensFrameRoute,
+  ScreensGroupsRoute: ScreensGroupsRoute,
   ScreensIncompleteRoute: ScreensIncompleteRoute,
   ScreensIncompletePlacesRoute: ScreensIncompletePlacesRoute,
   ScreensLoginRoute: ScreensLoginRoute,

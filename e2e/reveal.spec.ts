@@ -145,6 +145,61 @@ test('a message taller than the room leaves the field in view', async ({ page })
   await expect.poll(() => field.evaluate((el) => el.getBoundingClientRect().top - el.closest('[role=dialog] .overflow-y-auto')!.getBoundingClientRect().top)).toBeLessThan(12)
 })
 
+/** A field of the application with a message of its own, below it or between it and its label. */
+async function described(page: Page, message: 'above' | 'below') {
+  await open(page, 'Own')
+  const field = page.getByRole('dialog').getByLabel('Count')
+  await field.evaluate((el: HTMLInputElement, message) => {
+    const note = document.createElement('p')
+    note.id = 'note'
+    note.textContent = 'Own message'
+    const spacer = () => Object.assign(document.createElement('div'), { style: 'flex:none;height:900px' })
+    // An introduction of the field, a line or two above its label.
+    const intro = [...el.closest('.overflow-y-auto')!.querySelectorAll('p')].find((p) => p.textContent === 'Line 29')!
+    intro.id = 'intro'
+    if (message === 'below') el.after(note)
+    else {
+      // The label far above, and room to have scrolled past the field.
+      el.before(spacer(), note)
+      el.closest('.overflow-y-auto')!.append(spacer())
+    }
+    el.dataset.incomplete = 'x'
+    el.addEventListener(
+      'tsxui:incomplete',
+      (e) => {
+        e.stopImmediatePropagation()
+        e.preventDefault()
+        el.setAttribute('aria-describedby', message === 'below' ? 'intro note' : 'note')
+      },
+      { capture: true },
+    )
+  }, message)
+  return field
+}
+
+const check = (page: Page) => page.getByRole('dialog').getByRole('button', { name: 'Check' }).evaluate((b: HTMLElement) => b.click())
+
+test('a text that introduces the field does not move a field in view', async ({ page }) => {
+  const field = await described(page, 'below')
+  // The label at the top of what is seen, so the introduction is above that.
+  await field.evaluate((el: HTMLInputElement) => {
+    el.labels![0]!.scrollIntoView({ block: 'start' })
+    el.closest('.overflow-y-auto')!.scrollTop -= 12
+  })
+  const before = await place(field)
+  await check(page)
+  await shows(field, page.locator('#note'))
+  await stir(page)
+  expect(await place(field)).toBe(before)
+})
+
+test('a message above its field is seen when the label is far above', async ({ page }) => {
+  const field = await described(page, 'above')
+  await field.evaluate((el) => (el.closest('.overflow-y-auto')!.scrollTop = el.closest('.overflow-y-auto')!.scrollHeight))
+  await check(page)
+  await shows(field, page.locator('#note'))
+})
+
 test('scroll-padding keeps room for a bar of the application', async ({ page }) => {
   await page.setViewportSize(phone)
   await open(page)

@@ -54,7 +54,7 @@ export function EventTypePicker({ value, onChange, error }: { value: readonly st
                       .filter((n) => n.split('.')[0] === g)
                       .map((n) => (
                         <li key={n} className="flex items-center gap-2 py-0.5">
-                          <Checkbox id={`${id}-t-${n}`} checked={value.includes(n)} onCheckedChange={(on) => onChange(on === true ? [...value, n] : value.filter((x) => x !== n))} />
+                          <Checkbox id={`${id}-t-${n}`} aria-invalid={error ? true : undefined} aria-describedby={error ? `${id}-err` : undefined} checked={value.includes(n)} onCheckedChange={(on) => onChange(on === true ? [...value, n] : value.filter((x) => x !== n))} />
                           <label htmlFor={`${id}-t-${n}`} className={cn('truncate font-mono text-[12.5px]', covered(n) ? 'text-muted' : 'text-primary')}>
                             {n}
                             {covered(n) && <span className="font-sans text-micro"> (by pattern)</span>}
@@ -82,7 +82,9 @@ export function EventTypePicker({ value, onChange, error }: { value: readonly st
           <div className="flex items-center gap-1.5">
             <Input
               aria-label="Pattern"
-              aria-describedby={`${id}-hint`}
+              // Without a box to tick, this is where an error is put right.
+              aria-invalid={error && !names.length ? true : undefined}
+              aria-describedby={error && !names.length ? `${id}-err ${id}-hint` : `${id}-hint`}
               inputSize="sm"
               className="min-w-0 flex-1 font-mono"
               placeholder="Pattern, such as user.*"
@@ -104,7 +106,7 @@ export function EventTypePicker({ value, onChange, error }: { value: readonly st
           </p>
         </div>
       </div>
-      <p className={cn('mt-1.5 text-meta font-normal', error ? 'text-danger-fg' : 'text-muted')} role={error ? 'alert' : undefined}>
+      <p id={`${id}-err`} className={cn('mt-1.5 text-meta font-normal', error ? 'text-danger-fg' : 'text-muted')}>
         {error ?? (value.length === 0 ? 'None chosen: every event.' : `${value.length} chosen.`)}
       </p>
     </fieldset>

@@ -506,14 +506,17 @@ export function DateRangeInput({ value, onValueChange, presets = [], timeZone, f
   // With the clear button a day needs more room.
   const day = emptying ? 'w-auto min-w-40' : 'w-auto min-w-29'
   // An empty date without the browser's look can have no width of its own, so it gets one: that of a filled one.
+  // ARIA 1.2 has no aria-invalid for a group: the days say it, with the message.
+  const invalid = !!aria['aria-invalid']
+  const describedBy = invalid ? aria['aria-describedby'] : undefined
   return (
-    <div role="group" {...aria} aria-invalid={undefined} className={cn('flex flex-wrap items-center gap-2', className)}>
+    <div role="group" {...aria} aria-invalid={undefined} aria-describedby={invalid ? undefined : aria['aria-describedby']} className={cn('flex flex-wrap items-center gap-2', className)}>
       <ProblemContext value={around ?? problems}>
-        <DateInput id={id} aria-label={fromLabel} disabled={disabled} className={day} clearable={emptying} clearLabel={clearFromLabel} max={value.to} aria-invalid={wrong || aria['aria-invalid']} value={value.from} onValueChange={(from) => set({ from })} />
+        <DateInput id={id} aria-label={fromLabel} disabled={disabled} className={day} clearable={emptying} clearLabel={clearFromLabel} max={value.to} aria-invalid={wrong || aria['aria-invalid']} aria-describedby={describedBy} value={value.from} onValueChange={(from) => set({ from })} />
         <span aria-hidden="true" className="text-muted">
           –
         </span>
-        <DateInput aria-label={toLabel} disabled={disabled} className={day} clearable={emptying} clearLabel={clearToLabel} min={value.from} aria-invalid={wrong || aria['aria-invalid']} value={value.to} onValueChange={(to) => set({ to })} />
+        <DateInput aria-label={toLabel} disabled={disabled} className={day} clearable={emptying} clearLabel={clearToLabel} min={value.from} aria-invalid={wrong || aria['aria-invalid']} aria-describedby={describedBy} value={value.to} onValueChange={(to) => set({ to })} />
       </ProblemContext>
       {presets.map((p) => (
         <Button key={p.label} size="sm" variant="ghost" disabled={disabled} onClick={() => onValueChange(p.range(zone))}>
@@ -599,11 +602,16 @@ export interface RetentionPolicyInputProps extends ControlProps {
 /** RetentionPolicyInput chooses between keeping forever and keeping for a number of days. */
 export function RetentionPolicyInput({ value, onValueChange, suggestedDays = 90, foreverLabel = 'Keep forever', limitLabel = 'Delete after', className, id, disabled, ...aria }: RetentionPolicyInputProps) {
   const last = React.useRef(value ?? suggestedDays)
+  // With a number of days shown, that is what an error is about and where it is said.
+  const invalid = !!aria['aria-invalid']
+  const days = value !== null
   return (
     <div className={cn('flex flex-wrap items-center gap-x-6 gap-y-2', className)}>
       <RadioGroup
         id={id}
         {...aria}
+        aria-invalid={days ? undefined : aria['aria-invalid']}
+        aria-describedby={days && invalid ? undefined : aria['aria-describedby']}
         label={aria['aria-label'] ?? 'Retention'}
         disabled={disabled}
         columns={2}
@@ -622,6 +630,7 @@ export function RetentionPolicyInput({ value, onValueChange, suggestedDays = 90,
           className="w-32"
           aria-label="Days to keep"
           aria-invalid={value === undefined || value < 1 || aria['aria-invalid']}
+          aria-describedby={invalid ? aria['aria-describedby'] : undefined}
           disabled={disabled}
           value={value}
           onValueChange={(n) => {

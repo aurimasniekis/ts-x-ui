@@ -39,7 +39,8 @@ const form = useAppForm({
 
 **A send that is refused.** The focus goes to the first wrong field of the
 page, the first with `aria-invalid`, which is scrolled into view with its label
-and message. This is so for the errors of a validator, also a slow one, and for
+and message. A [field of several parts](#fields-of-several-parts) is entered at
+the first part to act on. This is so for the errors of a validator, also a slow one, and for
 those of the server that are shown at fields. It does not move when:
 
 - only `FormErrors` has something to say, which announces it;
@@ -48,6 +49,37 @@ those of the server that are shown at fields. It does not move when:
   the focus went elsewhere. A dialog that the send itself opened, to confirm it
   or to ask for the password, does not count, and neither does the send button
   pressed again.
+
+#### Fields of several parts
+
+ARIA 1.2 deprecates `aria-invalid` on a group or a button. So the parts of a
+field say that it is wrong, with its message:
+
+| Field | Takes the focus |
+| --- | --- |
+| `CheckboxGroup`, the events of a webhook | the first box that is not disabled; each one is marked |
+| `RadioGroup` | the chosen option, else the first; each one says the message |
+| `KeyValueEditor` | a key used twice, else the first key, else the button that adds one |
+| `DateRangeInput` | the first day; both are marked |
+| `RetentionPolicyInput` | the number of days, else the chosen option |
+| `Slider` | its thumb |
+| `SecretInput` with a stored secret | "Replace", or "Keep it" |
+| a list of objects in `SchemaForm` | the button that adds a row |
+
+Where no part can take the focus, as with a list that is full or disabled, or
+token permissions with none to choose, the message is an alert. `SchemaForm`
+does not see a `<fieldset disabled>` of your own around it: give it `disabled`
+too.
+
+A button of a field of your own should not have `aria-invalid`: give it
+`data-tsxui-wrong` and point its `aria-describedby` at the message.
+`data-tsxui-wrong="false"` does not count, so `data-tsxui-wrong={!!error}` works.
+
+On the sign-in form, a field that the server marks takes the focus, as in any
+form. Else, when the send has lost the focus, it goes back to the password or
+the code, whatever the reason: a wrong one, a server that cannot be reached,
+too many attempts. Nothing is focused while the form cannot be sent again, as
+with its button disabled.
 
 A field in a part that is hidden cannot take the focus, and nothing opens the
 part: the first wrong field that is shown gets it. A part that is not rendered

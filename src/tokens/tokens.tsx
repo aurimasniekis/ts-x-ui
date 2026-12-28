@@ -122,6 +122,7 @@ export function TokenForm({ onIssued, onClose, lifetimes = [7, 30, 90, 365] }: {
     onSuccess: onIssued,
   })
   const watch = useWatchSend()
+  const permissionsError = React.useId()
   const form = useForm({
     defaultValues: { name: '', days: String(lifetimes.includes(90) ? 90 : lifetimes[0]), scope: 'all' as 'all' | 'some', permissions: [] as string[] },
     canSubmitWhenInvalid: true,
@@ -184,9 +185,9 @@ export function TokenForm({ onIssued, onClose, lifetimes = [7, 30, 90, 365] }: {
             <form.Field name="permissions" validators={{ onSubmit: ({ value }) => (value.length ? undefined : 'Select at least one permission') }}>
               {(f) => (
                 <div className="flex flex-col gap-1.5">
-                  <CheckboxGroup label="Permissions of the token" className="rounded-md border border-default p-3 sm:grid-cols-2" value={f.state.value} onValueChange={f.handleChange} options={mine.map((p) => ({ value: p.id, label: p.label, description: <span className="font-mono text-micro">{p.id}</span> }))} />
+                  <CheckboxGroup label="Permissions of the token" aria-invalid={!!firstError(f.state.meta.errors)} aria-describedby={firstError(f.state.meta.errors) ? permissionsError : undefined} className="rounded-md border border-default p-3 sm:grid-cols-2" value={f.state.value} onValueChange={f.handleChange} options={mine.map((p) => ({ value: p.id, label: p.label, description: <span className="font-mono text-micro">{p.id}</span> }))} />
                   {firstError(f.state.meta.errors) && (
-                    <p role="alert" className="text-meta font-normal text-danger-fg">
+                    <p id={permissionsError} role={mine.length ? undefined : 'alert'} className="text-meta font-normal text-danger-fg">
                       {firstError(f.state.meta.errors)}
                     </p>
                   )}

@@ -47,6 +47,8 @@ export default defineConfig({
     // Engines differ in what becomes of the focus when its element goes.
     { name: 'failed-load-firefox', testMatch: 'failed-load.spec.ts', use: { browserName: 'firefox' } },
     { name: 'failed-load-webkit', testMatch: 'failed-load.spec.ts', use: { browserName: 'webkit' } },
+    { name: 'groups-firefox', testMatch: 'groups.spec.ts', use: { browserName: 'firefox' } },
+    { name: 'groups-webkit', testMatch: 'groups.spec.ts', use: { browserName: 'webkit' } },
     { name: 'session-firefox', testMatch: 'session.spec.ts', use: { browserName: 'firefox' } },
     { name: 'session-webkit', testMatch: 'session.spec.ts', use: { browserName: 'webkit' } },
     // WebKit takes a tap on the browser's own clear button of a search field.

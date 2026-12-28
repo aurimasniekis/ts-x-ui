@@ -75,8 +75,8 @@ export const KeyValueField = bindField<KeyValue[], KeyValueEditorProps>(({ onBlu
 export const SecretField = bindField<SecretValue, SecretInputProps>((c, p) => <SecretInput {...(p as { stored: boolean })} {...c} />)
 export const RetentionField = bindField<number | null | undefined, RetentionPolicyInputProps>(({ onBlur: _, ...c }, p, label) => <RetentionPolicyInput aria-label={label} {...p} {...c} />)
 export const RadioField = bindField<string | undefined, RadioGroupProps<string>>(({ onBlur: _, ...c }, p, label) => <RadioGroup {...p} {...c} label={label} />)
-export const CheckboxGroupField = bindField<string[], CheckboxGroupProps<string>>((c, p, label) => <CheckboxGroup {...p} value={c.value ?? []} onValueChange={c.onValueChange} label={label} />)
-export const SliderField = bindField<number, SliderProps>(({ onBlur, value, onValueChange, id }, p, label) => <Slider {...p} label={label ?? 'Value'} id={id} value={value} onValueChange={onValueChange} onBlur={onBlur} />)
+export const CheckboxGroupField = bindField<string[], CheckboxGroupProps<string>>(({ onBlur: _, required: _r, value, ...c }, p, label) => <CheckboxGroup {...p} {...c} value={value ?? []} label={label} />)
+export const SliderField = bindField<number, SliderProps>(({ required: _, ...c }, p, label) => <Slider {...p} {...c} label={label ?? 'Value'} />)
 
 type ToggleProps = Omit<BoundFieldProps, 'aside' | 'orientation' | 'classNames' | 'styles' | 'slots' | 'slotProps'> & { disabled?: boolean }
 

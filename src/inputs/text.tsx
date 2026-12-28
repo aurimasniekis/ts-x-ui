@@ -175,18 +175,21 @@ export interface SecretInputProps extends Omit<InputProps, 'value' | 'onChange' 
 export function SecretInput({ value, onValueChange, stored, clearable = true, storedLabel = 'Stored. It is not shown again.', disabled, className, ...props }: SecretInputProps) {
   const input = React.useRef<HTMLInputElement>(null)
   const editing = !stored || value.action === 'replace'
+  // An error here is said at the first button, which may not have aria-invalid.
+  const wrong = props['aria-invalid'] ? { 'data-tsxui-wrong': '', 'aria-describedby': props['aria-describedby'] } : undefined
   if (!editing)
     return (
       // The id is not on the button: the field's label would become its name.
       <div id={props.id} className={cn('flex min-h-(--control-md) flex-wrap items-center gap-2 text-[13px]', className)}>
         <span className={cn('min-w-0 flex-1', value.action === 'clear' ? 'text-warning-fg' : 'text-muted')}>{value.action === 'clear' ? 'Will be removed when you save.' : storedLabel}</span>
         {value.action === 'clear' ? (
-          <Button size="sm" disabled={disabled} onClick={() => onValueChange(keepSecret)}>
+          <Button {...wrong} size="sm" disabled={disabled} onClick={() => onValueChange(keepSecret)}>
             Keep it
           </Button>
         ) : (
           <>
             <Button
+              {...wrong}
               size="sm"
               disabled={disabled}
               onClick={() => {

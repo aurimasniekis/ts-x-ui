@@ -68,18 +68,20 @@ function reveal(field: HTMLElement) {
   const doc = field.ownerDocument
   const root = doc.documentElement
   const style = (el: Element) => doc.defaultView!.getComputedStyle(el)
-  // A group has no `labels`, but a label may still name it.
-  const named = (field as HTMLInputElement).labels ?? (field.id ? (field.getRootNode() as Document).querySelectorAll(`label[for="${CSS.escape(field.id)}"]`) : [])
-  const labels = [...named, ...referred(field, 'aria-labelledby')]
-  const messages = [...referred(field, 'aria-describedby'), ...referred(field, 'aria-errormessage')]
+  const labels = [...labelsOf(field), ...referred(field, 'aria-labelledby')]
+  // A group of radio buttons says its message at the one that has the focus.
+  const active = (field.getRootNode() as Document | ShadowRoot).activeElement
+  const parts = active && active !== field && field.contains(active) ? [field, active] : [field]
+  const messages = parts.flatMap((el) => [...referred(el, 'aria-describedby'), ...referred(el, 'aria-errormessage')])
   // Beside the path to the field: only there can something stick over it.
   let beside: Element[] = []
   for (let child: Element = field, el = field.parentElement; el; child = el, el = el.parentElement) {
-    beside.push(...[...el.children].filter((c) => c !== child))
+    beside.push(...[...el.children].filter((c) => c !== child).flatMap(withCells))
     const css = style(el)
     const page = el === root || (el === doc.body && style(root).overflowY === 'visible')
-    if (!page && /auto|scroll|overlay/.test(css.overflowY) && el.scrollHeight > el.clientHeight) {
-      scroll(el, field, labels, messages, beside)
+    if (!page && !/^(visible|clip)?$/.test(css.overflowY)) {
+      if (/auto|scroll|overlay/.test(css.overflowY) && el.scrollHeight > el.clientHeight) scroll(el, field, labels, messages, beside)
+      // What sticks in this box sticks to it, also with nothing to scroll: it covers nothing outside.
       beside = []
     }
     // A dialog or drawer: what is behind it stays where it is.
@@ -87,6 +89,21 @@ function reveal(field: HTMLElement) {
   }
   scroll(doc.scrollingElement ?? root, field, labels, messages, beside)
 }
+
+/**
+ * The labels of the field and of what it is a part of: the label of a group, such
+ * as of checkboxes, names the group and not the one that has the focus.
+ */
+function labelsOf(field: HTMLElement): Element[] {
+  const own = (field as HTMLInputElement).labels
+  const found: Element[] = [...(own ?? [])]
+  for (let el: Element | null = own ? field.parentElement : field; el; el = el.parentElement)
+    if (el.id) found.push(...(field.getRootNode() as Document).querySelectorAll(`label[for="${CSS.escape(el.id)}"]`))
+  return found
+}
+
+/** The head or foot of a table with its rows and cells: it is often the cells that stick. */
+const withCells = (el: Element) => (el.tagName === 'THEAD' || el.tagName === 'TFOOT' ? [el, ...el.querySelectorAll(':scope > tr, :scope > tr > *')] : [el])
 
 const referred = (el: Element, attribute: string) => (el.getAttribute(attribute)?.split(/\s+/) ?? []).flatMap((id) => (el.getRootNode() as Document).getElementById?.(id) ?? [])
 
@@ -107,8 +124,12 @@ function scroll(box: Element, field: HTMLElement, labels: Element[], messages: E
     return true
   }
   const rects = (els: Element[]) => els.filter(moves).map((e) => e.getBoundingClientRect()).filter((r) => r.height > 0)
-  const first = Math.min(own.top, ...rects(labels).map((r) => r.top))
-  const last = Math.max(own.bottom, ...rects(messages).map((r) => r.bottom))
+  const texts = rects(messages)
+  // A message can be above its field, as that of a list above the button that adds
+  // to it. With one below, what is above only introduces the field.
+  const head = texts.some((r) => r.bottom > own.bottom) ? own.top : Math.min(own.top, ...texts.map((r) => r.top))
+  const first = Math.min(head, ...rects(labels).map((r) => r.top))
+  const last = Math.max(own.bottom, ...texts.map((r) => r.bottom))
 
   // The room there is in this box.
   const start = isPage ? 0 : box.getBoundingClientRect().top + box.clientTop
@@ -140,7 +161,7 @@ function scroll(box: Element, field: HTMLElement, labels: Element[], messages: E
       else bottom = Math.min(bottom, r.top)
     }
 
-  const by = distance({ first, field: own.top, last }, top, bottom)
+  const by = distance({ first, field: head, last }, top, bottom)
   if (by) box.scrollBy({ top: by, behavior: 'instant' })
 }
 

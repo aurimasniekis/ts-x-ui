@@ -41,9 +41,34 @@ below 1.0, a minor version can break things; such changes are marked.
   in the middle and another width the time at the left edge. A view at the start
   of its range stays there when only its width changes; a smooth `scrollTo`
   started as the width changes can end early.
+- The messages of the events of a webhook, of the permissions of a token and of
+  a list in `SchemaForm` are no longer alerts: the part that takes the focus
+  says them. One comes back as an alert where no part can take it. Shown by
+  itself, such as an `EventTypePicker` outside a form, or while somebody types,
+  the message is not announced, as that of a `Field`.
 
 ### Fixed
 
+- A refused send moved the focus nowhere when what was wrong was a
+  `CheckboxGroup`, a `KeyValueEditor`, a `Slider`, a stored secret, the events of
+  a webhook or a list of objects in `SchemaForm`. Their parts now say that they
+  are wrong, and the first one to act on takes the focus; see
+  [Forms](docs/forms.md). `CheckboxGroup` takes `id`, `aria-invalid` and
+  `aria-describedby`, and `Slider` gives the last two to its thumb.
+- A screen reader did not say the message of a `DateRangeInput` at its days, and
+  a `RetentionPolicyInput` with a number of days now takes the focus there.
+- A sticky header cell of a table did not count as covering the wrong field
+  below it, unless the whole `thead` was sticky.
+- A sign-in that failed after a click left the focus on the page body, on the
+  sign-in page and in the "Your session has ended" dialog. It now goes to the
+  password or the code, whatever the reason, unless the server marks a field,
+  which then gets it. Nothing is focused while the form cannot be sent again.
+- A screen reader did not say the message of a `RadioGroup`, or of "Keep
+  forever" in a `RetentionPolicyInput`, at the radio button that had the focus.
+- A wrong field whose message is above it, such as a list in `SchemaForm`, could
+  be scrolled to with the message out of view.
+- A wrong field below a box with sticky head cells that does not scroll up and
+  down, such as a wide table, could be scrolled for nothing.
 - In Safari and other WebKit browsers, a send from a partly filled date or time
   field keeps the caret in the part it was in. It went back to the first one.
 - Save did nothing after a refusal until the refused field had been visited and

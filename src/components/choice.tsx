@@ -110,17 +110,20 @@ export interface RadioGroupProps<V extends string> extends GroupProps<V> {
   onValueChange: (v: V) => void
   id?: string
   required?: boolean
+  /** With aria-invalid it is said at each radio button, not at the group. */
   'aria-describedby'?: string
   'aria-invalid'?: boolean
 }
 
-export function RadioGroup<V extends string>({ options, value, onValueChange, label, cards, columns, className, ...props }: RadioGroupProps<V>) {
+export function RadioGroup<V extends string>({ options, value, onValueChange, label, cards, columns, className, 'aria-describedby': describedBy, ...props }: RadioGroupProps<V>) {
   const id = React.useId()
+  // With nothing to choose the group itself takes the focus, and keeps the message.
+  const invalid = !!props['aria-invalid'] && !props.disabled && options.some((o) => !o.disabled)
   return (
-    <R.Root {...props} aria-label={label} value={value ?? null} onValueChange={(v) => onValueChange(v as V)} className={cn('grid grid-cols-1 gap-2.5', className)} style={columns ? { gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` } : undefined}>
+    <R.Root {...props} aria-describedby={invalid ? undefined : describedBy} aria-label={label} value={value ?? null} onValueChange={(v) => onValueChange(v as V)} className={cn('grid grid-cols-1 gap-2.5', className)} style={columns ? { gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` } : undefined}>
       {options.map((o) => (
         <label key={o.value} htmlFor={`${id}-${o.value}`} className={cards ? cardClass : plainClass}>
-          <R.Item id={`${id}-${o.value}`} value={o.value} disabled={o.disabled} className={cn('relative flex size-4 shrink-0 items-center justify-center rounded-full border border-strong bg-field data-[state=checked]:border-accent-solid data-[state=checked]:bg-accent-solid', touch)}>
+          <R.Item id={`${id}-${o.value}`} value={o.value} disabled={o.disabled} aria-describedby={invalid ? describedBy : undefined} className={cn('relative flex size-4 shrink-0 items-center justify-center rounded-full border border-strong bg-field data-[state=checked]:border-accent-solid data-[state=checked]:bg-accent-solid', touch)}>
             <R.Indicator className="size-1.5 rounded-full bg-on-accent" />
           </R.Item>
           <ChoiceText option={o} />
@@ -133,19 +136,26 @@ export function RadioGroup<V extends string>({ options, value, onValueChange, la
 export interface CheckboxGroupProps<V extends string> extends GroupProps<V> {
   value: readonly V[]
   onValueChange: (v: V[]) => void
+  id?: string
+  /** The message of an error. Then it is said at each box, not only at the group. */
+  'aria-describedby'?: string
+  'aria-invalid'?: boolean
 }
 
 /** CheckboxGroup chooses any number of options; the value keeps the order of the options. */
-export function CheckboxGroup<V extends string>({ options, value, onValueChange, label, disabled, cards, columns, className }: CheckboxGroupProps<V>) {
+export function CheckboxGroup<V extends string>({ options, value, onValueChange, label, disabled, cards, columns, className, id: groupId, 'aria-describedby': describedBy, 'aria-invalid': invalid }: CheckboxGroupProps<V>) {
   const id = React.useId()
+  // ARIA 1.2 has no aria-invalid for a group: each box says it, with the message.
   return (
-    <div role="group" aria-label={label} className={cn('grid grid-cols-1 gap-2.5', className)} style={columns ? { gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` } : undefined}>
+    <div role="group" id={groupId} aria-label={label} aria-describedby={invalid ? undefined : describedBy} className={cn('grid grid-cols-1 gap-2.5', className)} style={columns ? { gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` } : undefined}>
       {options.map((o) => (
         <label key={o.value} htmlFor={`${id}-${o.value}`} className={cards ? cardClass : plainClass}>
           <Checkbox
             id={`${id}-${o.value}`}
             checked={value.includes(o.value)}
             disabled={disabled || o.disabled}
+            aria-invalid={invalid || undefined}
+            aria-describedby={invalid ? describedBy : undefined}
             onCheckedChange={(on) => onValueChange(options.map((x) => x.value).filter((v) => (v === o.value ? on === true : value.includes(v))))}
           />
           <ChoiceText option={o} />
@@ -164,13 +174,13 @@ export interface SliderProps extends Omit<React.ComponentProps<typeof L.Root>, '
   format?: (v: number) => string
 }
 
-export function Slider({ value, onValueChange, label, format, className, ...props }: SliderProps) {
+export function Slider({ value, onValueChange, label, format, className, 'aria-invalid': invalid, 'aria-describedby': describedBy, ...props }: SliderProps) {
   return (
     <L.Root value={[value]} onValueChange={([v]) => v !== undefined && onValueChange(v)} className={cn('relative flex h-5 w-full touch-none items-center select-none data-[disabled]:opacity-45', className)} {...props}>
       <L.Track className="relative h-1 grow rounded-full bg-strong">
         <L.Range className="absolute h-full rounded-full bg-accent" />
       </L.Track>
-      <L.Thumb aria-label={label} aria-valuetext={format?.(value)} className={cn('relative block size-4 rounded-full border border-default bg-primary shadow-sm', touch)} />
+      <L.Thumb aria-label={label} aria-valuetext={format?.(value)} aria-invalid={invalid} aria-describedby={describedBy} className={cn('relative block size-4 rounded-full border border-default bg-primary shadow-sm aria-[invalid=true]:border-field-line-invalid', touch)} />
     </L.Root>
   )
 }
