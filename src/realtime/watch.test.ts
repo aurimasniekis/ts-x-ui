@@ -92,6 +92,27 @@ describe('createWatch', () => {
     expect(onStart).toHaveBeenCalledTimes(1)
   })
 
+  it('does not call onStart when the changes of the last seconds follow', async () => {
+    FakeSource.last.emit('position', { seq: 7, within: 12 })
+    FakeSource.last.emit('change', change(8))
+    expect(onStart).not.toHaveBeenCalled()
+    expect(seen).toEqual([8])
+    FakeSource.last.onerror?.()
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(FakeSource.last.url).toBe('/api/v1/changes?after=8')
+  })
+
+  it('calls onStart when covers says that the changes do not reach back far enough', () => {
+    const start = vi.fn()
+    const covers = vi.fn(() => false)
+    const own = createWatch({ url: () => '/changes', onChange: () => {}, onGap, onStart: start, covers, checkSession: () => Promise.resolve(true), createEventSource: (u) => new FakeSource(u) })
+    own.start()
+    FakeSource.last.emit('position', { seq: 7, within: 12 })
+    expect(covers).toHaveBeenCalledWith(12)
+    expect(start).toHaveBeenCalledTimes(1)
+    own.stop()
+  })
+
   it('resumes from the position when nothing changed yet', async () => {
     FakeSource.last.emit('position', { seq: 0 })
     FakeSource.last.onerror?.()

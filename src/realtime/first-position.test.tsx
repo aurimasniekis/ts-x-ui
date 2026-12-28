@@ -29,8 +29,10 @@ describe('what was fetched before the first position of the stream', () => {
     sources = []
     server = 'old'
     delay = 0
+    pageAge(2000)
   })
   afterEach(() => {
+    vi.restoreAllMocks()
     vi.useRealTimers()
   })
 
@@ -63,12 +65,20 @@ describe('what was fetched before the first position of the stream', () => {
     return <p>later {q.data}</p>
   }
 
-  async function start() {
+  /** Both clocks of a page that was opened this long ago. */
+  function pageAge(ms: number) {
+    vi.spyOn(performance, 'now').mockReturnValue(ms)
+    vi.setSystemTime(performance.timeOrigin + ms)
+  }
+  const within = () => new URL(source().url, 'http://x').searchParams.get('within')
+
+  async function start(prepare?: (qc: QueryClient) => void) {
     load.mockClear()
     loadSession.mockClear()
     loadLater.mockClear()
     states.length = 0
     const qc = new QueryClient()
+    prepare?.(qc)
     const client = createClient({ fetch: () => Promise.resolve(Response.json({ authenticated: true })) })
     const create = (url: string) => {
       const s = new FakeSource(url)
@@ -101,6 +111,7 @@ describe('what was fetched before the first position of the stream', () => {
     await pass(1)
     return {
       qc,
+      switchOn: () => view.rerender(tree({})),
       showLater: () => view.rerender(tree({ later: true })),
       switchOff: (later = false) => view.rerender(tree({ later, enabled: false })),
       removeProvider: () => view.rerender(tree({ provider: false })),
@@ -182,6 +193,123 @@ describe('what was fetched before the first position of the stream', () => {
     position()
     await pass(500)
     expect(loadLater).toHaveBeenCalledTimes(1)
+  })
+
+  describe('when the server replays the last seconds', () => {
+    const covered = () => act(() => source().emit('position', { seq: 4, within: Number(within()) }))
+
+    it('asks for the age of the page and a margin, and nothing is fetched twice', async () => {
+      await start()
+      expect(source().url).toBe('/api/v1/changes?live=1&within=12')
+      covered()
+      await pass(1000)
+      expect(load).toHaveBeenCalledTimes(1)
+      expect(loadSession).toHaveBeenCalledTimes(1)
+    })
+
+    it('fetches what a replayed change affects', async () => {
+      await start()
+      covered()
+      server = 'new'
+      change(5)
+      await pass(200)
+      expect(screen.getByText('ships new')).toBeInTheDocument()
+      expect(load).toHaveBeenCalledTimes(2)
+      expect(loadSession).toHaveBeenCalledTimes(1)
+    })
+
+    it('fetches again when the position has no within, as from an older server', async () => {
+      await start()
+      expect(within()).toBe('12')
+      position()
+      await pass(1)
+      expect(load).toHaveBeenCalledTimes(2)
+    })
+
+    it('works the value out anew for each failed attempt, then leaves it out for a server that refuses it', async () => {
+      await start()
+      const sent = [within()]
+      for (const age of [20_000, 40_000, 60_000]) {
+        pageAge(age)
+        act(() => source().onerror?.())
+        await pass(5000)
+        sent.push(within())
+      }
+      // The wait before an attempt is part of the age. No value: the fourth attempt.
+      expect(sources).toHaveLength(4)
+      expect(sent[0]).toBe('12')
+      expect(Number(sent[1])).toBeGreaterThanOrEqual(30)
+      expect(Number(sent[2])).toBeGreaterThanOrEqual(50)
+      expect(sent[3]).toBeNull()
+      expect(source().url).toBe('/api/v1/changes?live=1')
+      server = 'new'
+      position()
+      await pass(1)
+      expect(screen.getByText('ships new')).toBeInTheDocument()
+    })
+
+    it.each([
+      [290_000, '300'],
+      [290_001, null],
+    ])('leaves it out above 300 s (page of %i ms)', async (age, sent) => {
+      pageAge(age)
+      await start()
+      expect(within()).toBe(sent)
+    })
+
+    it('counts from the page at a later start', async () => {
+      const view = await start()
+      covered()
+      view.switchOff()
+      pageAge(100_000)
+      view.switchOn()
+      await pass(1)
+      expect(sources).toHaveLength(2)
+      expect(within()).toBe('110')
+      covered()
+      await pass(1000)
+      expect(load).toHaveBeenCalledTimes(1)
+    })
+
+    it('counts from older data that was restored into the cache', async () => {
+      await start((qc) => qc.setQueryData(['saved'], 'x', { updatedAt: Date.now() - 60_000 }))
+      expect(within()).toBe('70')
+    })
+
+    it.each([
+      ['nothing', 4000, 1],
+      ['what was fetched', 22_000, 2],
+    ])('fetches %s again when the stream reaches the server late (page of %i ms)', async (_, age, loads) => {
+      await start()
+      expect(within()).toBe('12')
+      pageAge(age)
+      server = 'new'
+      covered()
+      await pass(1000)
+      expect(load).toHaveBeenCalledTimes(loads)
+      expect(loadSession).toHaveBeenCalledTimes(1)
+    })
+
+    it('fetches again when older data was restored after the stream was opened', async () => {
+      const { qc } = await start()
+      qc.setQueryData(['saved'], 'x', { updatedAt: Date.now() - 200_000 })
+      server = 'new'
+      covered()
+      await pass(1000)
+      expect(screen.getByText('ships new')).toBeInTheDocument()
+      expect(qc.getQueryState(['saved'])?.isInvalidated).toBe(true)
+    })
+
+    it('leaves it out when data is dated in the future, whose age is not known', async () => {
+      await start((qc) => qc.setQueryData(['saved'], 'x', { updatedAt: Date.now() + 60_000 }))
+      expect(within()).toBeNull()
+    })
+
+    it('counts the sleep of a machine, which the monotonic clock may not', async () => {
+      vi.setSystemTime(performance.timeOrigin + 200_000)
+      await start()
+      expect(within()).toBe('210')
+    })
   })
 
   /** A stream with a position, and then a query whose first fetch of 1 s is running. */

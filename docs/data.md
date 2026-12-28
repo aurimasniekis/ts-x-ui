@@ -85,16 +85,43 @@ repeated. A running fetch of a query on screen that already has data is
 cancelled and started again, as `invalidateQueries` does.
 
 A stream that has no change to continue from, at the first start, at a later
-one, or after it ended before its `position`, does not report what changed
-before that position. So when the position arrives, what was fetched or began to
-be fetched before it is fetched again, once: queries on screen at once, others
-when they are next used. A first fetch that is still running is left to finish
-and then repeated. Queries that start after the position are not fetched twice.
-The `session` query is left alone, and so is a query that has only failed. On a
-usual page load this means a second request for most of what the page shows.
-A query with `staleTime: 'static'` is never fetched again: use it only for what
-no change affects, and it is spared the second request.
-`createWatch` tells you the same moment with `onStart`.
+one, or after it ended before its `position`, would not report what changed
+before it connected. So `RealtimeProvider` asks for the changes of the last
+seconds: `live=1&within=<seconds>`. The value is the age of the page, or of
+older data that was restored into the query cache, plus 10 s. The margin covers
+the longest write transaction, because a change gets its time shortly before its
+commit. It is worked out anew for every connection.
+
+A server that can replay that far, such as go-x changefeed 0.3.0, answers with
+`within` in `position` and then sends those changes. They are handled like any
+other change, so **a usual page load asks for everything once**, and again only
+for what a replayed change affects. The data may have that change already.
+
+The request may reach the server long after the value was worked out, or older
+data may be restored meanwhile. So the age is checked again when `position`
+arrives: if less than 5 s of the margin is left, it counts as not covered.
+
+The server cannot when the value is above 300 s, when too much changed (go-x:
+more than 1000 changes), or when its log does not reach back that far. Then, and
+with a server that does not know `within`, `position` has none and what was
+fetched or began to be fetched before it is fetched again, once: queries on
+screen at once, others when they are next used. Above 300 s, or with data dated
+in the future, the provider does not send `within`, so a later start on a page that has been open for a while
+does this.
+
+For this second fetch, a first fetch that is still running is left to finish and
+then repeated. Queries that start after the position are not fetched twice. The
+`session` query is left alone, and so is a query that has only failed. A query
+with `staleTime: 'static'` is never fetched again: use it only for what no
+change affects.
+
+A server of your own has to ignore parameters it does not know. One that refuses
+`within` refuses the first three connections; after that the provider connects
+without it and fetches again, some seconds later than usual.
+
+`createWatch` sends what your `url` returns, and calls `onStart` for a
+`position` without `within`. If `url` adds `within`, work it out on every call,
+and give `covers` to say when a `position` with `within` came too late.
 
 Inside an `AuthProvider` the page follows the session. After the third "not
 signed in" the dialog "Your session has ended" opens over a page of `AuthGuard`, as it does
@@ -119,6 +146,12 @@ A change invalidates the queries that `affected` names:
 useLiveEvent('ship', (e) => …)
 const { state } = useRealtimeConnection()
 ```
+
+A listener of `useLiveEvent` also gets the replayed changes, so some can be
+from before the page was loaded. After a later start a change can come a second
+time; `seq` tells. Before a toast or a sound, check that the
+change is news: compare it with what the page shows, or look at `at`, the time
+the server recorded it (Unix milliseconds, by the server's clock).
 
 After a gap in the stream everything is invalidated, because changes may have
 been missed.
