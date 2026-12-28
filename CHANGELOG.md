@@ -30,6 +30,9 @@ below 1.0, a minor version can break things; such changes are marked.
 
 - "Show password" now takes a touch over 44 px on touch screens. It looks as
   before.
+- On touch screens a tap at the end of a long text in `PasswordInput`,
+  `SearchInput` or a `clearable` `Combobox` pressed the button after it instead
+  of placing the cursor. The text now ends before the button.
 - On the sign-in page at 320 px with very large text, "Use a recovery code" now
   wraps, and the page no longer scrolls sideways.
 - A half-filled form was lost when somebody with two-factor sign-in signed in

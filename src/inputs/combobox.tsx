@@ -368,6 +368,8 @@ export function Combobox<O extends ComboboxOption = ComboboxOption>(given: Combo
   const root = React.useRef<HTMLDivElement>(null)
   const part = useParts<ComboboxPart, ComboboxState>('Combobox', custom, { open: box.open, loading: box.loading }, { size })
   const customValue = chosen && renderValue && !box.open
+  // With the clear button the text ends further in on touch: before the 44 px that the button takes.
+  const canClear = clearable && value !== null
   return (
     <P.Root open={box.open} onOpenChange={box.setOpen}>
       <P.Anchor asChild>
@@ -393,15 +395,15 @@ export function Combobox<O extends ComboboxOption = ComboboxOption>(given: Combo
             onChange: (e: React.ChangeEvent<HTMLInputElement>) => box.setQuery(e.target.value),
             onClick: () => box.setOpen(true),
             onBlur,
-            className: cn(inputClass, inputSizes[size], 'truncate', clearable && value !== null ? 'pr-14' : 'pr-8', !box.open && chosen?.icon && !renderValue && 'pl-8.5', customValue && 'text-transparent'),
+            className: cn(inputClass, inputSizes[size], 'truncate', canClear ? 'pr-14 pointer-coarse:pr-15' : 'pr-8', !box.open && chosen?.icon && !renderValue && 'pl-8.5', customValue && 'text-transparent'),
           }),
           customValue ? (
-            <span key="value" aria-hidden="true" className="pointer-events-none absolute right-14 left-(--control-px) truncate text-[14px] text-primary">
+            <span key="value" aria-hidden="true" className={cn('pointer-events-none absolute right-14 left-(--control-px) truncate text-[14px] text-primary', canClear && 'pointer-coarse:right-15')}>
               {renderValue(chosen)}
             </span>
           ) : null,
           <span key="end" className="absolute right-2 flex items-center gap-1">
-            {clearable && value !== null && !disabled
+            {canClear && !disabled
               ? part('clear', 'button', { type: 'button', 'aria-label': 'Clear', className: iconButton, onClick: () => (set(null), field.current?.focus()) }, <X key="x" aria-hidden="true" />)
               : null}
             {box.loading ? <Spinner size={14} /> : <ChevronDown aria-hidden="true" className="pointer-events-none size-4 text-muted" strokeWidth={1.75} />}
