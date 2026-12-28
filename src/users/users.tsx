@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { useForm } from '@tanstack/react-form'
+import { useForm, useStore } from '@tanstack/react-form'
 import { queryOptions, useQuery } from '@tanstack/react-query'
 import { Ban, CircleCheck, Pencil, Plus, ScrollText, ShieldOff, Trash2, Users as UsersIcon } from 'lucide-react'
 import { ApiError, errorMessage, type BaseClient, type Versioned } from '../api/client.js'
@@ -122,6 +122,11 @@ function OpenUserForm({ user: given, onClose, toInput = (i) => i, children, onSa
   const self = useSession()?.user?.id === u?.id && !!u
   const { roles, strongest, query } = useRoles()
   const { save } = useUserActions()
+  // After a save of its own, the form takes a newer version only while it holds what was sent.
+  const [sent, setSent] = React.useState<string>()
+  const [stored, setStored] = React.useState(false)
+  // Also what is typed into fields of the application, which the values do not have.
+  const [typedSince, setTypedSince] = React.useState(false)
   const form = useForm({
     defaultValues: { username: u?.username ?? '', display_name: u?.display_name ?? '', role: u ? (strongest(u.roles) ?? '') : '', enabled: !u?.disabled, password: '' },
     canSubmitWhenInvalid: true,
@@ -131,6 +136,10 @@ function OpenUserForm({ user: given, onClose, toInput = (i) => i, children, onSa
           () => {
             // A role that was not touched keeps the others the user has.
             const kept = u && v.role === (strongest(u.roles) ?? '') ? (u.roles ?? []) : undefined
+            setSent(JSON.stringify(v))
+            setStored(false)
+            setTypedSince(false)
+            onSaved(undefined)
             return save.mutateAsync({ user, input: toInput({ username: v.username.trim(), display_name: v.display_name.trim(), roles: kept ?? (v.role ? [v.role] : []), disabled: !v.enabled, ...(v.password ? { password: v.password } : {}) }) })
           },
           ['username', 'display_name', 'password', 'roles'],
@@ -139,14 +148,19 @@ function OpenUserForm({ user: given, onClose, toInput = (i) => i, children, onSa
     onSubmit: () => {
       // A form that is gone closes nothing: another may be open by now.
       if (!alive.current) return
-      onSaved(user?.etag)
+      setStored(true)
       onClose()
     },
   })
+  const values = useStore(form.store, (s) => JSON.stringify(s.values))
+  React.useEffect(() => {
+    if (stored) onSaved(!typedSince && values === sent ? user?.etag : undefined)
+  }, [stored, typedSince, values, sent, user, onSaved])
   const conflict = save.error instanceof ApiError && save.error.status === 412
   return (
     <form
       noValidate
+      onChange={() => setTypedSince(true)}
       onSubmit={(e) => {
         e.preventDefault()
         void form.handleSubmit()

@@ -60,7 +60,7 @@ function MyCleanup({ category, onClose }: CleanupDialogProps) {
 
 "Change" in the lists of users and webhooks loads the record and then opens its dialog. The row says that it is loading, and only the latest wish counts: another row action or dialog, or leaving the page, drops the load.
 
-`UserDialog`, `UserForm` and `WebhookDialog` keep the record they were opened for, with its version, also when yours passes on a newer one; another record starts them again. A `UserForm` that stays after it saved takes the newer version you pass on then.
+`UserDialog`, `UserForm` and `WebhookDialog` keep the record they were opened for, with its version, also when yours passes on a newer one; another record starts them again. A `UserForm` that stays after it saved takes the newer version you pass on then, unless something was typed since the save was sent. `onSaved` and `onClose` are not called once the form is gone before its save was answered.
 
 Tables take `columns={(own) => …}` and `rowActions={(row, own) => …}`.
 
@@ -91,7 +91,7 @@ function MailPage() {
 - **Managed fields** are shown with the reason and cannot be changed.
 - **Leaving.** With changes, `useBlocker` holds navigation back. Without it the browser asks before the page is closed; moving inside the application is then not held back.
 
-Another resource (`queryKey`) starts the form again. `SettingsField` puts any control into the form; `useSectionForm()` has the draft for anything else.
+Another resource (`queryKey`) starts the form again, and placeholder data counts as still loading. `SettingsField` puts any control into the form; `useSectionForm()` has the draft for anything else.
 
 ## Audit log
 

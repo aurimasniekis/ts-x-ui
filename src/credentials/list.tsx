@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { hashKey, useQuery } from '@tanstack/react-query'
 import { Ellipsis, KeyRound, Pencil, PlugZap, Plus, Power, RefreshCw, Trash2 } from 'lucide-react'
 import { type Versioned } from '../api/client.js'
 import { useAppMutation } from '../api/mutation.js'
@@ -41,11 +41,22 @@ export interface CredentialListProps extends Partial<SettingsSectionProps> {
 type Asked = { kind: 'rotate' | 'disable' | 'delete'; credential: Credential }
 
 /** CredentialList lists stored credentials, and adds, tests, rotates, disables and deletes them, as far as the source and the provider can. */
-export function CredentialList({ source, providers, canManage = true, rowActions, empty, ...section }: CredentialListProps) {
+export function CredentialList(props: CredentialListProps) {
+  // Here, so that a new secret stays when the source changes: it is shown only once.
+  const [secret, setSecret] = React.useState<{ name: string; value: string }>()
+  return (
+    <>
+      {/* Credentials belong to their source: another one starts again. */}
+      <SourceList key={hashKey(props.source.key)} {...props} onSecret={setSecret} />
+      {secret && <SecretOnceDialog title="Copy the new secret now" label={secret.name} secret={secret.value} onClose={() => setSecret(undefined)} />}
+    </>
+  )
+}
+
+function SourceList({ source, providers, canManage = true, rowActions, empty, onSecret, ...section }: CredentialListProps & { onSecret: (secret: { name: string; value: string }) => void }) {
   const q = useQuery(credentialsQuery(source))
   const [open, setOpen] = React.useState<{ credential?: Versioned<Credential> }>()
   const [asked, setAsked] = React.useState<Asked>()
-  const [secret, setSecret] = React.useState<{ name: string; value: string }>()
   const invalidate = [source.key]
   const test = useAppMutation({
     mutationFn: (c: Credential) => source.test!(c.id),
@@ -57,7 +68,7 @@ export function CredentialList({ source, providers, canManage = true, rowActions
     invalidate,
     forget: true,
     success: (_, c) => `${c.name} has a new secret.`,
-    onSuccess: (r, c) => r?.secret && setSecret({ name: c.name, value: r.secret }),
+    onSuccess: (r, c) => r?.secret && onSecret({ name: c.name, value: r.secret }),
   })
   const setDisabled = useAppMutation({ mutationFn: (v: { credential: Credential; disabled: boolean }) => source.setDisabled!(v.credential.id, v.disabled), invalidate, success: (_, v) => `${v.credential.name} was ${v.disabled ? 'disabled' : 'enabled'}.` })
   const remove = useAppMutation({ mutationFn: (c: Credential) => source.remove!(c.id), invalidate, success: (_, c) => `${c.name} was deleted.` })
@@ -143,7 +154,6 @@ export function CredentialList({ source, providers, canManage = true, rowActions
         )}
       </QueryBoundary>
       {open && <CredentialDialog source={source} providers={providers} credential={open.credential} onClose={() => setOpen((now) => (now === open ? undefined : now))} />}
-      {secret && <SecretOnceDialog title="Copy the new secret now" label={secret.name} secret={secret.value} onClose={() => setSecret(undefined)} />}
       <ConfirmDialog open={asked?.kind === 'rotate'} onOpenChange={close} title={`New secret for ${name}?`} description="The old one stops working at once." confirmLabel="Replace secret" onConfirm={() => rotate.mutateAsync(asked!.credential)} />
       <ConfirmDialog open={asked?.kind === 'disable'} onOpenChange={close} title={`Disable ${name}?`} description="What uses it stops working until you enable it again." confirmLabel="Disable" onConfirm={() => setDisabled.mutateAsync({ credential: asked!.credential, disabled: true })} />
       <ConfirmDialog open={asked?.kind === 'delete'} onOpenChange={close} tone="danger" title={`Delete ${name}?`} description="Its secret is removed for good. What uses it stops working." confirmLabel="Delete credential" onConfirm={() => remove.mutateAsync(asked!.credential)} />

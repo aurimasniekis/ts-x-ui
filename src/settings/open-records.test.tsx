@@ -1,9 +1,9 @@
 import * as React from 'react'
-import { QueryClientProvider } from '@tanstack/react-query'
+import { keepPreviousData, QueryClientProvider, useQuery } from '@tanstack/react-query'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
-import { ApiProvider, createClient, createQueryClient, type Versioned } from '../api/index.js'
+import { describe, expect, it, vi } from 'vitest'
+import { ApiProvider, createClient, createQueryClient, useClient, type Versioned } from '../api/index.js'
 import { AuthProvider } from '../auth/index.js'
 import { Toaster } from '../notifications/index.js'
 import { CredentialDialog, CredentialForm, CredentialList, restCredentials, type Credential, type CredentialProvider } from '../credentials/index.js'
@@ -11,7 +11,7 @@ import { AccessProvider, type Access } from '../permissions/index.js'
 import { CleanupDialog, type StorageCategory } from '../storage/index.js'
 import { UserDialog, UserForm, UsersPage, type User } from '../users/index.js'
 import { WebhookDialog, WebhooksPage, type Webhook } from '../webhooks/index.js'
-import { SectionForm, SettingsTextField, useSettings } from './index.js'
+import { SectionForm, SettingsTextField, settingsQuery, useSettings } from './index.js'
 
 /** What is open belongs to the record it was opened for: its values, its id and its version. */
 
@@ -225,6 +225,108 @@ describe('the webhook list with a drawer', () => {
   })
 })
 
+describe('the list of another source', () => {
+  const other = (id: string, name: string) => credential(id, name)
+  const open = (extra: Record<string, Route> = {}) => {
+    const t = setup(null, {
+      'GET /credentials': () => [200, { items: [credential('a', 'Alpha')] }],
+      'GET /others': () => [200, { items: [other('a', 'Omega')] }],
+      ...extra,
+    })
+    const list = (path: string) => <CredentialList source={restCredentials(t.client, path)} providers={[provider]} />
+    t.show(list('/credentials'))
+    return { ...t, toOther: () => t.show(list('/others')) }
+  }
+
+  it('drops the form for a new credential', async () => {
+    const t = open()
+    await t.user.click((await screen.findAllByRole('button', { name: 'New credential' }))[0]!)
+    await retype(t, 'Name', 'Carol')
+    t.toOther()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    await screen.findByText('Omega')
+    expect(t.writes()).toEqual([])
+  })
+
+  it('drops a load that still runs', async () => {
+    const slow = held([200, credential('a', 'Alpha'), '"a1"'])
+    const t = open({ 'GET /credentials/a': slow.route })
+    await change(t, 'Alpha')
+    t.toOther()
+    await slow.release()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('drops the question to delete', async () => {
+    const t = open()
+    await t.user.click(await screen.findByRole('button', { name: 'Actions for Alpha' }))
+    await t.user.click(await screen.findByRole('menuitem', { name: 'Delete' }))
+    await screen.findByRole('alertdialog')
+    t.toOther()
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    await screen.findByText('Omega')
+    expect(t.writes()).toEqual([])
+  })
+
+  it('still shows a new secret, which is shown only once', async () => {
+    const slow = held([200, { secret: 's3cret_once' }])
+    const t = open({ 'POST /credentials/a/rotate': slow.route })
+    await t.user.click(await screen.findByRole('button', { name: 'Actions for Alpha' }))
+    await t.user.click(await screen.findByRole('menuitem', { name: 'New secret' }))
+    await t.user.click(await screen.findByRole('button', { name: 'Replace secret' }))
+    t.toOther()
+    await slow.release()
+    expect(await screen.findByText('s3cret_once')).toBeInTheDocument()
+  })
+})
+
+describe('a load that somebody else signs in during', () => {
+  it('is dropped', async () => {
+    const slow = held([200, webhook('a', 'Alpha'), '"a1"'])
+    let who = me
+    const t = setup(
+      <AuthProvider features={{}}>
+        <WebhooksPage />
+      </AuthProvider>,
+      {
+        'GET /auth/me': () => [200, who],
+        'GET /webhooks': () => [200, { items: [webhook('a', 'Alpha')] }],
+        'GET /webhooks/a': slow.route,
+        'GET /webhook-deliveries': () => [200, { items: [] }],
+      },
+    )
+    await change(t, 'Alpha')
+    who = { ...me, user: { id: 'other', username: 'other', name: 'Other' } }
+    await act(() => t.qc.invalidateQueries({ queryKey: ['session'] }))
+    await slow.release()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+})
+
+describe('a form that is gone before its save is answered', () => {
+  const saved = [200, {}, '"a2"'] as Answer
+  it.each([
+    ['UserForm', '/users', (done: () => void) => (
+      <AuthProvider features={{}}>
+        <UserForm user={{ data: alice, etag: '"a1"' }} onClose={done} />
+      </AuthProvider>
+    )],
+    ['WebhookDialog', '/webhooks', (done: () => void) => <WebhookDialog webhook={{ data: webhook('a', 'Alpha'), etag: '"a1"' }} onClose={done} onCreated={() => {}} />],
+    ['CredentialForm', '/credentials', (done: () => void) => <WithSource>{(source) => <CredentialForm source={source} provider={provider} credential={{ data: credential('a', 'Alpha'), etag: '"a1"' }} onSaved={done} onCancel={() => {}} />}</WithSource>],
+  ] as const)('%s says nothing more', async (_, path, form) => {
+    const slow = held(saved)
+    const done = vi.fn()
+    const t = setup(null, { [`PUT ${path}/a`]: slow.route })
+    shared = t.client
+    t.show(form(done))
+    await t.user.click(await screen.findByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(t.writes()).toHaveLength(1))
+    t.show(null)
+    await slow.release()
+    expect(done).not.toHaveBeenCalled()
+  })
+})
+
 describe('a dialog that was closed before its save was answered', () => {
   it('does not close the dialog that is open by then', async () => {
     const slow = held([200, webhook('a', 'Alpha'), '"a2"'])
@@ -328,7 +430,7 @@ describe.each(forms)('$name', ({ path, field, one, newer, two, shown, form }) =>
   const valueOf = (r: object) => (r as Record<string, string>)[shown]!
   const input = () => within(screen.getByRole('dialog')).getByLabelText(new RegExp(`^${field}`), { selector: 'input' })
 
-  it('does not mix in a newer version that arrives while it is open', async () => {
+  it('keeps its version while it is open', async () => {
     const t = start()
     await screen.findByRole('dialog')
     t.show(render('"a2"', newer))
@@ -367,6 +469,29 @@ describe('a form that stays after it saved', () => {
     await t.user.click(screen.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(t.writes()[1]).toMatchObject({ ifMatch: '"a2"' }))
   })
+
+  describe.each([forms[1]!, forms[4]!])('$name with something typed since the save was sent', ({ path, field, one, newer, form }) => {
+    it.each(['before', 'after'])('keeps the text and its version, typed %s the answer', async (when) => {
+      const slow = held([200, { ...one }, '"a2"'])
+      let saves = 0
+      const t = setup(null, { [`PUT ${path}/a`]: () => (saves++ === 0 ? slow.route() : [412, { code: 'precondition_failed', title: 'Changed', status: 412 }]) })
+      shared = t.client
+      const render = (version: string, record: object) => (form as (r: unknown) => React.ReactNode)({ data: record, etag: version })
+      t.show(render('"a1"', one))
+      await screen.findByRole('dialog')
+      await t.user.click(screen.getByRole('button', { name: 'Save' }))
+      await waitFor(() => expect(t.writes()).toHaveLength(1))
+      if (when === 'after') await slow.release()
+      const typed = await retype(t, field, 'More')
+      if (when === 'before') await slow.release()
+      t.show(render('"a2"', newer))
+      expect(typed).toBeInTheDocument()
+      expect(typed).toHaveValue('More')
+      await t.user.click(screen.getByRole('button', { name: 'Save' }))
+      await waitFor(() => expect(t.writes()[1]).toMatchObject({ ifMatch: '"a1"' }))
+      expect(await screen.findByText(/Someone else changed this/)).toBeInTheDocument()
+    })
+  })
 })
 
 describe('SectionForm', () => {
@@ -380,6 +505,28 @@ describe('SectionForm', () => {
     'GET /settings/two': () => [200, { host: 'two' }, '"2"'],
     'PUT /settings/two': (body) => [200, body, '"3"'],
   }
+
+  it('waits while the query only has placeholder data', async () => {
+    const slow = held([200, { host: 'two' }, '"1"'])
+    const t = setup(null, { ...routes, 'GET /settings/two': slow.route })
+    function Kept({ section }: { section: string }) {
+      const settings = useSettings<{ host: string }>(section)
+      const client = useClient()
+      const options = settingsQuery<{ host: string }>(client, section)
+      const query = useQuery({ ...options, placeholderData: keepPreviousData })
+      return (
+        <SectionForm settings={{ ...settings, query }} noun="The settings">
+          <SettingsTextField name="host" label="Host" />
+        </SectionForm>
+      )
+    }
+    t.show(<Kept section="one" />)
+    expect(await screen.findByLabelText('Host')).toHaveValue('one')
+    t.show(<Kept section="two" />)
+    expect(screen.queryByLabelText('Host')).not.toBeInTheDocument()
+    await slow.release()
+    expect(await screen.findByLabelText('Host')).toHaveValue('two')
+  })
 
   it('starts again for another resource', async () => {
     const t = setup(null, routes)

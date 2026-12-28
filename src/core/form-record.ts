@@ -3,7 +3,8 @@ import * as React from 'react'
 /**
  * A form keeps the record it was opened for, with its version. `key` starts the
  * form again for another record, and for a newer version that is here after the
- * form saved its own: `saved` takes the version the form was opened with.
+ * form saved its own: `saved` takes the version the form was opened with, or
+ * nothing while the form has to keep it.
  */
 export function useFormRecord(id = '', etag?: string): [key: string, saved: (opened: string | undefined) => void] {
   const [state, setState] = React.useState<{ round: number; id: string; saved?: string }>({ round: 0, id })

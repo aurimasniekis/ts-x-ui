@@ -47,7 +47,7 @@ export interface CleanupDialogProps {
 
 /** CleanupDialog removes old data of a category. It first counts what would go; only then can it be removed, and changing the age needs a new count. */
 export function CleanupDialog(props: CleanupDialogProps) {
-  // What was counted for one category is never offered for another.
+  // Another category starts again.
   return <OpenCleanupDialog key={props.category.id} {...props} />
 }
 

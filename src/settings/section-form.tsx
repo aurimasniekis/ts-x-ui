@@ -99,8 +99,10 @@ export interface SectionFormProps<T extends object, D extends Draft> extends Cus
  */
 export function SectionForm<T extends object, D extends Draft = Draft>(props: SectionFormProps<T, D>) {
   const { query } = props.settings
-  // Another resource starts a new form: its values and version must not meet those of the last one.
-  if (query.data) return <Editor key={hashKey(props.settings.queryKey)} {...props} current={query.data} />
+  // Placeholder data stands in for what is still loading: nothing to edit.
+  const placeholder = 'isPlaceholderData' in query && query.isPlaceholderData === true
+  // Another resource starts a new form.
+  if (query.data && !placeholder) return <Editor key={hashKey(props.settings.queryKey)} {...props} current={query.data} />
   if (query.isError) return <ErrorState title={`${props.noun} could not be loaded`} error={query.error} onRetry={() => void query.refetch()} />
   return <Skeleton className="h-48 rounded-lg" />
 }
