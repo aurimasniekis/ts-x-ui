@@ -256,8 +256,9 @@ in a page, a dialog or a drawer. The same holds for the first wrong field of a
 `SectionForm`. What is in view already does not move. A footer or save bar with
 `position: sticky` around the field counts as covering it. For a bar of your own with
 `position: fixed` over a page, give the page room with `scroll-padding`, such as
-`html { scroll-padding-bottom: 64px }`. A field of your own is included when its
-message is linked with `aria-describedby`.
+`html { scroll-padding-bottom: 64px }`. Give it as a length, not a percentage.
+A field of your own is included when its message is linked with
+`aria-describedby`.
 
 **In a form of your own**, or where you send without one, ask first:
 

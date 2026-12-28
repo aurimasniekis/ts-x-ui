@@ -96,7 +96,9 @@ function scroll(box: Element, field: HTMLElement, labels: Element[], messages: E
   const style = win.getComputedStyle(box)
   const number = (value: string) => parseFloat(value) || 0
 
-  const own = field.getBoundingClientRect()
+  // A group can be taller than the room: then the part that has the focus is what must be seen.
+  const active = (field.getRootNode() as Document | ShadowRoot).activeElement
+  const own = (active && field.contains(active) ? active : field).getBoundingClientRect()
   // Only what this box can move: not what is outside it, or stuck apart from the field.
   const moves = (e: Element) => {
     if (!box.contains(e)) return false

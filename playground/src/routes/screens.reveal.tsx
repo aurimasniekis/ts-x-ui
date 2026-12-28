@@ -23,7 +23,7 @@ export const Route = createFileRoute('/screens/reveal')({
 const lines = (n: number) => Array.from({ length: n }, (_, i) => <p key={i}>Line {i + 1}</p>)
 
 function Reveal() {
-  const [open, setOpen] = React.useState<'form' | 'own' | 'drawer' | 'choice'>()
+  const [open, setOpen] = React.useState<'form' | 'own' | 'drawer' | 'choice' | 'page'>()
   const settings = useSettings<{ last: string; plan: string }>('reveal')
   return (
     <main className="mx-auto flex max-w-md flex-col gap-4 p-6">
@@ -32,6 +32,7 @@ function Reveal() {
         <Button onClick={() => setOpen('own')}>Own</Button>
         <Button onClick={() => setOpen('drawer')}>Drawer</Button>
         <Button onClick={() => setOpen('choice')}>Choice</Button>
+        <Button onClick={() => setOpen('page')}>Page choice</Button>
       </div>
       <Dialog open={open === 'form'} onOpenChange={() => setOpen(undefined)}>
         <DialogContent title="Long form">
@@ -48,21 +49,32 @@ function Reveal() {
       </Drawer>
       <Dialog open={open === 'choice'} onOpenChange={() => setOpen(undefined)}>
         <DialogContent title="Long choice">
-          <SectionForm settings={settings} noun="The settings" validate={(d): Record<string, string> => (d.plan === 'large' ? { plan: 'Choose a smaller plan.' } : {})}>
-            {lines(30)}
-            <SettingsField<string> name="plan" label="Plan">
-              {({ value, set, props }) => <RadioGroup {...props} label="Plan" value={value} onValueChange={set} options={[{ value: 'small', label: 'Small' }, { value: 'large', label: 'Large' }]} />}
-            </SettingsField>
-            {lines(20)}
-          </SectionForm>
+          <ChoiceForm />
         </DialogContent>
       </Dialog>
-      <SectionForm settings={settings} noun="The settings" validate={(d): Record<string, string> => (d.last === '' ? { last: 'Enter a name.' } : {})}>
-        {lines(30)}
-        <SettingsTextField name="last" label="Last name" />
-        {lines(20)}
-      </SectionForm>
+      {open === 'page' ? (
+        <ChoiceForm />
+      ) : (
+        <SectionForm settings={settings} noun="The settings" validate={(d): Record<string, string> => (d.last === '' ? { last: 'Enter a name.' } : {})}>
+          {lines(30)}
+          <SettingsTextField name="last" label="Last name" />
+          {lines(20)}
+        </SectionForm>
+      )}
     </main>
+  )
+}
+
+function ChoiceForm() {
+  const settings = useSettings<{ last: string; plan: string }>('reveal')
+  return (
+    <SectionForm settings={settings} noun="The settings" validate={(d): Record<string, string> => (d.plan === 'large' ? { plan: 'Choose a smaller plan.' } : {})}>
+      {lines(30)}
+      <SettingsField<string> name="plan" label="Plan">
+        {({ value, set, props }) => <RadioGroup {...props} label="Plan" value={value} onValueChange={set} options={[{ value: 'small', label: 'Small' }, { value: 'large', label: 'Large' }]} />}
+      </SettingsField>
+      {lines(20)}
+    </SectionForm>
   )
 }
 

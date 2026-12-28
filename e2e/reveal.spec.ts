@@ -237,6 +237,25 @@ for (const [size, viewport] of Object.entries(sizes))
       await shows(chosen, dialog.getByText('Plan', { exact: true }), dialog.getByText('Choose a smaller plan.'))
     })
 
+for (const [size, viewport] of Object.entries(sizes))
+  for (const [where, button] of [
+    ['page', 'Page choice'],
+    ['dialog', 'Choice'],
+  ] as const)
+    test(`the chosen option of a group taller than the room is seen: ${where}, ${size}`, async ({ page }) => {
+      await page.setViewportSize(viewport)
+      await open(page, button)
+      const scope = where === 'dialog' ? page.getByRole('dialog') : page.locator('main')
+      const chosen = scope.getByRole('radio', { name: 'Large' })
+      await chosen.click()
+      // The first option as tall as the window, so the last one is far below the top of the group.
+      await scope.getByRole('radio', { name: 'Small' }).evaluate((el, height) => (el.closest('label')!.style.height = `${height}px`), viewport.height)
+      await scope.getByRole('radiogroup').evaluate((el) => el.scrollIntoView({ block: 'start' }))
+      // The save bar of the page lies outside of main.
+      await page.getByRole('button', { name: 'Save' }).evaluate((b: HTMLElement) => b.click())
+      await shows(chosen, page.getByText('Choose a smaller plan.'))
+    })
+
 test('text that comes without a key ends the waiting', async ({ page }) => {
   const field = await late(page, 40, 600)
   await expect(field).toBeFocused()
