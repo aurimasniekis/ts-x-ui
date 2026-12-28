@@ -45,6 +45,10 @@ below 1.0, a minor version can break things; such changes are marked.
   webhooks forms now ask the server at each send, and the old messages stay until
   it answers. A send of your own with `form.handleSubmit()` has to clear them
   first, see [Forms](docs/forms.md).
+- "Show password" now takes a touch over 44 px on touch screens. It looks as
+  before.
+- On the sign-in page at 320 px with very large text, "Use a recovery code" now
+  wraps, and the page no longer scrolls sideways.
 - A half-filled form was lost when somebody with two-factor sign-in signed in
   again in the "Your session has ended" dialog: after the password the page left
   for the sign-in page. The dialog now asks for the code, or a recovery code,
