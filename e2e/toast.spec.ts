@@ -37,8 +37,13 @@ const onTop = (el: Locator) =>
 const focusIn = (el: Locator) => el.evaluate((node) => node.contains(document.activeElement))
 
 async function swipeAway(page: Page, toast: Locator) {
+  // A drag that selects text is no swipe for Sonner, and where one selects differs by engine.
+  await toast.evaluate((el: HTMLElement) => {
+    el.style.userSelect = 'none'
+    el.style.setProperty('-webkit-user-select', 'none')
+    window.getSelection()?.removeAllRanges()
+  })
   const box = (await toast.boundingBox())!
-  // From the padding, clear of the text and the close button: a drag that selects text is no swipe.
   const x = box.x + box.width / 2
   await page.mouse.move(x, box.y + 6)
   await page.mouse.down()
