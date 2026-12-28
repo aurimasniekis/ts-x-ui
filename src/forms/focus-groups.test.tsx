@@ -5,10 +5,12 @@ import { describe, expect, it, vi } from 'vitest'
 import { ApiError, ApiProvider, createClient, createQueryClient } from '../api/index.js'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { AuthProvider, LoginPage } from '../auth/index.js'
-import { CheckboxGroup, Slider } from '../components/choice.js'
+import { CheckboxGroup, RadioGroup, Slider } from '../components/choice.js'
 import { Field } from '../components/field.js'
 import { DateRangeInput, KeyValueEditor, RetentionPolicyInput, SecretInput, type KeyValue } from '../inputs/index.js'
-import { serverSubmit, useAppForm } from './index.js'
+import { useWatchSend } from '../core/focus-after-send.js'
+import { LoginForm, useLoginForm } from '../auth/index.js'
+import { SchemaForm, serverSubmit, useAppForm, type Schema } from './index.js'
 
 /** Until the frames in which the focus is moved have passed. */
 const frames = () => act(() => new Promise<void>((done) => setTimeout(done, 300)))
@@ -26,11 +28,12 @@ interface Values {
   level: number
   keep: number | null | undefined
   secret: { action: 'keep' }
+  plan: string | undefined
 }
 
 function Demo({ wrong, values }: { wrong: keyof Values; values?: Partial<Values> }) {
   const form = useAppForm({
-    defaultValues: { tags: [], env: [], level: 3, keep: 30, secret: { action: 'keep' }, ...values } as Values,
+    defaultValues: { tags: [], env: [], level: 3, keep: 30, secret: { action: 'keep' }, plan: undefined, ...values } as Values,
     ...serverSubmit(() => Promise.reject(refused(wrong)), [wrong]),
   })
   return (
@@ -41,6 +44,7 @@ function Demo({ wrong, values }: { wrong: keyof Values; values?: Partial<Values>
         <form.AppField name="level">{(f) => <f.SliderField label="Level" />}</form.AppField>
         <form.AppField name="keep">{(f) => <f.RetentionField label="Retention" />}</form.AppField>
         <form.AppField name="secret">{(f) => <f.SecretField label="Key" stored />}</form.AppField>
+        <form.AppField name="plan">{(f) => <f.RadioField label="Plan" options={options} />}</form.AppField>
         <form.SubmitButton />
       </form.FormRoot>
     </form.AppForm>
@@ -95,6 +99,17 @@ describe('a field of several parts that a send refused', () => {
     expect(days).toHaveAccessibleDescription(expect.stringContaining('keep is wrong'))
   })
 
+  it.each([
+    ['plan', {}, 'Plan', 'Push'],
+    ['keep', { keep: null }, 'Retention', 'Keep forever'],
+  ] as const)('takes it at a radio button, which says the message: %s', async (wrong, values, group, name) => {
+    await send(<Demo wrong={wrong} values={values} />)
+    const radio = screen.getByRole('radio', { name })
+    expect(radio).toHaveFocus()
+    expect(radio).toHaveAccessibleDescription(`${wrong} is wrong`)
+    expect(screen.getByRole('radiogroup', { name: group })).not.toHaveAttribute('aria-describedby')
+  })
+
   it('takes it at the button of a stored secret', async () => {
     await send(<Demo wrong="secret" />)
     const replace = screen.getByRole('button', { name: 'Replace' })
@@ -115,6 +130,74 @@ it('keeps the hint of a field at the group while nothing is wrong', () => {
   expect(screen.getByLabelText('From')).not.toHaveAttribute('aria-describedby')
 })
 
+it('keeps the hint of a radio group at the group while nothing is wrong', () => {
+  render(<Field label="Plan" hint="Choose one">{(p) => <RadioGroup {...p} options={options} value="push" onValueChange={() => {}} />}</Field>)
+  expect(screen.getByRole('radiogroup')).toHaveAccessibleDescription('Choose one')
+  expect(screen.getByRole('radio', { name: 'Push' })).not.toHaveAttribute('aria-describedby')
+})
+
+/** A form of an application: every send is refused. */
+function Refused({ children }: { children: React.ReactNode }) {
+  const watch = useWatchSend()
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault()
+        watch(e.currentTarget)(true)
+      }}
+    >
+      {children}
+      <button type="submit">Save</button>
+    </form>
+  )
+}
+
+it('passes over a data-tsxui-wrong that is false', async () => {
+  await send(
+    <Refused>
+      <button type="button" data-tsxui-wrong={false}>
+        Right
+      </button>
+      <input aria-label="Wrong" aria-invalid="true" />
+    </Refused>,
+  )
+  expect(screen.getByLabelText('Wrong')).toHaveFocus()
+})
+
+const schema: Schema = {
+  type: 'object',
+  properties: {
+    tell: { type: 'array', title: 'Tell by', items: { type: 'string', enum: ['mail', 'push'] } },
+    steps: { type: 'array', title: 'Steps', maxItems: 1, items: { type: 'object', title: 'step', properties: { run: { type: 'string' } } } },
+  },
+}
+const schemaForm = (value: object, errors: Record<string, string>, disabled?: boolean) => <SchemaForm schema={schema} value={value} errors={errors} disabled={disabled} onChange={() => {}} />
+
+describe('a SchemaForm that a send refused', () => {
+  it('takes the focus at the first of its choices', async () => {
+    await send(<Refused>{schemaForm({}, { tell: 'Choose one' })}</Refused>)
+    const box = screen.getByRole('checkbox', { name: 'mail' })
+    expect(box).toHaveFocus()
+    expect(box).toHaveAccessibleDescription('Choose one')
+  })
+
+  it('takes it at the button that adds to a list, without an alert', async () => {
+    await send(<Refused>{schemaForm({}, { steps: 'Add one' })}</Refused>)
+    const add = screen.getByRole('button', { name: 'Add step' })
+    expect(add).toHaveFocus()
+    expect(add).toHaveAccessibleDescription('Add one')
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it.each([
+    ['full', false],
+    ['disabled', true],
+  ])('announces the message of a list that is %s', (_, disabled) => {
+    render(schemaForm({ steps: [{}] }, { steps: 'Too many' }, disabled))
+    expect(screen.getByRole('alert')).toHaveTextContent('Too many')
+  })
+})
+
 it('leaves a group of the library without marks when nothing is wrong', () => {
   render(
     <>
@@ -132,11 +215,12 @@ describe('a sign-in that is refused', () => {
   const json = (status: number, body: unknown) => Promise.resolve(new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } }))
 
   it.each([
-    ['password', false, 'Password'],
-    ['code', true, 'Authentication code'],
-  ])('gives the lost focus to the %s', async (_, limited, label) => {
+    ['password', false, 'Password', 401],
+    ['code', true, 'Authentication code', 401],
+    ['password', false, 'Password', 500],
+  ])('gives the lost focus to the %s', async (_, limited, label, status) => {
     const me = { authenticated: limited, limited, user: limited ? { id: 'u', username: 'ada' } : null, roles: [], permissions: [], providers: [], csrf_token: 'x' }
-    const fetch = vi.fn((url: RequestInfo | URL) => (String(url).endsWith('/auth/me') ? json(200, me) : String(url).endsWith('/setup') ? json(200, { required: false }) : json(401, { error: { code: 'invalid_credentials', message: 'Not right' } })))
+    const fetch = vi.fn((url: RequestInfo | URL) => (String(url).endsWith('/auth/me') ? json(200, me) : String(url).endsWith('/setup') ? json(200, { required: false }) : json(status, { error: { code: 'invalid_credentials', message: 'Not right' } })))
     const client = createClient({ fetch })
     const user = userEvent.setup()
     render(
@@ -159,5 +243,41 @@ describe('a sign-in that is refused', () => {
     expect(screen.getByRole('alert')).toBeInTheDocument()
     expect(input).toHaveFocus()
     expect(input).not.toHaveAttribute('aria-describedby', expect.stringContaining('alert'))
+  })
+
+  it('focuses nothing while the form cannot be sent again', async () => {
+    const me = { authenticated: false, limited: false, user: null, roles: [], permissions: [], providers: [], csrf_token: 'x' }
+    const fetch = vi.fn((url: RequestInfo | URL) => (String(url).endsWith('/auth/me') ? json(200, me) : json(429, { error: { code: 'rate_limited', message: 'Wait' } })))
+    // As an application that holds its button for a time after a refusal.
+    function Blocking() {
+      const form = useLoginForm()
+      const box = React.useRef<HTMLDivElement>(null)
+      React.useLayoutEffect(() => {
+        if (form.error) box.current!.querySelector<HTMLButtonElement>('[type=submit]')!.disabled = true
+      })
+      return (
+        <div ref={box}>
+          <LoginForm form={form} />
+        </div>
+      )
+    }
+    const user = userEvent.setup()
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <ApiProvider client={createClient({ fetch })}>
+          <AuthProvider>
+            <Blocking />
+          </AuthProvider>
+        </ApiProvider>
+      </QueryClientProvider>,
+    )
+    await user.type(await screen.findByLabelText('Username'), 'ada')
+    await user.type(screen.getByLabelText('Password'), '123456')
+    const button = screen.getByRole('button', { name: 'Sign in' })
+    await user.click(button)
+    button.blur()
+    await frames()
+    expect(screen.getByRole('alert')).toBeInTheDocument()
+    expect(document.body).toHaveFocus()
   })
 })

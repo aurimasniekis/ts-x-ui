@@ -69,15 +69,19 @@ function reveal(field: HTMLElement) {
   const root = doc.documentElement
   const style = (el: Element) => doc.defaultView!.getComputedStyle(el)
   const labels = [...labelsOf(field), ...referred(field, 'aria-labelledby')]
-  const messages = [...referred(field, 'aria-describedby'), ...referred(field, 'aria-errormessage')]
+  // A group of radio buttons says its message at the one that has the focus.
+  const active = (field.getRootNode() as Document | ShadowRoot).activeElement
+  const parts = active && active !== field && field.contains(active) ? [field, active] : [field]
+  const messages = parts.flatMap((el) => [...referred(el, 'aria-describedby'), ...referred(el, 'aria-errormessage')])
   // Beside the path to the field: only there can something stick over it.
   let beside: Element[] = []
   for (let child: Element = field, el = field.parentElement; el; child = el, el = el.parentElement) {
     beside.push(...[...el.children].filter((c) => c !== child).flatMap(withCells))
     const css = style(el)
     const page = el === root || (el === doc.body && style(root).overflowY === 'visible')
-    if (!page && /auto|scroll|overlay/.test(css.overflowY) && el.scrollHeight > el.clientHeight) {
-      scroll(el, field, labels, messages, beside)
+    if (!page && !/^(visible|clip)?$/.test(css.overflowY)) {
+      if (/auto|scroll|overlay/.test(css.overflowY) && el.scrollHeight > el.clientHeight) scroll(el, field, labels, messages, beside)
+      // What sticks in this box sticks to it, also with nothing to scroll: it covers nothing outside.
       beside = []
     }
     // A dialog or drawer: what is behind it stays where it is.
@@ -120,7 +124,8 @@ function scroll(box: Element, field: HTMLElement, labels: Element[], messages: E
     return true
   }
   const rects = (els: Element[]) => els.filter(moves).map((e) => e.getBoundingClientRect()).filter((r) => r.height > 0)
-  const first = Math.min(own.top, ...rects(labels).map((r) => r.top))
+  // A message can be above its field too, as that of a list above the button that adds to it.
+  const first = Math.min(own.top, ...rects([...labels, ...messages]).map((r) => r.top))
   const last = Math.max(own.bottom, ...rects(messages).map((r) => r.bottom))
 
   // The room there is in this box.

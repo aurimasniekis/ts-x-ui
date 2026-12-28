@@ -110,17 +110,19 @@ export interface RadioGroupProps<V extends string> extends GroupProps<V> {
   onValueChange: (v: V) => void
   id?: string
   required?: boolean
+  /** With aria-invalid it is said at each radio button, not at the group. */
   'aria-describedby'?: string
   'aria-invalid'?: boolean
 }
 
-export function RadioGroup<V extends string>({ options, value, onValueChange, label, cards, columns, className, ...props }: RadioGroupProps<V>) {
+export function RadioGroup<V extends string>({ options, value, onValueChange, label, cards, columns, className, 'aria-describedby': describedBy, ...props }: RadioGroupProps<V>) {
   const id = React.useId()
+  const invalid = !!props['aria-invalid']
   return (
-    <R.Root {...props} aria-label={label} value={value ?? null} onValueChange={(v) => onValueChange(v as V)} className={cn('grid grid-cols-1 gap-2.5', className)} style={columns ? { gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` } : undefined}>
+    <R.Root {...props} aria-describedby={invalid ? undefined : describedBy} aria-label={label} value={value ?? null} onValueChange={(v) => onValueChange(v as V)} className={cn('grid grid-cols-1 gap-2.5', className)} style={columns ? { gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` } : undefined}>
       {options.map((o) => (
         <label key={o.value} htmlFor={`${id}-${o.value}`} className={cards ? cardClass : plainClass}>
-          <R.Item id={`${id}-${o.value}`} value={o.value} disabled={o.disabled} className={cn('relative flex size-4 shrink-0 items-center justify-center rounded-full border border-strong bg-field data-[state=checked]:border-accent-solid data-[state=checked]:bg-accent-solid', touch)}>
+          <R.Item id={`${id}-${o.value}`} value={o.value} disabled={o.disabled} aria-describedby={invalid ? describedBy : undefined} className={cn('relative flex size-4 shrink-0 items-center justify-center rounded-full border border-strong bg-field data-[state=checked]:border-accent-solid data-[state=checked]:bg-accent-solid', touch)}>
             <R.Indicator className="size-1.5 rounded-full bg-on-accent" />
           </R.Item>
           <ChoiceText option={o} />

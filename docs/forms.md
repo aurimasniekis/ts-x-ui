@@ -52,12 +52,13 @@ those of the server that are shown at fields. It does not move when:
 
 #### Fields of several parts
 
-ARIA 1.2 has no `aria-invalid` for a group or a button. So the parts of a field
-say that it is wrong, with its message:
+ARIA 1.2 deprecates `aria-invalid` on a group or a button. So the parts of a
+field say that it is wrong, with its message:
 
 | Field | Takes the focus |
 | --- | --- |
 | `CheckboxGroup`, the events of a webhook | the first box that is not disabled; each one is marked |
+| `RadioGroup` | the chosen option, else the first; each one says the message |
 | `KeyValueEditor` | a key used twice, else the first key, else the button that adds one |
 | `DateRangeInput` | the first day; both are marked |
 | `RetentionPolicyInput` | the number of days, else the chosen option |
@@ -65,11 +66,17 @@ say that it is wrong, with its message:
 | `SecretInput` with a stored secret | "Replace", or "Keep it" |
 | a list of objects in `SchemaForm` | the button that adds a row |
 
-A button of a field of your own cannot have `aria-invalid`: give it
-`data-tsxui-wrong` and point its `aria-describedby` at the message.
+Where no part can take the focus, as with a list that is full or disabled, or
+token permissions with none to choose, the message is an alert.
 
-On the sign-in form, a wrong password or code marks no field. The focus goes
-back to the password or the code when the send has lost it.
+A button of a field of your own should not have `aria-invalid`: give it
+`data-tsxui-wrong` and point its `aria-describedby` at the message.
+`data-tsxui-wrong="false"` does not count, so `data-tsxui-wrong={!!error}` works.
+
+On the sign-in form, a failed send marks no field or only some. When it has lost
+the focus, the focus goes back to the password or the code, whatever the reason:
+a wrong one, a server that cannot be reached, too many attempts. Nothing is
+focused while the form cannot be sent again, as with its button disabled.
 
 A field in a part that is hidden cannot take the focus, and nothing opens the
 part: the first wrong field that is shown gets it. A part that is not rendered

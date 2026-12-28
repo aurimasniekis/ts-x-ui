@@ -12,7 +12,8 @@ const ACTIONS = ['wheel', 'touchstart', 'touchmove', 'pointerdown', 'keydown', '
  * A wrong field says so with aria-invalid. Where the role of the element does not
  * allow that, as of a button, with data-tsxui-wrong.
  */
-const WRONG = '[aria-invalid="true"], [data-tsxui-wrong]'
+// React writes `data-tsxui-wrong={false}` as "false".
+const WRONG = '[aria-invalid="true"], [data-tsxui-wrong]:not([data-tsxui-wrong="false"])'
 /** How long the message of a refusal may take to be drawn. */
 const FRAMES = 10
 
@@ -79,7 +80,9 @@ export function watchSend(form: HTMLElement) {
       return
     }
     const lost = !at || at === doc.body || at.contains(form) || sends().includes(at as HTMLButtonElement)
-    const field = otherwise && lost ? form.querySelector<HTMLElement>(otherwise) : null
+    // Not while the form cannot be sent again, as when an application blocks it for a time.
+    const blocked = sends().length > 0 && sends().every((b) => b.disabled)
+    const field = otherwise && lost && !blocked ? form.querySelector<HTMLElement>(otherwise) : null
     if (field) focusWrong(field)
     end()
   }

@@ -31,6 +31,10 @@ const parts: [string, (form: Locator) => Locator][] = [
   ['keep', (f) => f.getByLabel('Days to keep')],
   ['secret', (f) => f.getByRole('button', { name: 'Replace' })],
   ['period', (f) => f.getByLabel('From')],
+  ['plan', (f) => f.getByRole('radio', { name: 'One' })],
+  ['forever', (f) => f.getByRole('radiogroup', { name: 'Archive' }).getByRole('radio', { name: 'Keep forever' })],
+  // Its message is above the button that takes the focus.
+  ['steps', (f) => f.getByRole('button', { name: 'Add step' })],
 ]
 
 for (const where of ['page', 'dialog'] as const)
@@ -55,6 +59,17 @@ test('a sticky head cell does not cover the field', async ({ page }) => {
   await page.getByRole('button', { name: 'Save' }).evaluate((b: HTMLElement) => b.click())
   await expect(note).toBeFocused()
   await expect.poll(() => seen(note)).toBe(true)
+})
+
+test('a head cell that sticks to a box covers nothing of the page', async ({ page }) => {
+  await page.goto('/screens/groups')
+  await page.getByLabel('Refuse').selectOption('boxed')
+  const note = page.getByLabel('Note')
+  await note.evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().top - 40))
+  const before = await page.evaluate(() => window.scrollY)
+  await page.getByRole('button', { name: 'Save' }).evaluate((b: HTMLElement) => b.click())
+  await expect(note).toBeFocused()
+  expect(await page.evaluate(() => window.scrollY)).toBe(before)
 })
 
 // The busy button loses the focus, and a wrong password or code marks no field.

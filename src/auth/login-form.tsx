@@ -116,8 +116,8 @@ export function useLoginForm({ next, onDone, error: initialError, fresh }: UseLo
       // A send that is still going is not asked again, and stays the one watched.
       if (running.current) return
       const answer = watch(e.currentTarget)
-      // A wrong password or code marks no field, and the busy button has lost the focus.
-      // The field is not tied to the message, which is an alert and was just read.
+      // The busy button has lost the focus, and on the page body nobody can go on: whatever the reason,
+      // it goes to the password or code. The field is not tied to the message, an alert that was just read.
       void send(values).finally(() => answer(true, refused.current ? '[name=password], [name=code], [name=recovery_code]' : undefined))
     },
     startOver: async () => {

@@ -1,6 +1,6 @@
 import * as React from 'react'
 import { ApiError } from '@aurimasniekis/ts-x-ui/api'
-import { serverSubmit, useAppForm } from '@aurimasniekis/ts-x-ui/forms'
+import { SchemaForm, serverSubmit, useAppForm, type Schema } from '@aurimasniekis/ts-x-ui/forms'
 import { DateRangeInput, type DateRange, type KeyValue } from '@aurimasniekis/ts-x-ui/inputs'
 import { Button, Dialog, DialogContent, Field, Input } from '@aurimasniekis/ts-x-ui'
 import { createFileRoute } from '@tanstack/react-router'
@@ -18,17 +18,24 @@ interface Values {
   keep: number | null | undefined
   secret: { action: 'keep' }
   period: DateRange
+  plan: string | undefined
+  forever: number | null | undefined
+  steps: unknown[]
 }
 
+const schema: Schema = { type: 'object', properties: { steps: { type: 'array', title: 'Steps', items: { type: 'object', title: 'step', properties: { run: { type: 'string' } } } } } }
+
+type Wrong = keyof Values | 'table' | 'boxed'
+
 function Groups() {
-  const [wrong, setWrong] = React.useState<keyof Values | 'table'>('tags')
+  const [wrong, setWrong] = React.useState<Wrong>('tags')
   const [open, setOpen] = React.useState(false)
   return (
     <main className="mx-auto flex max-w-md flex-col gap-4 p-6">
       <label>
         Refuse{' '}
-        <select value={wrong} onChange={(e) => setWrong(e.target.value as keyof Values | 'table')}>
-          {['tags', 'env', 'headers', 'level', 'keep', 'secret', 'period', 'table'].map((name) => (
+        <select value={wrong} onChange={(e) => setWrong(e.target.value as Wrong)}>
+          {['tags', 'env', 'headers', 'level', 'keep', 'secret', 'period', 'plan', 'forever', 'steps', 'table', 'boxed'].map((name) => (
             <option key={name}>{name}</option>
           ))}
         </select>
@@ -41,14 +48,14 @@ function Groups() {
           <Form key={wrong} wrong={wrong} />
         </DialogContent>
       </Dialog>
-      {!open && (wrong === 'table' ? <Table /> : <Form key={wrong} wrong={wrong} />)}
+      {!open && (wrong === 'table' || wrong === 'boxed' ? <Table key={wrong} boxed={wrong === 'boxed'} /> : <Form key={wrong} wrong={wrong} />)}
     </main>
   )
 }
 
-function Form({ wrong }: { wrong: keyof Values | 'table' }) {
+function Form({ wrong }: { wrong: Wrong }) {
   const form = useAppForm({
-    defaultValues: { tags: [], env: [{ key: 'HOME', value: '/srv' }], headers: [], level: 3, keep: 30, secret: { action: 'keep' }, period: {} } as Values,
+    defaultValues: { tags: [], env: [{ key: 'HOME', value: '/srv' }], headers: [], level: 3, keep: 30, secret: { action: 'keep' }, period: {}, plan: undefined, forever: null, steps: [] } as Values,
     ...serverSubmit(() => Promise.reject(new ApiError(422, 'validation_failed', 'Not valid', { fields: [{ field: wrong, message: 'Refused' }] })), [wrong as keyof Values]),
   })
   return (
@@ -70,6 +77,11 @@ function Form({ wrong }: { wrong: keyof Values | 'table' }) {
             </Field>
           )}
         </form.AppField>
+        <form.AppField name="plan">{(f) => <f.RadioField label="Plan" options={[{ value: 'one', label: 'One' }, { value: 'two', label: 'Two' }]} />}</form.AppField>
+        <form.AppField name="forever">{(f) => <f.RetentionField label="Archive" />}</form.AppField>
+        <form.AppField name="steps">
+          {(f) => <SchemaForm schema={schema} value={{ steps: f.state.value }} onChange={(v) => f.handleChange((v as { steps: unknown[] }).steps)} errors={f.state.meta.errors.length ? { steps: 'Refused' } : {}} />}
+        </form.AppField>
         {lines(20)}
         <form.SubmitButton />
       </form.FormRoot>
@@ -77,8 +89,11 @@ function Form({ wrong }: { wrong: keyof Values | 'table' }) {
   )
 }
 
-/** A table that is longer than the window, whose head cells stick and not the head. */
-function Table() {
+/**
+ * A table that is longer than the window, whose head cells stick and not the head. In a box that
+ * scrolls sideways they stick to the box, and cover nothing of the page.
+ */
+function Table({ boxed }: { boxed: boolean }) {
   const form = useAppForm({
     defaultValues: { note: '' },
     ...serverSubmit(() => Promise.reject(new ApiError(422, 'validation_failed', 'Not valid', { fields: [{ field: 'note', message: 'Refused' }] })), ['note']),
@@ -87,6 +102,7 @@ function Table() {
     <form.AppForm>
       <form.FormRoot>
         <form.SubmitButton />
+        <div className={boxed ? 'overflow-x-auto' : undefined}>
         <table className="w-full">
           <thead>
             <tr>
@@ -109,6 +125,7 @@ function Table() {
             ))}
           </tbody>
         </table>
+        </div>
       </form.FormRoot>
     </form.AppForm>
   )

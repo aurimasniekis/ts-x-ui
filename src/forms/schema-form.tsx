@@ -274,6 +274,7 @@ function ObjectList({ label, required, schema: s, value, onChange, path, disable
   const item = resolveSchema(s.items!, undefined, root)
   const noun = item.title ?? 'entry'
   const errorId = React.useId()
+  const full = s.maxItems !== undefined && rows.length >= s.maxItems
   const swap = (i: number, j: number) => {
     const next = [...rows]
     ;[next[i], next[j]] = [next[j], next[i]]
@@ -309,12 +310,13 @@ function ObjectList({ label, required, schema: s, value, onChange, path, disable
         </div>
       ))}
       {error && (
-        <p id={errorId} className="text-meta font-normal text-danger-fg">
+        // Without a button to take the focus, the message has to announce itself.
+        <p id={errorId} role={disabled || full ? 'alert' : undefined} className="text-meta font-normal text-danger-fg">
           {error}
         </p>
       )}
       {!disabled && (
-        <Button size="sm" data-tsxui-wrong={error ? '' : undefined} aria-describedby={error ? errorId : undefined} className="self-start" disabled={s.maxItems !== undefined && rows.length >= s.maxItems} onClick={() => onChange([...rows, initialValue(s.items!, root) ?? {}])}>
+        <Button size="sm" data-tsxui-wrong={error ? '' : undefined} aria-describedby={error ? errorId : undefined} className="self-start" disabled={full} onClick={() => onChange([...rows, initialValue(s.items!, root) ?? {}])}>
           <Plus aria-hidden="true" /> Add {noun}
         </Button>
       )}

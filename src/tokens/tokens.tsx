@@ -187,7 +187,7 @@ export function TokenForm({ onIssued, onClose, lifetimes = [7, 30, 90, 365] }: {
                 <div className="flex flex-col gap-1.5">
                   <CheckboxGroup label="Permissions of the token" aria-invalid={!!firstError(f.state.meta.errors)} aria-describedby={firstError(f.state.meta.errors) ? permissionsError : undefined} className="rounded-md border border-default p-3 sm:grid-cols-2" value={f.state.value} onValueChange={f.handleChange} options={mine.map((p) => ({ value: p.id, label: p.label, description: <span className="font-mono text-micro">{p.id}</span> }))} />
                   {firstError(f.state.meta.errors) && (
-                    <p id={permissionsError} className="text-meta font-normal text-danger-fg">
+                    <p id={permissionsError} role={mine.length ? undefined : 'alert'} className="text-meta font-normal text-danger-fg">
                       {firstError(f.state.meta.errors)}
                     </p>
                   )}

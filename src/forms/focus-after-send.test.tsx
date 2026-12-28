@@ -787,6 +787,40 @@ describe("a send that a form of the library refuses", () => {
     }
   })
 
+  const access: [number, unknown] = [200, { roles: [], permissions: [{ id: 'user:read', label: 'Read users' }] }]
+
+  it('TokenForm without a permission chosen', async () => {
+    const user = show(<TokenForm onIssued={vi.fn()} onClose={vi.fn()} />, { 'GET /access': access, 'GET /auth/me': [200, { ...me, permissions: [{ object: '*', action: '*' }] }] })
+    await user.type(await screen.findByLabelText('Name *'), 'ci')
+    await user.click(screen.getByRole('radio', { name: 'Only selected' }))
+    await screen.findByRole('checkbox', { name: /Read users/ })
+    await press(user, 'Create token')
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: /Read users/ })).toHaveFocus())
+    expect(screen.getByRole('checkbox', { name: /Read users/ })).toHaveAccessibleDescription(expect.stringContaining('Select at least one permission'))
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  it('TokenForm with no permission to choose announces that one is missing', async () => {
+    const user = show(<TokenForm onIssued={vi.fn()} onClose={vi.fn()} />)
+    await user.type(await screen.findByLabelText('Name *'), 'ci')
+    await user.click(screen.getByRole('radio', { name: 'Only selected' }))
+    await press(user, 'Create token')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Select at least one permission')
+  })
+
+  it.each([
+    ['an event', [{ name: 'user.created', description: '' }], 'user.created'],
+    ['the pattern, with no events to tick', [], 'Pattern'],
+  ])('WebhookDialog whose events the server refused: %s', async (_, items, name) => {
+    const user = show(<WebhookDialog onClose={vi.fn()} onCreated={vi.fn()} />, { 'GET /event-types': [200, { items }], 'POST /webhooks': no('event_types') })
+    await user.type(await screen.findByLabelText('Name *'), 'Chat')
+    await user.type(field('Address *'), 'https://example.com/hook')
+    await screen.findByLabelText(name)
+    await press(user, 'Create webhook')
+    await waitFor(() => expect(screen.getByLabelText(name)).toHaveFocus())
+    expect(screen.getByLabelText(name)).toHaveAccessibleDescription(expect.stringContaining('refused'))
+  })
+
   it('CredentialForm, before and after the server', async () => {
     const provider = { id: 'p', label: 'P', fields: [{ name: 'host', label: 'Host', type: 'text' as const }] }
     const source = { ...restCredentials(createClient(), '/credentials'), create: async () => Promise.reject(refused('body.host')) }
