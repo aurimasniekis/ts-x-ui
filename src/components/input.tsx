@@ -69,8 +69,8 @@ export function SearchInput({ value, onValueChange, clearLabel = 'Clear search',
       ref={composeRefs(inner, ref)}
       type="search"
       role="searchbox"
-      // The browser's own cross would stand beside the button.
-      className={cn('[&_input::-webkit-search-cancel-button]:appearance-none', value && textBeforeButton, className)}
+      // The browser's own cross would stand beside the button, and WebKit still takes a tap on it.
+      className={cn('[&_input::-webkit-search-cancel-button]:hidden', value && textBeforeButton, className)}
       value={value}
       onChange={(e) => onValueChange(e.target.value)}
       leading={<Search strokeWidth={1.75} aria-hidden="true" />}
