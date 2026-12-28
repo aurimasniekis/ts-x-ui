@@ -5,6 +5,15 @@ below 1.0, a minor version can break things; such changes are marked.
 
 ## Unreleased
 
+### Breaking
+
+- **Call `holdIncomplete(form)` before you send from a form of your own** with a
+  date, time or number in it. `DateInput`, `TimeInput`, `DateTimeInput` and
+  `NumberInput`, and so the fields made of them, no longer call `onValueChange`
+  while they are only partly filled. A form that sends without asking sends the
+  last whole value while the field shows a half-empty one; before, it got
+  `undefined`.
+
 ### Added
 
 - `holdIncomplete(form)` says whether a field is partly filled, shows why and
@@ -13,9 +22,9 @@ below 1.0, a minor version can break things; such changes are marked.
 
 ### Fixed
 
-- Date, time and number fields no longer report `undefined` while they are only
-  partly filled: `onValueChange` comes when the field is whole or empty, and the
-  value stays until then.
+- `DateInput`, `TimeInput`, `DateTimeInput` and `NumberInput` no longer report
+  `undefined` while they are only partly filled: `onValueChange` comes when the
+  field is whole or empty, and the value stays until then.
 - A date, time or number field that is only partly filled is no longer sent as
   empty, which removed the stored value without a word. `FormRoot`,
   `SectionForm` and the library's forms send nothing until it is complete or

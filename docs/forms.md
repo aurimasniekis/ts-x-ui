@@ -236,8 +236,10 @@ of your own gets the zone as the argument of `range`.
 ## Partly filled fields
 
 A date or time with a part missing has no value, and neither has a number that is
-only `-` or `.`. The input does not report that: the value stays the last whole
-one until the field is complete or empty. An unreadable duration is reported as
+only `-` or `.`. `DateInput`, `TimeInput`, `DateTimeInput` and `NumberInput`
+do not report that: the value stays the last whole one until the field is
+complete or empty. A plain `<Input type="date">`, or of another date or time
+type, still gives its `onChange` an empty text. An unreadable duration is reported as
 `undefined` with the reason, so sending it would remove what was stored.
 
 `FormRoot`, `SectionForm` and the library's own forms therefore send nothing
@@ -261,7 +263,10 @@ import { holdIncomplete } from '@aurimasniekis/ts-x-ui'
 ```
 
 It takes a `<form>` or any element around the fields, shows the messages, moves
-the focus and returns `true` when nothing may be sent. Call it also before
+the focus and returns `true` when nothing may be sent. It also returns `true`,
+once and without a message, when only now it finds that a date or time was
+emptied, as by "Clear" in the browser's picker: the value is taken away, and the
+next send goes without it. Call it also before
 `form.handleSubmit()` from a button or a shortcut outside `FormRoot`. A
 `<form>` without `noValidate` is refused by the browser itself, with its own
 words.
@@ -287,7 +292,7 @@ filled, and the input says why when it is left.
 
 A message that comes from leaving a field waits until a press is over, so the
 button being pressed does not move. An input in a `Dialog`, `Drawer`, `Popover`,
-`HoverCard` or menu reports there, not to a `Field` around it. A portal of your
+or `HoverCard` reports there, not to a `Field` around it. A portal of your
 own should not hold inputs of an outer `Field`.
 
 ## Uploads
