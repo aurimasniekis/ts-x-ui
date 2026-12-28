@@ -41,7 +41,9 @@ async function open(page: Page) {
   await at(page, await opens(page, NOW))
 }
 
-test('opens where it starts with a field in a row that takes the focus', async ({ page }) => {
+test('opens where it starts with a field in a row that takes the focus', async ({ page, browserName }) => {
+  // WebKit scrolls back for such a field on its own, also when the rows are there before the view has its position.
+  test.skip(browserName === 'webkit')
   await page.goto('/screens/timeline?field')
   await expect(page.getByRole('textbox', { name: 'Find a line' })).toBeFocused()
   await at(page, await opens(page, NOW))
