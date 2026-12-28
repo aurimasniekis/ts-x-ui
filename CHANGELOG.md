@@ -33,6 +33,11 @@ below 1.0, a minor version can break things; such changes are marked.
 - The "Your session has ended" dialog could come back right after signing in,
   with live updates off behind it, when an earlier question who is signed in was
   answered late.
+- The field that takes the focus when a form is held back is now scrolled into
+  view with its label and message, also above a save bar or footer that sticks.
+  This holds for `holdIncomplete`, `FormRoot`, `SectionForm` and the dialogs of
+  the library. Before, the message under a field near the end of a dialog could
+  stay out of view.
 - Turning a phone and back, with another `hourWidth` for each way, moved a
   `TimelineView` that does not follow.
 - A hidden `TimelineView` whose `range` changed came back at the start of the
