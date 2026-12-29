@@ -5,6 +5,12 @@ below 1.0, a minor version can break things; such changes are marked.
 
 ## Unreleased
 
+### Fixed
+
+- A `TimelineView` that follows goes on doing so when a window is turned or
+  resized late in the day and the browser limits the scroll position at a size
+  that does not last.
+
 ## 0.6.0 (2026-12-28)
 
 ### Added

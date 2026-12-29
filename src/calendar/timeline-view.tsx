@@ -285,7 +285,7 @@ function Grid({ part, ref, maxHeight = '44rem', rows, events, range: given, rowH
     told.current = true
     setFollow(false)
   }
-  const hand = React.useRef<Hand>({ input: false, moves: 0, last: { left: 0, top: 0 } })
+  const hand = React.useRef<Hand>({ input: false, resized: false, moves: 0, last: { left: 0, top: 0 } })
   /** Takes the time from where the view is now, if someone else moved it there. */
   const takeReader = (el: HTMLElement, hourWidth: number) => {
     if (!anchor.current || !movedFrom(el, anchor.current)) return false
@@ -293,6 +293,8 @@ function Grid({ part, ref, maxHeight = '44rem', rows, events, range: given, rowH
     hand.current.moves++
     return true
   }
+  /** Counts the times a view that follows has to take its place again. */
+  const [cuts, setCuts] = React.useState(0)
   // Every way to scroll ends here: wheel, touch, scrollbar, keys and focus.
   const onScrolled = useEvent(() => {
     const el = root.current
@@ -307,7 +309,11 @@ function Grid({ part, ref, maxHeight = '44rem', rows, events, range: given, rowH
       h.moves = 0
     }, GESTURE)
     if (shown.current && el.clientWidth) takeReader(el, shown.current.hourWidth)
-    if (follow && !told.current && movedByReader(el, own, h)) leave()
+    if (!follow || told.current) return
+    const placed = own.current
+    if (movedByReader(el, own, h)) leave()
+    // Cut at a size that has passed: nothing else would bring it back before the clock does.
+    else if (own.current !== placed && h.resized && !h.input && !h.gesture?.byHand) setCuts((n) => n + 1)
   })
   React.useLayoutEffect(() => {
     const el = root.current
@@ -324,17 +330,27 @@ function Grid({ part, ref, maxHeight = '44rem', rows, events, range: given, rowH
     const onKey = (e: KeyboardEvent) => {
       if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !e.altKey && !e.ctrlKey && !e.metaKey) onInput()
     }
+    let settled: ReturnType<typeof setTimeout>
+    const onResize = () => {
+      h.resized = true
+      clearTimeout(settled)
+      settled = setTimeout(() => (h.resized = false), GESTURE)
+    }
+    window.addEventListener('resize', onResize, { passive: true })
     const inputs = ['wheel', 'touchstart', 'touchmove'] as const
     for (const type of inputs) el.addEventListener(type, onInput, { passive: true })
     el.addEventListener('keydown', onKey, { passive: true })
     el.addEventListener('scroll', onScrolled, { passive: true })
     return () => {
+      window.removeEventListener('resize', onResize)
       for (const type of inputs) el.removeEventListener(type, onInput)
       el.removeEventListener('keydown', onKey)
       el.removeEventListener('scroll', onScrolled)
       clearTimeout(over)
+      clearTimeout(settled)
       clearTimeout(h.ends)
       h.input = false
+      h.resized = false
       h.gesture = undefined
       h.moves = 0
     }
@@ -432,7 +448,7 @@ function Grid({ part, ref, maxHeight = '44rem', rows, events, range: given, rowH
     kept.current = keep === undefined || Math.abs(at.current.left - left) >= 1 ? undefined : { left: at.current.left, time: keep }
     // `tick`, `view.width`, `view.hidden`: a view that follows goes on with the clock, its own size and being shown.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- leave is new at every render, and the rest of it does not change
-  }, [from, to, hourWidth, show, head, follow, managed, tick, view.measured, view.width, view.hidden, root, at, read])
+  }, [from, to, hourWidth, show, head, follow, managed, tick, cuts, view.measured, view.width, view.hidden, root, at, read])
 
   // Rows that grow, come or go above the view do not move what is in it.
   const before = React.useRef({ rows, tops })
@@ -799,6 +815,8 @@ interface Placed {
 interface Hand {
   /** A wheel or a finger was on the view just now. */
   input: boolean
+  /** The window got another size just now, as on a turned phone. */
+  resized: boolean
   /** How often the scroll that is going on was found to have moved the view sideways. */
   moves: number
   /** Where the view was last seen. */
@@ -813,6 +831,10 @@ interface Hand {
  * The view is elsewhere sideways than it left itself, and not because the
  * browser cut the position when the view got wider or the content narrower, or
  * because a hand that scrolled up or down was not quite straight.
+ *
+ * While a window is turned or resized, a size can pass before the view looks,
+ * and the position cut at it is then at no end that can still be seen. So just
+ * after that, a move back without a hand is the browser's.
  */
 function movedByReader(el: HTMLElement, own: { current?: Placed }, hand: Hand): boolean {
   const placed = own.current
@@ -828,7 +850,8 @@ function movedByReader(el: HTMLElement, own: { current?: Placed }, hand: Hand): 
   }
   // A cut position is at the end, of the content as it is or as it was: the
   // heads of the rows can have got wider since the browser cut it.
-  if (x > placed.left || x < Math.min(placed.content, el.scrollWidth) - el.clientWidth - 1) return true
+  const passed = hand.resized && !hand.input && !hand.gesture?.byHand
+  if (x > placed.left || (!passed && x < Math.min(placed.content, el.scrollWidth) - el.clientWidth - 1)) return true
   own.current = { left: x, content: el.scrollWidth }
   return false
 }
