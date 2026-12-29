@@ -7,6 +7,8 @@ below 1.0, a minor version can break things; such changes are marked.
 
 ### Fixed
 
+- A form can be sent after `form.setFieldValue` on a field that was never shown.
+  Before, the send ended in an error that nothing caught.
 - A `TimelineView` that follows goes on doing so when a window is turned or
   resized late in the day and the browser limits the scroll position at a size
   that does not last.

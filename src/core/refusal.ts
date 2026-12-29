@@ -2,6 +2,17 @@
 
 import type { AnyFieldApi, AnyFormApi } from '@tanstack/react-form'
 
+type Said = Pick<AnyFieldApi['state']['meta'], 'errorMap' | 'errorSourceMap'>
+
+/**
+ * What was said of a field. TanStack's types say its meta always holds both,
+ * but that of a field set and never shown lacks them. That is: nothing was said.
+ */
+function said(meta: object | undefined): Said {
+  const { errorMap = {}, errorSourceMap = {} } = (meta ?? {}) as Partial<Said>
+  return { errorMap, errorSourceMap }
+}
+
 /**
  * handleSubmit that asks again. TanStack does not send while the form holds an
  * error, and what its validators and the server said may no longer be so:
@@ -18,9 +29,9 @@ export function askAgain(form: AnyFormApi): Promise<void> {
   const validators: Record<string, unknown> = { ...form.options.validators }
   // TanStack looks at the fields before it asks the validators of the form, so theirs have to go.
   const held = Object.keys(form.state.fieldMeta).flatMap((name) => {
-    const meta = form.getFieldMeta(name)
-    const message: unknown = meta?.errorMap.onSubmit
-    return message !== undefined && meta?.errorSourceMap.onSubmit === 'form' ? [{ name, message, value: form.getFieldValue(name) as unknown }] : []
+    const { errorMap, errorSourceMap } = said(form.getFieldMeta(name))
+    const message = errorMap.onSubmit
+    return message !== undefined && errorSourceMap.onSubmit === 'form' ? [{ name, message, value: form.getFieldValue(name) as unknown }] : []
   })
   const put = (name: string, message: unknown) =>
     form.setFieldMeta(name, (m) => ({ ...m, errorMap: { ...m.errorMap, onSubmit: message }, errorSourceMap: { ...m.errorSourceMap, onSubmit: message === undefined ? undefined : 'form' } }))
@@ -34,7 +45,7 @@ export function askAgain(form: AnyFormApi): Promise<void> {
     for (const { name, message, value } of held) {
       // A row may have gone meanwhile, and a changed value is not the refused one.
       const meta = form.getFieldMeta(name)
-      if (meta && meta.errorMap.onSubmit === undefined && Object.is(form.getFieldValue(name), value)) put(name, message)
+      if (meta && said(meta).errorMap.onSubmit === undefined && Object.is(form.getFieldValue(name), value)) put(name, message)
     }
   }
   // While an answer is awaited, the messages are back until it replaces them.
@@ -52,7 +63,10 @@ export function askAgain(form: AnyFormApi): Promise<void> {
   return form.handleSubmit().finally(() => {
     watched.unsubscribe()
     // Stopped by a field's own validator: nobody else was asked, so what was said stands.
-    const stopped = Object.values(form.state.fieldMeta).some((meta) => Object.entries((meta as { errorSourceMap: Record<string, string> }).errorSourceMap).some(([key, source]) => source === 'field' && (meta as { errorMap: Record<string, unknown> }).errorMap[key]))
+    const stopped = Object.values(form.state.fieldMeta).some((meta) => {
+      const { errorMap, errorSourceMap } = said(meta as object | undefined)
+      return Object.entries(errorSourceMap).some(([key, source]) => source === 'field' && errorMap[key as keyof typeof errorMap])
+    })
     if (asked || !stopped) return
     restore()
     if (whole !== undefined && form.state.errorMap.onSubmit === undefined) form.setErrorMap({ onSubmit: whole })
@@ -67,15 +81,13 @@ export function askAgain(form: AnyFormApi): Promise<void> {
  */
 export function leaveField(field: AnyFieldApi) {
   // `field.state` is what React last drew. The store is what is there now.
-  const {
-    value,
-    meta: { errorMap, errorSourceMap },
-  } = field.store.state
+  const { value, meta } = field.store.state
+  const { errorMap, errorSourceMap } = said(meta)
   const whole = field.form.state.errorMap.onSubmit
   field.handleBlur()
   // A listener of the blur may have changed it: then the message is about another value.
   if (!Object.is(field.store.state.value, value)) return
-  if (errorMap.onSubmit !== undefined && field.store.state.meta.errorMap.onSubmit === undefined)
+  if (errorMap.onSubmit !== undefined && said(field.store.state.meta).errorMap.onSubmit === undefined)
     field.setMeta((meta) => ({
       ...meta,
       errorMap: { ...meta.errorMap, onSubmit: errorMap.onSubmit },
