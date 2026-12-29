@@ -8,7 +8,20 @@ below 1.0, a minor version can break things; such changes are marked.
 ### Fixed
 
 - A form can be sent after `form.setFieldValue` on a field that was never shown.
-  Before, the send ended in an error that nothing caught.
+  Before, the send ended in an error that nothing caught, and in rare cases the
+  form was not sent at all.
+- A refusal of a field that is not shown is said above the form, as
+  `name: message`. Before, nobody was told. This is so for `FormErrors`,
+  `PasswordForm` and the setup form of `LoginPage`. A form that uses
+  `FormErrors` and also prints the message of such a field itself, without a
+  `form.Field`, now says it twice.
+- A refusal of `roles` in `UserDialog` is said at the Role field. Before, it was
+  not said.
+- The question for turning off the two-factor sign-in of a user in `UsersPage` says
+  that the user is signed out too, where the server revokes API tokens for good
+  (`keeps_api_tokens: false`). Before, it named only the tokens.
+- "Try again" shows that it runs where the error stays in place during the reload,
+  as when the `select` of a query throws.
 - A `TimelineView` that follows goes on doing so when a window is turned or
   resized late in the day and the browser limits the scroll position at a size
   that does not last.

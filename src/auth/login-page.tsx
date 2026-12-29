@@ -178,13 +178,15 @@ export function BootstrapPage({ token = hashToken(), minPassword = 12, onDone, t
     if (Object.keys(bad).length > 0) return answer(true)
     create.mutate(v, { onSuccess: () => answer(false), onError: () => answer(true) })
   }
-  const unmapped = create.error && Object.keys(errors).length === 0
+  // What the server says of a field this form does not have goes above it.
+  const rest = Object.entries(errors).filter(([k]) => !['token', 'username', 'display_name', 'password', 'repeat'].includes(k))
+  const message = rest.length ? rest.map(([k, m]) => `${k}: ${m}`).join('; ') : create.error && Object.keys(errors).length === 0 ? errorMessage(create.error) : undefined
   return (
     <AuthScreen {...screen} title={title} description={setup.data?.required ? description : undefined}>
       {setup.isPending && adapter.setup ? (
         <Skeleton className="h-64" />
       ) : setup.isError ? (
-        <ErrorState title="The server did not answer" error={setup.error} onRetry={() => void setup.refetch()} />
+        <ErrorState title="The server did not answer" error={setup.error} onRetry={() => setup.refetch()} />
       ) : !setup.data?.required ? (
         <div className="flex flex-col gap-4">
           <p className="text-[13px] leading-5 text-secondary">This server is already set up.</p>
@@ -194,7 +196,7 @@ export function BootstrapPage({ token = hashToken(), minPassword = 12, onDone, t
         </div>
       ) : (
         <form noValidate onSubmit={submit} className="flex flex-col gap-(--space-form)">
-          {unmapped && <Notice tone="danger">{errorMessage(create.error)}</Notice>}
+          {message && <Notice tone="danger">{message}</Notice>}
           <Field label="Setup token" required hint="The server writes it to its log while it has no accounts." error={errors.token}>
             {(p) => <Input {...p} name="token" defaultValue={token} autoComplete="off" spellCheck={false} className="font-mono" />}
           </Field>

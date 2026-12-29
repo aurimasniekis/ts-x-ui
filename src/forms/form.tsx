@@ -9,7 +9,8 @@ import { holdIncomplete, restoreIncomplete } from '../core/incomplete.js'
 import { askAgain } from '../core/refusal.js'
 import { fieldContext, formContext, useFormContext } from './context.js'
 import * as fields from './fields.js'
-import { firstError, submitTo, type SubmitErrors } from './submit.js'
+import { submitTo, type SubmitErrors } from './submit.js'
+import { useFormErrorText } from './unshown.js'
 
 /**
  * FormRoot is the <form>: it submits through TanStack Form and leaves the checks
@@ -45,10 +46,10 @@ export function FormRoot({ className, onSubmit, children, ...props }: React.Comp
   )
 }
 
-/** FormErrors shows what belongs to no single field, announced. */
+/** FormErrors shows what belongs to no field that is shown, announced. */
 export function FormErrors({ className }: { className?: string }) {
   const form = useFormContext()
-  const error = useStore(form.store, (s) => firstError(s.errors as readonly unknown[]))
+  const error = useFormErrorText(form)
   if (!error) return null
   return (
     <Notice tone="danger" className={className}>

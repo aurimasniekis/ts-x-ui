@@ -105,7 +105,7 @@ export function SectionForm<T extends object, D extends Draft = Draft>(props: Se
   const placeholder = 'isPlaceholderData' in query && query.isPlaceholderData === true
   // Another resource starts a new form.
   if (query.data && !placeholder) return <Editor key={hashKey(props.settings.queryKey)} {...props} current={query.data} />
-  if (query.isError) return <ErrorState title={`${props.noun} could not be loaded`} error={query.error} onRetry={() => void query.refetch()} />
+  if (query.isError) return <ErrorState title={`${props.noun} could not be loaded`} error={query.error} onRetry={() => query.refetch()} />
   return <Skeleton className="h-48 rounded-lg" />
 }
 
