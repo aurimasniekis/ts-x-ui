@@ -176,8 +176,8 @@ function OpenUserForm({ user: given, onClose, toInput = (i) => i, children, onSa
     defaultValues: { username: u?.username ?? '', display_name: u?.display_name ?? '', role: u ? (strongest(u.roles) ?? '') : '', enabled: !u?.disabled, password: '' },
     canSubmitWhenInvalid: true,
     validators: {
-      onSubmitAsync: ({ value: v }) =>
-        submitTo(
+      onSubmitAsync: async ({ value: v }) => {
+        const refused = await submitTo(
           () => {
             // A role that was not touched keeps the others the user has.
             const kept = u && v.role === (strongest(u.roles) ?? '') ? (u.roles ?? []) : undefined
@@ -188,7 +188,14 @@ function OpenUserForm({ user: given, onClose, toInput = (i) => i, children, onSa
             return save.mutateAsync({ user, input: toInput({ username: v.username.trim(), display_name: v.display_name.trim(), roles: kept ?? (v.role ? [v.role] : []), disabled: !v.enabled, ...(v.password ? { password: v.password } : {}) }) })
           },
           ['username', 'display_name', 'password', 'roles'],
-        ),
+        )
+        // The server says `roles` of what is chosen in the Role field.
+        if (refused?.fields.roles) {
+          const { roles: role, ...others } = refused.fields
+          return { ...refused, fields: { ...others, role } }
+        }
+        return refused
+      },
     },
     onSubmit: () => {
       // A form that is gone closes nothing: another may be open by now.

@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { ApiProvider, createClient, createQueryClient } from '../api/index.js'
 import { AuditDetail, AuditPage, AuditRenderersProvider, createAuditRenderers, type AuditEvent } from '../audit/index.js'
-import { AuthProvider } from '../auth/index.js'
+import { AuthProvider, BootstrapPage, PasswordForm } from '../auth/index.js'
 import { CredentialList, credentialBody, restCredentials, type CredentialProvider } from '../credentials/index.js'
 import { JobsPage } from '../jobs/index.js'
 import { Toaster } from '../notifications/index.js'
@@ -63,6 +63,51 @@ function setup(ui: React.ReactNode, routes: Record<string, (body: Record<string,
   )
   return { calls, qc, client, user: userEvent.setup(), sent: (method: string, path: string) => calls.filter((c) => c.method === method && c.path === path) }
 }
+
+describe('a refusal of a field that a form of the library does not show', () => {
+  const refused = (...fields: string[]): Answer => [422, { code: 'validation_failed', title: 'Not valid', status: 422, errors: fields.map((field) => ({ field, message: `${field.replace('body.', '')} is wrong` })) }]
+  const me = { authenticated: true, limited: false, user: { id: 'u1', username: 'ada', name: 'Ada' }, roles: ['admin'], permissions: everything.grants, two_factor_enabled: false, has_password: true, csrf_token: 'c', providers: [] }
+
+  it('of roles stands at the Role field of the user dialog', async () => {
+    const { user } = setup(<AuthProvider><UsersPage /></AuthProvider>, {
+      'GET /auth/me': () => [200, me],
+      'GET /users': () => [200, { items: [{ id: 'u2', username: 'bob', display_name: 'Bob', roles: ['viewer'], has_password: true, created_at: '2026-01-01T00:00:00Z' }] }],
+      'GET /users/u2': () => [200, { id: 'u2', username: 'bob', display_name: 'Bob', roles: ['viewer'], has_password: true }, '"3"'],
+      'PUT /users/u2': () => refused('body.roles'),
+    })
+    await user.click(await screen.findByRole('button', { name: 'Bob' }))
+    const dialog = await screen.findByRole('dialog')
+    await user.click(await within(dialog).findByRole('button', { name: 'Save' }))
+    const radio = () => within(dialog).getAllByRole('radio')[0]!
+    await waitFor(() => expect(radio()).toHaveAccessibleDescription(expect.stringContaining('roles is wrong')))
+    expect(within(dialog).getAllByText(/roles is wrong/)).toHaveLength(1)
+    expect(within(dialog).queryByText(/roles:/)).not.toBeInTheDocument()
+  })
+
+  it('is said above PasswordForm', async () => {
+    const { user } = setup(<AuthProvider><PasswordForm /></AuthProvider>, { 'GET /auth/me': () => [200, me], 'PUT /auth/password': () => refused('body.username'), 'POST /auth/password': () => refused('body.username') })
+    await user.type(await screen.findByLabelText('Current password'), 'old')
+    await user.type(screen.getByLabelText('New password'), 'long enough here')
+    await user.type(screen.getByLabelText('Repeat the new password'), 'long enough here')
+    await user.click(screen.getByRole('button', { name: 'Change password' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('username: username is wrong')
+  })
+
+  it('is said above the setup form', async () => {
+    const { user, sent } = setup(
+      <AuthProvider>
+        <BootstrapPage token="t" />
+      </AuthProvider>,
+      { 'GET /auth/me': () => [200, { authenticated: false, providers: [] }], 'GET /setup': () => [200, { required: true }], 'POST /setup': () => refused('body.email') },
+    )
+    await user.type(await screen.findByLabelText('Username *'), 'ada')
+    await user.type(screen.getByLabelText('Password *'), 'long enough here')
+    await user.type(screen.getByLabelText('Repeat the password *'), 'long enough here')
+    await user.click(screen.getByRole('button', { name: 'Create administrator' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('email: email is wrong')
+    expect(sent('POST', '/setup')).toHaveLength(1)
+  })
+})
 
 describe('createSettingsRegistry', () => {
   const base = createSettingsRegistry({
