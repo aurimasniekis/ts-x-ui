@@ -7,7 +7,7 @@ describe('QueryBoundary', () => {
   it('shows that a retry runs until the reload has answered', async () => {
     const user = userEvent.setup()
     let answer!: (result: unknown) => void
-    // A reload that is still waiting while the error is still there.
+    // React Query keeps the error during a reload only when the query's select throws; this fake query stands in for that.
     const refetch = vi.fn(() => new Promise((resolve) => (answer = resolve)))
     const query = { data: undefined, isError: true, error: new Error('no answer'), refetch } as unknown as QueryBoundaryProps<string[]>['query']
     render(<QueryBoundary query={query} title="The notes could not be loaded">{(notes) => <p>{notes.join(', ')}</p>}</QueryBoundary>)
