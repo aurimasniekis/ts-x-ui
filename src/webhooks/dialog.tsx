@@ -19,7 +19,6 @@ import { holdIncomplete } from '../core/incomplete.js'
 import { cn } from '../core/cn.js'
 import { useAlive } from '../core/form-record.js'
 import { firstError, submitTo } from '../forms/index.js'
-import { useFormErrorText } from '../forms/unshown.js'
 import { eventTypesQuery, matchesPattern, type Webhook, type WebhookInput, type WebhookWithSecret } from './queries.js'
 
 /** EventTypePicker chooses event names, or patterns such as user.*. */
@@ -154,7 +153,6 @@ function OpenWebhookDialog({ webhook: given, onClose, onCreated }: WebhookDialog
     validators: { onSubmitAsync: ({ value }) => submitTo(() => save.mutateAsync({ ...value, name: value.name.trim(), url: value.url.trim() }), FIELDS) },
   })
   const conflict = save.error instanceof ApiError && save.error.status === 412
-  const said = useFormErrorText(form)
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent title={w ? `Change ${w.name}` : 'New webhook'} description="The address gets a signed POST for every matching event." size="lg">
@@ -171,7 +169,7 @@ function OpenWebhookDialog({ webhook: given, onClose, onCreated }: WebhookDialog
           {conflict ? (
             <Notice tone="danger">Someone else changed this webhook after you opened it. Close the dialog and open it again to see their version.</Notice>
           ) : (
-            said && <Notice tone="danger">{said}</Notice>
+            <form.Subscribe selector={(s) => firstError(s.errors)}>{(error) => error && <Notice tone="danger">{error}</Notice>}</form.Subscribe>
           )}
           <form.Field name="name" validators={{ onSubmit: ({ value }) => (value.trim() ? undefined : 'Enter a name') }}>
             {(f) => (

@@ -78,7 +78,7 @@ The users page says what happens to the API tokens of an account. By default the
 
 An application whose server always revokes sets it on the provider too, so that it also holds when `GET /features` fails.
 
-The three dialogs, and the switch "May sign in" of `UserDialog`, then say that the tokens are revoked. This changes only the texts: the server does the revoking.
+The three dialogs, and the switch "May sign in" of `UserDialog`, then say that the tokens are revoked. This changes only the texts: the server does the revoking. Such a server also ends the sessions of the account at a two-factor reset; the question for it then says that the user is signed out too.
 
 ## Webhooks when access ends
 
@@ -116,8 +116,6 @@ function MailPage() {
 - **Leaving.** With changes, `useBlocker` holds navigation back. Without it the browser asks before the page is closed; moving inside the application is then not held back.
 
 Another resource (`queryKey`) starts the form again, and placeholder data counts as still loading. `SettingsField` puts any control into the form; `useSectionForm()` has the draft for anything else.
-
-A problem of a value that nothing shows, from the server or from `validate`, is said above the form as `name: message`. A control of your own that reads `errors` counts as showing one while the message itself is in the form; put it in a `SettingsField` if you translate or rephrase it.
 
 ## Audit log
 

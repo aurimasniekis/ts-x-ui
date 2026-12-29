@@ -12,8 +12,16 @@ below 1.0, a minor version can break things; such changes are marked.
   form was not sent at all.
 - A refusal of a field that is not shown is said above the form, as
   `name: message`. Before, nobody was told. This is so for `FormErrors`,
-  `SectionForm`, `PasswordForm`, the setup form of `LoginPage`, and the user,
-  token and webhook dialogs.
+  `PasswordForm` and the setup form of `LoginPage`. A form that uses
+  `FormErrors` and also prints the message of such a field itself, without a
+  `form.Field`, now says it twice.
+- A refusal of `roles` in `UserDialog` is said at the Role field. Before, it was
+  not said.
+- The question for turning off the two-factor sign-in of a user in `UsersPage` says
+  that the user is signed out too, where the server revokes API tokens for good
+  (`keeps_api_tokens: false`). Before, it named only the tokens.
+- "Try again" shows that it runs where the error stays in place during the reload,
+  as when the `select` of a query throws.
 
 ## 0.6.0 (2026-12-28)
 

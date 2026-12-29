@@ -148,10 +148,11 @@ validators and `form.store` work as its documentation says. `withForm` and
 Messages of an `ApiError` for the listed fields appear at those fields;
 everything else appears in `FormErrors`.
 
-**A field that is not shown.** When the server or a validator of the form
-refuses a field that is not on the page, such as one behind a choice or a row
-that is not drawn, `FormErrors` says it above the form as `name: message`,
-once a send was tried. A form without `FormErrors` says nothing of it.
+**A field that is not shown.** When the server, or a validator of the form that
+returns texts, refuses a field that is not on the page, such as one behind a
+choice or a row that is not drawn, `FormErrors` says it above the form as
+`name: message`, once a send was tried. A form without `FormErrors` says
+nothing of it.
 
 - A field takes its message while it is rendered with `form.Field` or
   `form.AppField`, also in a closed part that stays in the document, and also
@@ -163,11 +164,13 @@ once a send was tried. A form without `FormErrors` says nothing of it.
   as the field is shown.
 
 A form of your own that prints `firstError(form.state.errors)` instead of using
-`FormErrors` does not say these.
+`FormErrors` does not say these. A form that uses `FormErrors` and also prints
+`fieldMeta.<name>.errors` itself, without a `form.Field` for that name, says the
+message twice: remove its own print, or render the field.
 
- `submitTo` and `serverErrors` are the
-parts it is made of. An unexpected error shows a general sentence, never its
-own text. A request refused because the session ended is not shown while "Your
+**What it is made of.** `submitTo` and `serverErrors` are the parts
+`serverSubmit` is made of. An unexpected error shows a general sentence, never
+its own text. A request refused because the session ended is not shown while "Your
 session has ended" handles it, see [Signing in](auth.md); `serverErrors`, which
 you call yourself, does not wait for that. After signing in again
 `form.state.errors` holds an empty entry for such a request, with nothing to

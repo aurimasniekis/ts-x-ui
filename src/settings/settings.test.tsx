@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { ApiProvider, createClient, createQueryClient } from '../api/index.js'
 import { AuditDetail, AuditPage, AuditRenderersProvider, createAuditRenderers, type AuditEvent } from '../audit/index.js'
-import { AuthProvider, PasswordForm } from '../auth/index.js'
+import { AuthProvider, BootstrapPage, PasswordForm } from '../auth/index.js'
 import { CredentialList, credentialBody, restCredentials, type CredentialProvider } from '../credentials/index.js'
 import { JobsPage } from '../jobs/index.js'
 import { Toaster } from '../notifications/index.js'
@@ -17,7 +17,7 @@ import { TerraLinkPage } from '../terralink/index.js'
 import { TokensPage } from '../tokens/index.js'
 import { RolesPage, UsersPage } from '../users/index.js'
 import { matchesPattern, WebhooksPage } from '../webhooks/index.js'
-import { createSettingsRegistry, SectionForm, SettingsNumberField, SettingsPage, SettingsSecretField, SettingsSection, SettingsTextField, useSectionForm, useSettings, type UseBlocker } from './index.js'
+import { createSettingsRegistry, SectionForm, SettingsNumberField, SettingsPage, SettingsSecretField, SettingsSection, SettingsTextField, useSettings, type UseBlocker } from './index.js'
 
 interface Call {
   method: string
@@ -64,48 +64,11 @@ function setup(ui: React.ReactNode, routes: Record<string, (body: Record<string,
   return { calls, qc, client, user: userEvent.setup(), sent: (method: string, path: string) => calls.filter((c) => c.method === method && c.path === path) }
 }
 
-describe('a refusal of what no field of a library form shows', () => {
+describe('a refusal of a field that a form of the library does not show', () => {
   const refused = (...fields: string[]): Answer => [422, { code: 'validation_failed', title: 'Not valid', status: 422, errors: fields.map((field) => ({ field, message: `${field.replace('body.', '')} is wrong` })) }]
   const me = { authenticated: true, limited: false, user: { id: 'u1', username: 'ada', name: 'Ada' }, roles: ['admin'], permissions: everything.grants, two_factor_enabled: false, has_password: true, csrf_token: 'c', providers: [] }
 
-  /** `port` and `limit` are in the settings; the first has a field on demand, the second a control of the application's own. */
-  function Fields() {
-    const [open, setOpen] = React.useState(false)
-    const { errors } = useSectionForm()
-    return (
-      <>
-        <SettingsTextField name="host" label="Host" />
-        <button type="button" onClick={() => setOpen(!open)}>
-          More
-        </button>
-        {open && <SettingsNumberField name="port" label="Port" />}
-        <p>{errors.limit}</p>
-      </>
-    )
-  }
-  function Demo() {
-    return (
-      <SectionForm settings={useSettings<{ host: string; port: number; limit: number }>('mail')} noun="The mail settings">
-        <Fields />
-      </SectionForm>
-    )
-  }
-
-  it('is said above a SectionForm, unless something shows it', async () => {
-    const { user } = setup(<Demo />, { 'GET /settings/mail': () => [200, { host: 'a', port: 25, limit: 1 }, '"1"'], 'PUT /settings/mail': () => refused('port', 'limit') })
-    await user.type(await screen.findByLabelText('Host'), 'b')
-    await user.click(screen.getByRole('button', { name: 'Save' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent(/^port: port is wrong$/)
-    expect(screen.getAllByText('limit is wrong')).toHaveLength(1)
-
-    await user.click(screen.getByRole('button', { name: 'More' }))
-    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
-    expect(screen.getByLabelText('Port')).toHaveAccessibleDescription('port is wrong')
-    await user.click(screen.getByRole('button', { name: 'More' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('port: port is wrong')
-  })
-
-  it('is said above the user dialog', async () => {
+  it('of roles stands at the Role field of the user dialog', async () => {
     const { user } = setup(<AuthProvider><UsersPage /></AuthProvider>, {
       'GET /auth/me': () => [200, me],
       'GET /users': () => [200, { items: [{ id: 'u2', username: 'bob', display_name: 'Bob', roles: ['viewer'], has_password: true, created_at: '2026-01-01T00:00:00Z' }] }],
@@ -115,7 +78,10 @@ describe('a refusal of what no field of a library form shows', () => {
     await user.click(await screen.findByRole('button', { name: 'Bob' }))
     const dialog = await screen.findByRole('dialog')
     await user.click(await within(dialog).findByRole('button', { name: 'Save' }))
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent('roles: roles is wrong')
+    const radio = () => within(dialog).getAllByRole('radio')[0]!
+    await waitFor(() => expect(radio()).toHaveAccessibleDescription(expect.stringContaining('roles is wrong')))
+    expect(within(dialog).getAllByText(/roles is wrong/)).toHaveLength(1)
+    expect(within(dialog).queryByText(/roles:/)).not.toBeInTheDocument()
   })
 
   it('is said above PasswordForm', async () => {
@@ -125,6 +91,21 @@ describe('a refusal of what no field of a library form shows', () => {
     await user.type(screen.getByLabelText('Repeat the new password'), 'long enough here')
     await user.click(screen.getByRole('button', { name: 'Change password' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('username: username is wrong')
+  })
+
+  it('is said above the setup form', async () => {
+    const { user, sent } = setup(
+      <AuthProvider>
+        <BootstrapPage token="t" />
+      </AuthProvider>,
+      { 'GET /auth/me': () => [200, { authenticated: false, providers: [] }], 'GET /setup': () => [200, { required: true }], 'POST /setup': () => refused('body.email') },
+    )
+    await user.type(await screen.findByLabelText('Username *'), 'ada')
+    await user.type(screen.getByLabelText('Password *'), 'long enough here')
+    await user.type(screen.getByLabelText('Repeat the password *'), 'long enough here')
+    await user.click(screen.getByRole('button', { name: 'Create administrator' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('email: email is wrong')
+    expect(sent('POST', '/setup')).toHaveLength(1)
   })
 })
 
@@ -533,7 +514,7 @@ describe('the other pages', () => {
     await open('Turn off two-factor')
     const twoFactor = await screen.findByRole('alertdialog')
     const about = 'For somebody who lost their device and recovery codes. Make sure it is really them who asks: the password alone signs in afterwards.'
-    expect(twoFactor).toHaveAccessibleDescription(revoked ? `${about} Their API tokens are revoked for good.` : about)
+    expect(twoFactor).toHaveAccessibleDescription(revoked ? `${about} They are signed out and their API tokens are revoked for good.` : about)
     await user.click(within(twoFactor).getByRole('button', { name: 'Cancel' }))
 
     await open('Change')

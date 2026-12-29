@@ -20,7 +20,6 @@ import { useWatchSend } from '../core/focus-after-send.js'
 import { askAgain, leaveField } from '../core/refusal.js'
 import { useAlive, useFormRecord } from '../core/form-record.js'
 import { firstError, submitTo } from '../forms/index.js'
-import { useFormErrorText } from '../forms/unshown.js'
 import { useNavigation } from '../navigation/adapter.js'
 import { useCan, useFeature, usePermissions } from '../permissions/index.js'
 import { SectionedPage, type PageProps } from '../settings/page.js'
@@ -59,7 +58,8 @@ export const usersQuery = (client: BaseClient) => queryOptions({ queryKey: ['use
  * access, so that they work again later. A server that revokes them for good
  * when an administrator disables an account, sets a new password for it or
  * turns off its two-factor sign-in says so with the feature keeps_api_tokens:
- * false.
+ * false. Such a server also ends the sessions of the account at a two-factor
+ * reset; the question for it then says that the user is signed out too.
  */
 const useKeptTokens = () => useFeature('keeps_api_tokens')
 
@@ -176,8 +176,8 @@ function OpenUserForm({ user: given, onClose, toInput = (i) => i, children, onSa
     defaultValues: { username: u?.username ?? '', display_name: u?.display_name ?? '', role: u ? (strongest(u.roles) ?? '') : '', enabled: !u?.disabled, password: '' },
     canSubmitWhenInvalid: true,
     validators: {
-      onSubmitAsync: ({ value: v }) =>
-        submitTo(
+      onSubmitAsync: async ({ value: v }) => {
+        const refused = await submitTo(
           () => {
             // A role that was not touched keeps the others the user has.
             const kept = u && v.role === (strongest(u.roles) ?? '') ? (u.roles ?? []) : undefined
@@ -188,7 +188,14 @@ function OpenUserForm({ user: given, onClose, toInput = (i) => i, children, onSa
             return save.mutateAsync({ user, input: toInput({ username: v.username.trim(), display_name: v.display_name.trim(), roles: kept ?? (v.role ? [v.role] : []), disabled: !v.enabled, ...(v.password ? { password: v.password } : {}) }) })
           },
           ['username', 'display_name', 'password', 'roles'],
-        ),
+        )
+        // The server says `roles` of what is chosen in the Role field.
+        if (refused?.fields.roles) {
+          const { roles: role, ...others } = refused.fields
+          return { ...refused, fields: { ...others, role } }
+        }
+        return refused
+      },
     },
     onSubmit: () => {
       // A form that is gone closes nothing: another may be open by now.
@@ -202,7 +209,6 @@ function OpenUserForm({ user: given, onClose, toInput = (i) => i, children, onSa
     if (stored) onSaved(!typedSince && values === sent ? user?.etag : undefined)
   }, [stored, typedSince, values, sent, user, onSaved])
   const conflict = save.error instanceof ApiError && save.error.status === 412
-  const said = useFormErrorText(form)
   return (
     <form
       noValidate
@@ -217,7 +223,7 @@ function OpenUserForm({ user: given, onClose, toInput = (i) => i, children, onSa
       {conflict ? (
         <Notice tone="danger">Someone else changed this user after you opened it. Close the dialog and open it again to see their version.</Notice>
       ) : (
-        said && <Notice tone="danger">{said}</Notice>
+        <form.Subscribe selector={(s) => firstError(s.errors)}>{(error) => error && <Notice tone="danger">{error}</Notice>}</form.Subscribe>
       )}
       <div className="grid grid-cols-1 gap-(--space-form) sm:grid-cols-2">
         <form.Field name="username" validators={{ onSubmit: ({ value }) => (value.trim() ? undefined : 'Enter a username') }}>
@@ -364,7 +370,7 @@ export function UsersTable({ onEdit, columns: change, rowActions, auditPath = '/
         onOpenChange={close}
         tone="danger"
         title={`Turn off two-factor authentication of ${name}?`}
-        description={`For somebody who lost their device and recovery codes. Make sure it is really them who asks: the password alone signs in afterwards.${keptTokens ? '' : ' Their API tokens are revoked for good.'}`}
+        description={`For somebody who lost their device and recovery codes. Make sure it is really them who asks: the password alone signs in afterwards.${keptTokens ? '' : ' They are signed out and their API tokens are revoked for good.'}`}
         confirmLabel="Turn off"
         onConfirm={() => actions.resetTwoFactor.mutateAsync(asked!.user)}
       />
