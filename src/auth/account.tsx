@@ -42,6 +42,10 @@ export function PasswordForm({ minLength = 12, onChanged }: { minLength?: number
     },
     onError: (e) => setErrors(e instanceof ApiError ? { ...e.fieldErrors(), ...(e.code === 'invalid_credentials' ? { current_password: e.message } : {}) } : {}),
   })
+  const shown = ['new_password', 'repeat', ...(has ? ['current_password'] : [])]
+  // What the server says of a field this form does not have goes above it.
+  const rest = Object.entries(errors).filter(([k]) => !shown.includes(k))
+  const message = rest.length ? rest.map(([k, m]) => `${k}: ${m}`).join('; ') : change.error && Object.keys(errors).length === 0 ? errorMessage(change.error) : undefined
   const submit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     const f = new FormData(e.currentTarget)
@@ -57,7 +61,7 @@ export function PasswordForm({ minLength = 12, onChanged }: { minLength?: number
   }
   return (
     <form ref={form} noValidate onSubmit={submit} className="flex max-w-sm flex-col gap-(--space-form)">
-      {change.error && Object.keys(errors).length === 0 && <Notice tone="danger">{errorMessage(change.error)}</Notice>}
+      {message && <Notice tone="danger">{message}</Notice>}
       {/* Lets password managers know whose password this is. */}
       <input type="text" name="username" autoComplete="username" defaultValue={me?.user?.username} hidden readOnly />
       {has && (
