@@ -134,6 +134,47 @@ test('a long zone name wraps in a narrow place', async ({ page }) => {
   expect(await past(note)).toBe(0)
 })
 
+for (const width of [390, 768, 1280]) {
+  test(`a long webhook address is cut short and leaves the state and the menu in view at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 })
+    await open(page, 'webhooks')
+    const row = page.getByRole('row', { name: /Long address/ })
+    await expect(row.getByText('Delivering')).toBeInViewport({ ratio: 1 })
+    await expect(row.getByRole('button', { name: 'Actions for Long address' })).toBeInViewport({ ratio: 1 })
+    // Nothing to scroll sideways to.
+    expect(await page.getByRole('table').evaluate((t) => t.parentElement!.scrollWidth - t.parentElement!.clientWidth)).toBe(0)
+    // Cut short where it is, and whole in the title.
+    const address = row.getByText(/^https:/)
+    expect(await address.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true)
+    const whole = (await address.getAttribute('title'))!
+    expect(whole).toHaveLength(200)
+    await expect(address).toHaveText(whole)
+    // The name column keeps a useful width in every row, also beside many event types.
+    for (const name of ['Long address', 'Short address', 'Many events']) {
+      const button = page.getByRole('button', { name, exact: true })
+      expect(await button.evaluate((el) => el.clientWidth > 0 && el.scrollWidth <= el.clientWidth), name).toBe(true)
+      expect((await button.locator('xpath=ancestor::th').boundingBox())!.width, name).toBeGreaterThanOrEqual(144)
+    }
+    // The events are cut short too, and all of them are in the title. A narrow screen hides them.
+    if (width >= 768) {
+      const events = page.getByRole('row', { name: /Many events/ }).getByText(/^user\.changed_1,/)
+      expect(await events.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true)
+      await expect(events).toHaveAttribute('title', (await events.textContent())!)
+    }
+  })
+}
+
+test('the name column of the webhooks keeps its width in a narrow box of a wide window', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await open(page, 'webhooks')
+  // Every column shows, as the window is wide, and the box has no room for them.
+  await page.getByRole('table').evaluate((t) => (t.closest('section')!.style.width = '480px'))
+  for (const name of ['Long address', 'Short address', 'Many events']) {
+    const cell = page.getByRole('rowheader', { name: new RegExp(name) })
+    expect((await cell.boundingBox())!.width, name).toBeGreaterThanOrEqual(144)
+  }
+})
+
 for (const [show, grids, ready] of views) {
   test(`long words stay inside the grids: ${show}`, async ({ page }) => {
     await open(page, show)

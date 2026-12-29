@@ -231,6 +231,9 @@ export function WebhookList({ columns: change, rowActions, renderDialog = (o) =>
       id: 'name',
       header: 'Webhook',
       rowHeader: true,
+      // Without a limit a long address makes the column, and so the table, wider: a cell is not cut short.
+      // The smallest width keeps the column from giving all its room to the others.
+      className: 'min-w-36 max-w-0',
       cell: (w) => (
         <div className="min-w-0 py-1">
           <span className="flex items-center gap-2">
@@ -239,12 +242,12 @@ export function WebhookList({ columns: change, rowActions, renderDialog = (o) =>
             </button>
             {latest.loading === w.id && <Spinner size={14} />}
           </span>
-          <span className="block truncate font-mono text-micro font-normal text-muted">{w.url}</span>
+          <span title={w.url} className="block truncate font-mono text-micro font-normal text-muted">{w.url}</span>
           <WebhookOrigin webhook={w} />
         </div>
       ),
     },
-    { id: 'events', header: 'Events', width: '13rem', from: 'md', cell: (w) => (w.event_types?.length ? <span className="block truncate font-mono text-[12px]">{w.event_types.join(', ')}</span> : <span className="text-muted">All</span>) },
+    { id: 'events', header: 'Events', width: '13rem', from: 'md', cell: (w) => (w.event_types?.length ? <span title={w.event_types.join(', ')} className="block max-w-46 truncate font-mono text-[12px]">{w.event_types.join(', ')}</span> : <span className="text-muted">All</span>) },
     { id: 'last', header: 'Last delivery', width: '9rem', from: 'sm', cell: (w) => (w.last_delivery_at ? <RelativeTime value={w.last_delivery_at} className="text-muted" /> : <span className="text-muted">Never</span>) },
     { id: 'status', header: 'State', width: '7rem', cell: (w) => <WebhookStatus webhook={w} /> },
   ]
