@@ -5,6 +5,8 @@ below 1.0, a minor version can break things; such changes are marked.
 
 ## Unreleased
 
+## 0.7.0 (2026-12-29)
+
 ### Added
 
 - `useSender` in `/api`, for notices of your own: it says, when an answer is
@@ -18,8 +20,8 @@ below 1.0, a minor version can break things; such changes are marked.
   with the new `ApiError` code `sender_gone` (`status` 0), when somebody else or
   nobody is signed in as the answer comes. Look at a `catch` that shows a
   message, code after the `await`, a `mutateAsync` without a `catch`, and the
-  `onError` of a `MutationCache`, such as one that reports errors: leave this
-  code out there.
+  `onError` of a `MutationCache`, such as one that reports errors: ignore
+  `sender_gone` there.
 - **Switch the session in `onSuccess`, not in `mutationFn` or `invalidate`**,
   in a change that itself switches or ends the session, such as acting as
   another user, deleting one's own account, or a sign-in of your own where
