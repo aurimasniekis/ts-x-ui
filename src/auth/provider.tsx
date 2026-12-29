@@ -220,7 +220,9 @@ export function AuthProvider({ children, adapter: own, features, loginPath = '/s
     const unchanged = () => who === undefined || here.current === who
     // Sent while somebody is asked to sign in, such as that sign-in itself: waiting for the
     // sign-in could wait for this very answer. Only somebody else taking over keeps it back.
-    if (holdsRef.current ? !signInDone() || expiredRef.current : nobody() || (expiredRef.current && absent.current)) {
+    // Without a held page the session may still be asked about while it is over: the sign-in
+    // that ends it may come from this very request, so it is not waited for either.
+    if (holdsRef.current ? !signInDone() || expiredRef.current : nobody() || expiredRef.current) {
       return { still: unchanged, settled: () => Promise.resolve(unchanged()) }
     }
     const open = () => here.current === who && undecided()

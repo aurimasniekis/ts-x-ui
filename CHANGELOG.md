@@ -22,7 +22,8 @@ below 1.0, a minor version can break things; such changes are marked.
   code out there.
 - **Switch the session in `onSuccess`, not in `mutationFn` or `invalidate`**,
   in a change that itself switches or ends the session, such as acting as
-  another user or deleting one's own account. Look for `auth.store(me)` in a
+  another user, deleting one's own account, or a sign-in of your own where
+  another account may sign in. Look for `auth.store(me)` in a
   `mutationFn` and `['session']` in `invalidate`. Otherwise its success message
   and its `onSuccess`, such as a redirect, are left out: the new session looks
   the same as one that somebody else started in another tab. `signOut()` in

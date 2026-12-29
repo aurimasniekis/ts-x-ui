@@ -56,7 +56,7 @@ A request that is sent while somebody is asked to sign in, such as the sign-in o
 
 It is the same person after a new password or a renewed session, and when they left the page or signed in again before the answer. Requests sent from the sign-in page while nobody is signed in, such as signing in, and applications without `AuthProvider` behave as before. A change that the client did not make for somebody else still says so and still calls `onError`, as above, and a request that the session dialog takes over is handled as described before it.
 
-A change that itself switches or ends the session, such as acting as another user or deleting one's own account, must switch it in `onSuccess`: not in `mutationFn`, for example with `auth.store(me)`, and not by naming `['session']` in `invalidate`. Otherwise the new session looks the same as one that somebody else started in another tab, so nothing is announced and `onSuccess` is not called. Calling `signOut()` in `mutationFn` still works. Load the session in `onSuccess`, which runs after that check:
+A change that itself switches or ends the session, such as acting as another user, deleting one's own account, or a sign-in of your own where another account may sign in, must switch it in `onSuccess`: not in `mutationFn`, for example with `auth.store(me)`, and not by naming `['session']` in `invalidate`. Otherwise the new session looks the same as one that somebody else started in another tab, so nothing is announced and `onSuccess` is not called. Calling `signOut()` in `mutationFn` still works. Load the session in `onSuccess`, which runs after that check:
 
 ```tsx
 const actAs = useAppMutation({

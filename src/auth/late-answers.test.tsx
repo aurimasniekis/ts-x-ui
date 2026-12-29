@@ -34,6 +34,9 @@ function server() {
     holdRead: '',
     /** A server that answers /auth/me with 401 when nobody is there. */
     unauthorized: false,
+    /** Whether /auth/me is answered only when the test says so. */
+    slowMe: false,
+    meWaiting: [] as (() => void)[],
     waiting: [] as (() => void)[],
     /** The settings as they are stored, once somebody saved them, with their version. */
     title: undefined as string | undefined,
@@ -47,7 +50,12 @@ function server() {
     fetch: async (input, init) => {
       const path = String(input).replace('/api/v1', '').split('?')[0]!
       const method = init?.method ?? 'GET'
-      if (path === '/auth/me') return s.unauthorized ? json(401, { code: 'unauthenticated', status: 401, detail: 'Sign in.' }) : json(200, s.session)
+      if (path === '/auth/me') {
+        // Answered as it is when asked, and let go later when the test says so.
+        const answer = s.unauthorized ? json(401, { code: 'unauthenticated', status: 401, detail: 'Sign in.' }) : json(200, s.session)
+        if (s.slowMe) await new Promise<void>((r) => s.meWaiting.push(r))
+        return answer
+      }
       if (path === '/features') return json(200, { name: 'App', version: '1', features: {} })
       if (method === 'GET') {
         if (path === s.holdRead) {
@@ -836,6 +844,65 @@ describe("a sign-in of the application's own", () => {
     await t.answer()
     await waitFor(() => expect(status === 200 ? done : failed).toHaveBeenCalledTimes(1))
   }, 20_000)
+
+  /**
+   * A request is refused with 401 while /auth/me is still on its way. That /auth/me is
+   * answered as it was asked: nobody, so the page asks for the session and waits.
+   */
+  async function refusedWhileSlow(t: ReturnType<typeof setup>) {
+    t.s.slowMe = true
+    t.s.unauthorized = true
+    await act(() => t.qc.fetchQuery({ queryKey: ['other'], retry: false, queryFn: () => Promise.reject(new ApiError(401, 'unauthenticated', 'Sign in.')) }).catch(() => {}))
+    await waitFor(() => expect(t.s.meWaiting).toHaveLength(1))
+    // Later asks, such as the sign-in's own, are answered at once.
+    t.s.slowMe = false
+  }
+  /** Lets the held /auth/me go, now that the answer it was asked for is out of date. */
+  const letMeGo = (t: ReturnType<typeof setup>) => act(async () => {
+    t.s.meWaiting.splice(0).forEach((r) => r())
+    await new Promise((r) => setTimeout(r, 30))
+  })
+
+  it('is told of a wrong password while /auth/me is late and finds nobody', async () => {
+    const done = vi.fn()
+    const failed = vi.fn()
+    const t = setup(<OwnSignIn done={done} failed={failed} always />, { guard: false })
+    await screen.findByRole('button', { name: 'Own sign in' })
+    const from = seen()
+    await refusedWhileSlow(t)
+    t.s.status = 401
+    t.s.code = 'invalid_credentials'
+    await t.events.click(screen.getByRole('button', { name: 'Own sign in' }))
+    await t.asked()
+    await t.answer()
+    await letMeGo(t)
+    await waitFor(() => expect(failed).toHaveBeenCalledTimes(1))
+    expect(done).not.toHaveBeenCalled()
+    expect(notices(from)).toEqual(['The server said no.'])
+  })
+
+  it("finishes another account's sign-in while /auth/me is late and finds nobody", async () => {
+    const done = vi.fn()
+    const failed = vi.fn()
+    const t = setup(<OwnSignIn done={done} failed={failed} always />, { guard: false })
+    await screen.findByRole('button', { name: 'Own sign in' })
+    const from = seen()
+    await refusedWhileSlow(t)
+    // The server signs the other account in when it takes the password, and answers at once.
+    t.s.afterwards = () => {
+      t.s.unauthorized = false
+      t.s.session = bob
+    }
+    await t.events.click(screen.getByRole('button', { name: 'Own sign in' }))
+    await t.asked()
+    await t.answer()
+    await waitFor(() => expect(done).toHaveBeenCalledTimes(1))
+    expect(failed).not.toHaveBeenCalled()
+    expect(notices(from)).toEqual(['Welcome back.'])
+    // The /auth/me asked before the sign-in comes last: the other account stays signed in.
+    await letMeGo(t)
+    expect(t.qc.getQueryData<Me>(['session'])?.user?.id).toBe('bob')
+  })
 })
 
 describe('a change that the page sends behind the open session dialog', () => {
