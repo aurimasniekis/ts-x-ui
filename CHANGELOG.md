@@ -10,14 +10,37 @@ below 1.0, a minor version can break things; such changes are marked.
 - `useSender` in `/api`, for notices of your own: it says, when an answer is
   here, whether the person who sent the request is still signed in.
 
+- `setSender` of the client, which `AuthProvider` uses for `download`. An
+  application needs it only for a client of its own.
+
+### Breaking
+
+- **`mutateAsync` of `useAppMutation` can fail although the change was made**,
+  with the new `ApiError` code `sender_gone` (`status` 0), when somebody else or
+  nobody is signed in as the answer comes. Look at a `catch` that shows a
+  message, code after the `await`, a `mutateAsync` without a `catch`, and the
+  `onError` of a `MutationCache`, such as one that reports errors: leave this
+  code out there.
+- **Take `['session']` out of `invalidate` of a change that itself switches or
+  ends the session**, such as acting as another user or deleting one's own
+  account, and load the session in `onSuccess`. Otherwise its success message
+  and its `onSuccess`, such as a redirect, are left out: the new session looks
+  the same as one that somebody else started in another tab.
+  [Example](docs/auth.md#notices-are-for-who-sent-the-request).
+
 ### Changed
 
 - A notice is shown only to the person who sent the request. When somebody else
   or nobody is signed in as the answer comes, `useAppMutation` announces
-  nothing, calls no `onSuccess` or `onError`, and `mutateAsync` fails with the
-  code `sender_gone`. "Change" opens nothing, an upload calls no `onDone` and
-  `client.download` saves no file. See
+  nothing and calls no `onSuccess` or `onError`. "Change" opens nothing, an
+  upload calls no `onDone` and `client.download` saves no file. See
   [Notices are for who sent the request](docs/auth.md#notices-are-for-who-sent-the-request).
+- An answer that comes while the session dialog is open waits until it is done,
+  and the change stays pending. The same person gets the message, the new secret
+  or the file after signing in again.
+- The message of the code `user_changed` says that the change may not have been
+  made, and that of a sign-out that you may not have been signed out. Change a
+  test of yours that looks for the text.
 
 ## 0.6.1 (2026-12-29)
 

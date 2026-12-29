@@ -5,7 +5,7 @@ import { ApiError, refusedInSession, userChanged } from '../api/client.js'
 import { useClient } from '../api/context.js'
 import { MutationGuardContext } from '../api/mutation.js'
 import { onLapse, saidItself } from '../api/session-lapse.js'
-import { SenderContext, type Sender } from '../api/sender.js'
+import { SentContext, type Sent } from '../api/sender.js'
 import { SessionUserContext } from '../api/session-user.js'
 import { announceUserChanged, USER_CHANGED_TOAST } from '../api/user-changed.js'
 import { ErrorState } from '../components/feedback.js'
@@ -98,15 +98,24 @@ export function AuthProvider({ children, adapter: own, features, loginPath = '/s
   const halfRef = React.useRef(false)
   const heldRef = React.useRef(false)
   const knowsRef = React.useRef(false)
+  const holdsRef = React.useRef(false)
   React.useLayoutEffect(() => {
     halfRef.current = half
     heldRef.current = held
     knowsRef.current = knows
-  }, [half, held, knows])
+    holdsRef.current = holds
+  }, [half, held, knows, holds])
   const me = held ? last : found
   const signedIn = me?.authenticated === true && !me.limited
   const info = useQuery({ ...serverInfoQuery(adapter), enabled: signedIn && !!adapter.info })
   const [expired, setExpired] = React.useState(false)
+  const expiredRef = React.useRef(false)
+  // Asked after a refusal, the server said that nobody is there, as an error.
+  const absent = React.useRef(false)
+  React.useLayoutEffect(() => {
+    expiredRef.current = expired
+    if (!expired) absent.current = false
+  }, [expired])
   // The refs follow a render, and `onDone` of a sign-in can send a change before that one.
   // The session in the cache is already complete then.
   const signInDone = React.useCallback(() => stepFor(qc.getQueryData<Me>(sessionQuery(adapter).queryKey)) === 'done', [qc, adapter])
@@ -121,15 +130,6 @@ export function AuthProvider({ children, adapter: own, features, loginPath = '/s
   // Who is signed in here, also before the second factor. Changes are made for this user.
   const here = React.useRef<string>(undefined)
   const sessionUser = React.useCallback(() => here.current, [])
-  // Whoever the page shows now, unless the session says that nobody is signed in.
-  const sender = React.useCallback<Sender>(() => {
-    const who = here.current
-    return () => {
-      if (who === undefined) return true
-      const now = qc.getQueryData<Me>(sessionQuery(adapter).queryKey)
-      return here.current === who && now?.authenticated !== false
-    }
-  }, [qc, adapter])
   // What was just refused because somebody else is signed in.
   const refused = React.useRef<'change' | 'sign-out'>(undefined)
 
@@ -160,7 +160,7 @@ export function AuthProvider({ children, adapter: own, features, loginPath = '/s
         dismissAllBut(USER_CHANGED_TOAST)
         refuseWaiting(qc)
         // The new page would not show that something was left undone.
-        if (told === 'sign-out') announceUserChanged('Somebody else is signed in now, so you were not signed out.')
+        if (told === 'sign-out') announceUserChanged('Somebody else is signed in now, so you may not have been signed out.')
         else if (told || waiting) announceUserChanged()
         if (done) {
           setExpired(false)
@@ -202,6 +202,40 @@ export function AuthProvider({ children, adapter: own, features, loginPath = '/s
   // Not a refusal after which the client has seen that the session holds.
   // Before the second factor the server refuses with what else asks for a code.
   const lapsed = React.useCallback((error: unknown) => (adapter.isExpired(error) && !refusedInSession.has(error as object)) || (stillHalf() && adapter.reauthKind(error) === 'code'), [adapter, stillHalf])
+
+  // Whether it is still open who goes on here: the session dialog is over the page, or the
+  // server is being asked after a refusal. Not once this provider is gone.
+  const alive = React.useRef(true)
+  const undecided = React.useCallback(() => {
+    if (!alive.current) return false
+    return signInDone() ? expiredRef.current && (holdsRef.current || !absent.current) : holdsRef.current
+  }, [signInDone])
+  const waiters = React.useRef<(() => void)[]>([])
+  const decide = React.useCallback(() => {
+    if (!undecided()) waiters.current.splice(0).forEach((go) => go())
+  }, [undecided])
+  // Who sends a request, for its answer.
+  const send = React.useCallback((): Sent => {
+    const who = here.current
+    const open = () => here.current === who && undecided()
+    const still = () => who === undefined || (here.current === who && !nobody() && !(expiredRef.current && absent.current && !holdsRef.current))
+    return {
+      still,
+      settled: async (refusal) => {
+        // The dialog is about this one. It is shown as it comes where no dialog takes it over.
+        if (refusal !== undefined && lapsed(refusal)) return open() || still()
+        while (open()) await new Promise<void>((go) => waiters.current.push(go))
+        return still()
+      },
+    }
+  }, [undecided, nobody, lapsed])
+  React.useEffect(() => {
+    client.setSender?.(() => {
+      const sent = send()
+      return () => sent.settled()
+    })
+    return () => client.setSender?.(undefined)
+  }, [client, send])
 
   // Any request may be the one that finds out that the session is over.
   React.useEffect(() => {
@@ -270,9 +304,13 @@ export function AuthProvider({ children, adapter: own, features, loginPath = '/s
     // answered with "not signed in" as an error: that would ask without end.
     void qc.invalidateQueries({ queryKey: ['session'] }, { cancelRefetch: false, throwOnError: true }).then(
       () => setExpired(false),
-      (e) => adapter.isExpired(e) || setExpired(false),
+      (e) => {
+        if (!adapter.isExpired(e)) return setExpired(false)
+        absent.current = true
+        decide()
+      },
     )
-  }, [expired, holds, signedIn, qc, adapter])
+  }, [expired, holds, signedIn, qc, adapter, decide])
 
   // Nobody is signed in and no page is held: what was asked has nobody to answer it.
   const gone = found !== undefined && !found.authenticated && !held
@@ -283,6 +321,16 @@ export function AuthProvider({ children, adapter: own, features, loginPath = '/s
     here.current = undefined
     client.setSessionUser?.(undefined)
   }, [gone, left, reauth, client])
+
+  // Whatever decides who goes on is drawn, so answers that wait for it are looked at then.
+  React.useEffect(decide)
+  React.useEffect(() => {
+    alive.current = true
+    return () => {
+      alive.current = false
+      decide()
+    }
+  }, [decide])
 
   const store = React.useCallback(
     (next: Me) => {
@@ -373,7 +421,7 @@ export function AuthProvider({ children, adapter: own, features, loginPath = '/s
   }, [ended, adapter, store, readAgain])
 
   const signOut = React.useCallback(async () => {
-    const stillThere = sender()
+    const who = here.current
     try {
       await adapter.signOut()
     } catch (e) {
@@ -383,7 +431,7 @@ export function AuthProvider({ children, adapter: own, features, loginPath = '/s
         return
       }
       if (!adapter.isExpired(e)) {
-        if (stillThere()) announce('The server could not be told, so you may still be signed in. Try again when it is reachable.', 'error')
+        if (here.current === who) announce('The server could not be told, so you may still be signed in. Try again when it is reachable.', 'error')
         return
       }
     }
@@ -399,7 +447,7 @@ export function AuthProvider({ children, adapter: own, features, loginPath = '/s
     clearUserData(qc)
     // Visitors have a CSRF token too, and a sign-in needs it.
     await qc.invalidateQueries({ queryKey: ['session'] })
-  }, [adapter, qc, navigate, loginPath, reauth, client, sender])
+  }, [adapter, qc, navigate, loginPath, reauth, client])
 
   const page = React.useMemo(() => ({ held, half, show, cover, readAgain, steps: () => () => {} }), [held, half, show, cover, readAgain])
   const inDialog = React.useMemo(() => ({ ...page, steps }), [page, steps])
@@ -435,7 +483,7 @@ export function AuthProvider({ children, adapter: own, features, loginPath = '/s
       <PageSessionContext.Provider value={page}>
       <AccessProvider value={access}>
         <SessionUserContext.Provider value={sessionUser}>
-        <SenderContext.Provider value={sender}>
+        <SentContext.Provider value={send}>
         <MutationGuardContext.Provider value={reauth.guard}>
           <AppInfoProvider app={app}>
             <ServerTimeZone timeZone={info.data?.timezone}>
@@ -445,7 +493,7 @@ export function AuthProvider({ children, adapter: own, features, loginPath = '/s
             </ServerTimeZone>
           </AppInfoProvider>
         </MutationGuardContext.Provider>
-        </SenderContext.Provider>
+        </SentContext.Provider>
         </SessionUserContext.Provider>
       </AccessProvider>
       </PageSessionContext.Provider>

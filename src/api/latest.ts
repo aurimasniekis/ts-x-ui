@@ -2,7 +2,7 @@ import * as React from 'react'
 import { onWithdraw } from '../core/withdraw.js'
 import { errorMessage } from './client.js'
 import { announce } from '../core/announce.js'
-import { useSender } from './sender.js'
+import { failsFor, SentContext } from './sender.js'
 import { showUnlessLapsed } from './session-lapse.js'
 
 /**
@@ -14,7 +14,7 @@ import { showUnlessLapsed } from './session-lapse.js'
 export function useLatest() {
   const wish = React.useRef(0)
   const [loading, setLoading] = React.useState<string>()
-  const sender = useSender()
+  const send = React.useContext(SentContext)
   const drop = React.useCallback(() => {
     wish.current++
     setLoading(undefined)
@@ -29,18 +29,18 @@ export function useLatest() {
   }, [drop])
   const load = React.useCallback(async <T>(key: string, run: () => Promise<T>, then: (value: T) => void) => {
     const own = ++wish.current
-    const stillThere = sender()
-    const wanted = () => own === wish.current && stillThere()
+    const sent = send()
+    const wanted = () => own === wish.current
     setLoading(key)
     try {
       const value = await run()
-      if (wanted()) then(value)
+      if ((await sent.settled()) && wanted()) then(value)
     } catch (e) {
-      if (wanted()) showUnlessLapsed(e, () => wanted() && announce(errorMessage(e), 'error'))
+      if (wanted() && (await failsFor(sent, e))) showUnlessLapsed(e, () => wanted() && announce(errorMessage(e), 'error'))
     } finally {
       if (own === wish.current) setLoading(undefined)
     }
-  }, [sender])
+  }, [send])
   return { loading, load, drop }
 }
 

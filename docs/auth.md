@@ -46,10 +46,25 @@ A `Reauth` of your own, from `createReauth`, has `cancel()`: it gives up the ope
 
 A notice is shown only to the person who sent the request. When the answer comes and somebody else or nobody is signed in in the tab:
 
-- `useAppMutation`, and so the library's pages and dialogs, announces neither success nor failure, calls no `onSuccess` or `onError` (also not those given to `mutate`), has no result and no `error`, and `mutateAsync` fails with the `ApiError` code `sender_gone`. After a success what you named in `invalidate` is still loaded again. This also holds for a change whose own `invalidate` finds another session, such as one that signs the user out: sign out with `signOut()`;
+- `useAppMutation`, and so the library's pages and dialogs, announces neither success nor failure, calls no `onSuccess` or `onError` (also not those given to `mutate` or `mutateAsync`) and has no result and no `error`. After a success what you named in `invalidate` is still loaded again. An `onSettled` given to `mutate` or `mutateAsync` runs with neither data nor error, so that it can end a busy state;
+- `mutateAsync` fails with the `ApiError` code `sender_gone`, **also when the change was made**. Its `status` is 0, as for `network_error`: it does not come from the server. Show nothing for it in a `catch`. The `onError` of a `MutationCache` of yours gets it too, and no `retry` sends such a change again;
 - the "Change" actions of users, webhooks and credentials open nothing, `useUploads` and `useFileUpload` do not call `onDone`, and `client.download` saves no file.
 
+While the session dialog is over the page, it is not known yet who goes on, so an answer waits and the change stays pending. When the same person signs in again, there or in another tab, everything goes on as if the answer had just come: the notice, the new secret, the saved form, the file. When somebody else signs in, with "Sign out instead" and when the guard's page is left, it is as above. An `expiredDialog` of your own holds answers in the same way.
+
 It is the same person after a new password or a renewed session, and when they left the page or signed in again before the answer. Requests sent while nobody is signed in, such as signing in, and applications without `AuthProvider` behave as before. A change that the client did not make for somebody else still says so and still calls `onError`, as above, and a request that the session dialog takes over is handled as described before it.
+
+A change that itself switches or ends the session, such as acting as another user or deleting one's own account, must not name `['session']` in `invalidate`. The new session looks the same as one that somebody else started in another tab, so nothing would be announced. Load it in `onSuccess`, which runs before that:
+
+```tsx
+const actAs = useAppMutation({
+  mutationFn: (id: string) => client.request(`/users/${id}/act-as`, { method: 'POST' }),
+  onSuccess: async () => {
+    await queryClient.invalidateQueries({ queryKey: ['session'] })
+    announce('You act for somebody else now.', 'success')
+  },
+})
+```
 
 For a notice of your own, around a plain request or a `useMutation`, use `useSender`. Call what it returns as you send, and ask the function you get back when the answer is here:
 
@@ -70,7 +85,7 @@ function SendReport() {
 }
 ```
 
-Ask it for the failure too, and before anything else an answer does, such as opening a dialog or showing a secret.
+Ask it for the failure too, and before anything else an answer does, such as opening a dialog or showing a secret. Two mistakes are easy: calling `sender()` only after the `await`, which remembers whoever is there by then, and `if (sender())`, which is always true because it gives a function. It does not wait: while the session dialog is open it can say no although the same person is about to sign in again. Use `useAppMutation` where the answer must not be lost.
 
 `useAuth()` has `status` (`loading`, `error`, `signed-out`, `second-factor`, `signed-in`), `me`, `server`, `signOut()` and the adapter.
 

@@ -33,7 +33,8 @@ signed in, and when it is still the same user
   refuse a change that it has already made in part. The message asks to check and
   try again. Fetch the data again in `onError` if the page should show what
   happened. A `useMutation` with a `retry` of its own still sends it again,
-  without a key; `useAppMutation` has none.
+  without a key; `useAppMutation` has none, unless your `QueryClient` sets one
+  for all mutations.
 
 A request is sent again once for this, and once more for each further renewal in
 the same tab. One that another tab's renewals outrun twice counts as an ended

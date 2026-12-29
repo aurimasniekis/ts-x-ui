@@ -1,7 +1,7 @@
 import * as React from 'react'
 import { hashKey, useQueryClient, type QueryKey } from '@tanstack/react-query'
 import { ApiError, errorMessage, type Versioned } from '../api/client.js'
-import { useAppMutation } from '../api/mutation.js'
+import { useStoringMutation } from '../api/mutation.js'
 import { claimLapse } from '../api/session-lapse.js'
 import { Button } from '../components/button.js'
 import { ConfirmDialog } from '../components/dialog.js'
@@ -189,14 +189,13 @@ function Editor<T extends object, D extends Draft>(given: SectionFormProps<T, D>
     setErrors((e) => (e[name] ? Object.fromEntries(Object.entries(e).filter(([k]) => k !== name)) : e))
   }, [])
 
-  const save = useAppMutation({
+  const save = useStoringMutation({
     mutationFn: async ({ value, etag }: { value: T; etag: string }) => {
       const saved = await put(value, etag)
       ours.current = saved.etag
       return saved
     },
-    // Not in mutationFn: an answer that is too late for who saved is not put in.
-    onSuccess: (saved) => qc.setQueryData(queryKey, saved),
+    store: (saved) => qc.setQueryData(queryKey, saved),
     invalidate,
     silentErrors: true,
     forget: secrets.length > 0,

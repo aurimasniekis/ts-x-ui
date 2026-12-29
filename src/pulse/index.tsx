@@ -3,7 +3,7 @@ import { queryOptions, useQuery, useQueryClient } from '@tanstack/react-query'
 import { PlugZap } from 'lucide-react'
 import { ApiError, type BaseClient } from '../api/client.js'
 import { useClient } from '../api/context.js'
-import { useAppMutation } from '../api/mutation.js'
+import { useAppMutation, useStoringMutation } from '../api/mutation.js'
 import { QueryBoundary } from '../api/query.js'
 import { Badge } from '../components/badge.js'
 import { Button } from '../components/button.js'
@@ -104,18 +104,17 @@ export function PulseConnection(props: Partial<SettingsSectionProps>) {
     })
     return () => clearTimeout(timer)
   }, [left, question, head])
-  const giveUp = useAppMutation({
+  const giveUp = useStoringMutation({
     mutationFn: async (id: string) => {
       try {
-        const s = await client.request<PulseStatus>(`/pulse/events/${encodeURIComponent(id)}/give-up`, { method: 'POST' })
-        // A load that started before would bring the event back.
-        await qc.cancelQueries({ queryKey: pulseStatusQuery(client).queryKey })
-        return s
+        return await client.request<PulseStatus>(`/pulse/events/${encodeURIComponent(id)}/give-up`, { method: 'POST' })
       } catch (e) {
         if (gone(e)) return null
         throw e
       }
     },
+    // A load that started before would bring the event back.
+    store: (s) => s && qc.cancelQueries({ queryKey: pulseStatusQuery(client).queryKey }),
     onSuccess: (s, id) => {
       setLeft(id)
       if (s) {

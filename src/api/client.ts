@@ -69,7 +69,7 @@ export function errorMessage(e: unknown): string {
  * A change that was made for one user is not made once somebody else is signed
  * in. Not part of the package's API.
  */
-export const userChanged = () => new ApiError(409, 'user_changed', 'Somebody else is signed in now, so the change was not made.')
+export const userChanged = () => new ApiError(409, 'user_changed', 'Somebody else is signed in now, so the change may not have been made.')
 
 /**
  * Refusals as `unauthenticated` after which the client has seen that the session
@@ -178,6 +178,13 @@ export interface BaseClient {
    * AuthProvider uses it; an application needs it only for a client of its own.
    */
   onUserChanged?: (listener: () => void) => () => void
+  /**
+   * Tells `download` whom a file is for. The function is called as a download
+   * begins; what it returns says, once the file is here, whether the one who
+   * asked is still there, and may wait until that is known. AuthProvider uses
+   * it; an application needs it only for a client of its own.
+   */
+  setSender?: (sender: (() => () => Promise<boolean>) | undefined) => void
   /** Sends a file or form, with progress from 0 to 1. */
   upload: <T>(path: string, body: Blob | FormData, o?: { method?: string; onProgress?: (share: number) => void; signal?: AbortSignal; headers?: Record<string, string> }) => Promise<T>
   /** Fetches with the session and saves the answer as a file. */
@@ -205,6 +212,7 @@ export function createClient<T = {}>(options: ClientOptions = {}): Client<T> {
   // Whose token it is and whom the page shows, as far as either is known.
   let tokenUser: string | undefined
   let pageUser: string | undefined
+  let sender: (() => () => Promise<boolean>) | undefined
   // Whether tokens come with their user. Until then, the IDs at csrfPath may not be the ones the page has.
   let named = false
   const asId = (id: unknown) => (id === undefined || id === null ? undefined : String(id))
@@ -471,11 +479,15 @@ export function createClient<T = {}>(options: ClientOptions = {}): Client<T> {
 
   const download: BaseClient['download'] = async (path, { filename, ...o } = {}) => {
     const user = pageUser
+    const stillThere = sender?.()
     const res = await requestRaw(path, o)
     const named = /filename="?([^";]+)"?/.exec(res.headers.get('Content-Disposition') ?? '')?.[1]
     const blob = await res.blob()
     // The file is for who asked: it is not saved once somebody else or nobody is there.
+    if (stillThere && !(await stillThere())) return
     if (user !== undefined && pageUser !== user) return
+    // Cancelled while it waited.
+    o.signal?.throwIfAborted()
     const href = URL.createObjectURL(blob)
     const a = Object.assign(document.createElement('a'), { href, download: filename ?? named ?? 'download' })
     a.click()
@@ -506,6 +518,7 @@ export function createClient<T = {}>(options: ClientOptions = {}): Client<T> {
       // What was known about the token is out of date.
       if (tokenUser !== pageUser) tokenUser = undefined
     },
+    setSender: (next) => void (sender = next),
     onUserChanged: (listener) => {
       userListeners.add(listener)
       return () => void userListeners.delete(listener)

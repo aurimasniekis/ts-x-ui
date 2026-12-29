@@ -11,7 +11,7 @@ import { AuthGuard, AuthProvider, goxAuth, useAuth, useSession, type AuthProvide
 
 const session = (id: string, token = `t-${id}`): Me => ({ authenticated: true, limited: false, user: { id, username: id, name: id }, roles: [], permissions: [], two_factor_enabled: false, has_password: true, csrf_token: token, providers: [] })
 const visitor: Me = { ...session('nobody'), authenticated: false, user: null }
-const CHANGED = 'Somebody else is signed in now, so the change was not made.'
+const CHANGED = 'Somebody else is signed in now, so the change may not have been made.'
 
 afterEach(() => onlineManager.setOnline(true))
 
@@ -266,7 +266,7 @@ it('says that nobody was signed out when another user is there', async () => {
   const t = await start()
   t.s.session = session('bob')
   await t.events.click(screen.getByRole('button', { name: 'Leave' }))
-  expect(await screen.findByText('Somebody else is signed in now, so you were not signed out.')).toBeInTheDocument()
+  expect(await screen.findByText('Somebody else is signed in now, so you may not have been signed out.')).toBeInTheDocument()
 })
 
 it('asks once who is signed in for several refused changes', async () => {

@@ -5,8 +5,21 @@ import { hideForGood } from './session-lapse.js'
 /** Remembers who is signed in, and says later whether they still are. */
 export type Sender = () => () => boolean
 
+/** One request, and the person who sent it. */
+export interface Sent {
+  /** Whether the person is signed in as far as is known now. */
+  still: () => boolean
+  /**
+   * The same once it is known who goes on: while the session dialog is over the
+   * page, that person may be about to sign in again. The session dialog and
+   * who shows the error deal with `refusal` themselves when it is about the
+   * session, so that does not wait.
+   */
+  settled: (refusal?: unknown) => Promise<boolean>
+}
+
 /** AuthProvider sets it. Without one there are no accounts. Not part of the package's API. */
-export const SenderContext = React.createContext<Sender>(() => () => true)
+export const SentContext = React.createContext<() => Sent>(() => ({ still: () => true, settled: () => Promise.resolve(true) }))
 
 /**
  * useSender is for notices of your own. Call what it returns as a request is
@@ -23,16 +36,21 @@ export const SenderContext = React.createContext<Sender>(() => () => true)
  *   }
  */
 export function useSender(): Sender {
-  return React.useContext(SenderContext)
+  const sent = React.useContext(SentContext)
+  return React.useCallback(() => sent().still, [sent])
 }
+
+/** That a change was not made for somebody else is said to whoever is here; any other failure only to who sent it. */
+export const failsFor = (sent: Sent, error: unknown) => (error instanceof ApiError && error.code === 'user_changed' ? Promise.resolve(true) : sent.settled(error))
 
 /**
  * What useAppMutation makes of an answer that came too late for who asked: it
  * is shown nowhere. Not part of the package's API; applications see its code.
+ * Like `network_error` it has no HTTP status, because the server did not say it.
  */
 export class LateAnswer extends ApiError {
   constructor() {
-    super(409, 'sender_gone', 'The person who sent this is no longer signed in.')
+    super(0, 'sender_gone', 'The person who sent this is no longer signed in.')
     // For forms and settings sections, which ask before they show an error.
     hideForGood(this)
   }
