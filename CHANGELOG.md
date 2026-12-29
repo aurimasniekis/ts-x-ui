@@ -5,6 +5,20 @@ below 1.0, a minor version can break things; such changes are marked.
 
 ## Unreleased
 
+### Added
+
+- `useSender` in `/api`, for notices of your own: it says, when an answer is
+  here, whether the person who sent the request is still signed in.
+
+### Changed
+
+- A notice is shown only to the person who sent the request. When somebody else
+  or nobody is signed in as the answer comes, `useAppMutation` announces
+  nothing, calls no `onSuccess` or `onError`, and `mutateAsync` fails with the
+  code `sender_gone`. "Change" opens nothing, an upload calls no `onDone` and
+  `client.download` saves no file. See
+  [Notices are for who sent the request](docs/auth.md#notices-are-for-who-sent-the-request).
+
 ## 0.6.1 (2026-12-29)
 
 ### Fixed

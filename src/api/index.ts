@@ -19,3 +19,4 @@ export {
 export * from './context.js'
 export * from './mutation.js'
 export * from './query.js'
+export { useSender, type Sender } from './sender.js'

@@ -21,7 +21,7 @@
 - asks for the password, or the second factor, when the server answers `reauth_required` or `mfa_required`, and then repeats the change. This works for every `useAppMutation`; use `useAuth().reauth.guard(run)` for other calls. A change that is cancelled fails with the server's answer. One that is sent after this tab has noticed that the sign-in is not complete, such as while the session dialog waits for the code, asks nothing and fails with the server's answer, however late that comes;
 - shows a dialog over a page of `AuthGuard` when the session ended, so nothing that was typed is lost. A request that is refused opens it, after the client has asked `/auth/me`: a [session that was renewed](data.md#api-client), here or in another tab, does not. Nor does a refusal where `/auth/me` finds the same session: signing in would not help there, so the error is shown. It does open when nobody is signed in or `/auth/me` fails, and for a late read after somebody else signed in in another tab. [Live updates](data.md#realtime) or a refetch of the session open it too when they find that nobody is signed in, also after a sign-out in another tab. The page stays behind the dialog with what it had loaded, until somebody signs in, "Sign out instead" is pressed or the guard's page is left. Where no `AuthGuard` is shown, as on a public page, the user just becomes signed out, without a dialog. With two-factor sign-in the dialog asks for the code too, or for a recovery code, and the page stays until it is accepted. A wrong code leaves it open for another try, and "Start over" goes back to the password. It also asks for the code when the same user has given only the password in another tab. A sign-in in the dialog gives the focus back to where it was on the page. Another account that signs in gets a new page, and is asked for its code on the sign-in page. Single sign-on in the dialog leaves the page for the identity provider, so what was typed is lost; signing in with it in another tab keeps it. Sign out with `signOut()` of `useAuth()`: a session that an application ends on its own looks the same as one that ran out;
 - shows no error beside that dialog for what the dialog is about. While `SessionExpiredDialog` is open, the request that was refused is not shown in the form (`serverSubmit`, `submitTo`), the settings section (`SectionForm`), the upload list or a toast, and `useAppMutation` has no `error` for it. A form sent without a mutation, an upload and the "Change" actions of users, webhooks and credentials open the dialog in the same way. A form waits, busy, until the dialog is done. After a sign-in the error is gone for good: a mutation is as if it had not run, and a file says "May not have been uploaded. Check, then try again." When the same user has signed in, also after a second factor or in another tab, one message says "You are signed in again. Your last action may not have been carried out. Check, then try it again." It comes once for several requests, not for another user, and not when only uploads were refused. Give `<SessionExpiredDialog notDone="…" />` as `expiredDialog` for words of your own, or `notDone=""` for no message. Nothing is sent again by itself. When the dialog closes without a sign-in, as with "Sign out instead", the error is shown after all. It is also shown, as it comes, where there is no such dialog: without an `AuthGuard` page, with `expiredDialog={null}` or with a dialog of your own. `<SessionExpiredDialog title=… description=… />` counts as the library's. With a dialog of your own the errors stay as before, and no message follows. An `onError`, a `catch` around `mutateAsync` and a plain `useMutation` still get the error, so a message that you keep from them stays;
-- starts afresh when another user signs in, however that is found out: what was loaded for the first one is dropped and fetched again, `AuthGuard` builds its page anew, so no dialog or draft stays, a question of `useConfirm` is answered with no, and toasts are taken away. A question for the password that is still open is cancelled, so its change is not repeated. A change that was already sent may still report how it ended. The same user notices nothing after a new sign-in or a new password. State that you keep outside `AuthGuard` is yours to reset, for example with `key={useAuth().me?.user?.id}`;
+- starts afresh when another user signs in, however that is found out: what was loaded for the first one is dropped and fetched again, `AuthGuard` builds its page anew, so no dialog or draft stays, a question of `useConfirm` is answered with no, and toasts are taken away. A question for the password that is still open is cancelled, so its change is not repeated. A change that was already sent reports how it ended only to [who sent it](#notices-are-for-who-sent-the-request). The same user notices nothing after a new sign-in or a new password. State that you keep outside `AuthGuard` is yours to reset, for example with `key={useAuth().me?.user?.id}`;
 - makes a change only for the user who asked for it, within [these limits](#a-change-and-who-asked-for-it). It tells the client whom the page shows. When another user is signed in by then, a refused change is not repeated, and a change that waited, while offline or for the password, is not made. It fails with the `ApiError` code `user_changed` and the page starts afresh;
 - asks who is signed in when the browser brings a page back from its back/forward cache.
 
@@ -36,11 +36,41 @@ It does not cover:
 - a function that sends several requests: each is checked for who is signed in when it starts, so the later ones can be made for the next user;
 - a client that `AuthProvider` does not have, such as a second `createClient`, and an application without `AuthProvider`;
 - a refused CSRF token when the server's answer at `csrfPath` has no `user.id`, or when the adapter never gives that ID to `setCSRFToken`: the change is repeated with the new token. See [other servers](#other-servers);
-- a change that was already sent;
+- a change that was already sent: it may still be made. Only its [notices](#notices-are-for-who-sent-the-request) are left out;
 - a rollback of your own: the `onError` of a plain `useMutation` with an optimistic update still runs when the change is refused, and can put data of the user before back into the cache. Invalidate the query in `onSettled`;
 - a mutation that was saved to storage and is resumed in a page loaded for another user: the page sees no change of user, so it is sent.
 
 A `Reauth` of your own, from `createReauth`, has `cancel()`: it gives up the open question, and no change started before is repeated.
+
+### Notices are for who sent the request
+
+A notice is shown only to the person who sent the request. When the answer comes and somebody else or nobody is signed in in the tab:
+
+- `useAppMutation`, and so the library's pages and dialogs, announces neither success nor failure, calls no `onSuccess` or `onError` (also not those given to `mutate`), has no result and no `error`, and `mutateAsync` fails with the `ApiError` code `sender_gone`. After a success what you named in `invalidate` is still loaded again. This also holds for a change whose own `invalidate` finds another session, such as one that signs the user out: sign out with `signOut()`;
+- the "Change" actions of users, webhooks and credentials open nothing, `useUploads` and `useFileUpload` do not call `onDone`, and `client.download` saves no file.
+
+It is the same person after a new password or a renewed session, and when they left the page or signed in again before the answer. Requests sent while nobody is signed in, such as signing in, and applications without `AuthProvider` behave as before. A change that the client did not make for somebody else still says so and still calls `onError`, as above, and a request that the session dialog takes over is handled as described before it.
+
+For a notice of your own, around a plain request or a `useMutation`, use `useSender`. Call what it returns as you send, and ask the function you get back when the answer is here:
+
+```tsx
+import { useClient, useSender } from '@aurimasniekis/ts-x-ui/api'
+import { Button } from '@aurimasniekis/ts-x-ui/components'
+import { announce } from '@aurimasniekis/ts-x-ui/notifications'
+
+function SendReport() {
+  const client = useClient()
+  const sender = useSender()
+  const send = async () => {
+    const stillThere = sender()
+    await client.request('/reports', { method: 'POST' })
+    if (stillThere()) announce('The report was sent.', 'success')
+  }
+  return <Button onClick={() => void send()}>Send the report</Button>
+}
+```
+
+Ask it for the failure too, and before anything else an answer does, such as opening a dialog or showing a secret.
 
 `useAuth()` has `status` (`loading`, `error`, `signed-out`, `second-factor`, `signed-in`), `me`, `server`, `signOut()` and the adapter.
 

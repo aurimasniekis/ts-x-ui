@@ -193,9 +193,10 @@ function Editor<T extends object, D extends Draft>(given: SectionFormProps<T, D>
     mutationFn: async ({ value, etag }: { value: T; etag: string }) => {
       const saved = await put(value, etag)
       ours.current = saved.etag
-      qc.setQueryData(queryKey, saved)
       return saved
     },
+    // Not in mutationFn: an answer that is too late for who saved is not put in.
+    onSuccess: (saved) => qc.setQueryData(queryKey, saved),
     invalidate,
     silentErrors: true,
     forget: secrets.length > 0,

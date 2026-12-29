@@ -5,6 +5,7 @@ import { ApiError, refusedInSession, userChanged } from '../api/client.js'
 import { useClient } from '../api/context.js'
 import { MutationGuardContext } from '../api/mutation.js'
 import { onLapse, saidItself } from '../api/session-lapse.js'
+import { SenderContext, type Sender } from '../api/sender.js'
 import { SessionUserContext } from '../api/session-user.js'
 import { announceUserChanged, USER_CHANGED_TOAST } from '../api/user-changed.js'
 import { ErrorState } from '../components/feedback.js'
@@ -110,14 +111,25 @@ export function AuthProvider({ children, adapter: own, features, loginPath = '/s
   // The session in the cache is already complete then.
   const signInDone = React.useCallback(() => stepFor(qc.getQueryData<Me>(sessionQuery(adapter).queryKey)) === 'done', [qc, adapter])
   const stillHalf = React.useCallback(() => halfRef.current && !signInDone(), [signInDone])
+  // Nor is anybody asked when the session says that nobody is there, however late a refusal comes.
+  const nobody = React.useCallback(() => qc.getQueryData<Me>(sessionQuery(adapter).queryKey)?.authenticated === false, [qc, adapter])
   // While the dialog waits for the code, a refused change is its business, not a second question.
-  const reauth = React.useMemo(() => createReauth((e) => (stillHalf() ? undefined : adapter.reauthKind(e)), () => heldRef.current && !signInDone()), [adapter, stillHalf, signInDone])
+  const reauth = React.useMemo(() => createReauth((e) => (stillHalf() || nobody() ? undefined : adapter.reauthKind(e)), () => heldRef.current && !signInDone()), [adapter, stillHalf, nobody, signInDone])
   const ended = (held || (expired && holds)) && signedIn
   // Whose data is loaded.
   const owner = React.useRef<string>(undefined)
   // Who is signed in here, also before the second factor. Changes are made for this user.
   const here = React.useRef<string>(undefined)
   const sessionUser = React.useCallback(() => here.current, [])
+  // Whoever the page shows now, unless the session says that nobody is signed in.
+  const sender = React.useCallback<Sender>(() => {
+    const who = here.current
+    return () => {
+      if (who === undefined) return true
+      const now = qc.getQueryData<Me>(sessionQuery(adapter).queryKey)
+      return here.current === who && now?.authenticated !== false
+    }
+  }, [qc, adapter])
   // What was just refused because somebody else is signed in.
   const refused = React.useRef<'change' | 'sign-out'>(undefined)
 
@@ -361,6 +373,7 @@ export function AuthProvider({ children, adapter: own, features, loginPath = '/s
   }, [ended, adapter, store, readAgain])
 
   const signOut = React.useCallback(async () => {
+    const stillThere = sender()
     try {
       await adapter.signOut()
     } catch (e) {
@@ -370,7 +383,7 @@ export function AuthProvider({ children, adapter: own, features, loginPath = '/s
         return
       }
       if (!adapter.isExpired(e)) {
-        announce('The server could not be told, so you may still be signed in. Try again when it is reachable.', 'error')
+        if (stillThere()) announce('The server could not be told, so you may still be signed in. Try again when it is reachable.', 'error')
         return
       }
     }
@@ -386,7 +399,7 @@ export function AuthProvider({ children, adapter: own, features, loginPath = '/s
     clearUserData(qc)
     // Visitors have a CSRF token too, and a sign-in needs it.
     await qc.invalidateQueries({ queryKey: ['session'] })
-  }, [adapter, qc, navigate, loginPath, reauth, client])
+  }, [adapter, qc, navigate, loginPath, reauth, client, sender])
 
   const page = React.useMemo(() => ({ held, half, show, cover, readAgain, steps: () => () => {} }), [held, half, show, cover, readAgain])
   const inDialog = React.useMemo(() => ({ ...page, steps }), [page, steps])
@@ -422,6 +435,7 @@ export function AuthProvider({ children, adapter: own, features, loginPath = '/s
       <PageSessionContext.Provider value={page}>
       <AccessProvider value={access}>
         <SessionUserContext.Provider value={sessionUser}>
+        <SenderContext.Provider value={sender}>
         <MutationGuardContext.Provider value={reauth.guard}>
           <AppInfoProvider app={app}>
             <ServerTimeZone timeZone={info.data?.timezone}>
@@ -431,6 +445,7 @@ export function AuthProvider({ children, adapter: own, features, loginPath = '/s
             </ServerTimeZone>
           </AppInfoProvider>
         </MutationGuardContext.Provider>
+        </SenderContext.Provider>
         </SessionUserContext.Provider>
       </AccessProvider>
       </PageSessionContext.Provider>

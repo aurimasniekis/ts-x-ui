@@ -470,9 +470,13 @@ export function createClient<T = {}>(options: ClientOptions = {}): Client<T> {
   }
 
   const download: BaseClient['download'] = async (path, { filename, ...o } = {}) => {
+    const user = pageUser
     const res = await requestRaw(path, o)
     const named = /filename="?([^";]+)"?/.exec(res.headers.get('Content-Disposition') ?? '')?.[1]
-    const href = URL.createObjectURL(await res.blob())
+    const blob = await res.blob()
+    // The file is for who asked: it is not saved once somebody else or nobody is there.
+    if (user !== undefined && pageUser !== user) return
+    const href = URL.createObjectURL(blob)
     const a = Object.assign(document.createElement('a'), { href, download: filename ?? named ?? 'download' })
     a.click()
     setTimeout(() => URL.revokeObjectURL(href), 10_000)

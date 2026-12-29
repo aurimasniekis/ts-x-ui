@@ -4,6 +4,7 @@ import { cn } from '../core/cn.js'
 import { formatBytes } from '../core/format.js'
 import { errorMessage, userChanged } from '../api/client.js'
 import { useClient } from '../api/context.js'
+import { useSender } from '../api/sender.js'
 import { claimLapse } from '../api/session-lapse.js'
 import { SessionUserContext } from '../api/session-user.js'
 import { announceUserChanged } from '../api/user-changed.js'
@@ -57,6 +58,7 @@ export function useUploads<T = unknown>(options: UploadsOptions<T>) {
     latest.current = options
   })
   const sessionUser = React.useContext(SessionUserContext)
+  const sender = useSender()
   // Who added each file: it is not sent for somebody else.
   const owners = React.useRef(new Map<string, string | undefined>())
   // The list left the page: what still waits is not sent.
@@ -92,11 +94,13 @@ export function useUploads<T = unknown>(options: UploadsOptions<T>) {
       const ctl = new AbortController()
       running.current.set(item.id, ctl)
       patch(item.id, { status: 'uploading', progress: 0, error: undefined })
+      const stillThere = sender()
       upload(item.file, { signal: ctl.signal, onProgress: (progress) => patch(item.id, { progress }) })
         .then(
           (result) => {
             patch(item.id, { status: 'done', progress: 1, result })
-            latest.current.onDone?.(result, item.file)
+            // Somebody else is not told of it.
+            if (stillThere()) latest.current.onDone?.(result, item.file)
           },
           (e: unknown) => {
             if (ctl.signal.aborted) return
@@ -110,7 +114,7 @@ export function useUploads<T = unknown>(options: UploadsOptions<T>) {
           start()
         })
     }
-  }, [patch, sessionUser])
+  }, [patch, sessionUser, sender])
 
   const add = React.useCallback(
     (files: Iterable<File>) => {
