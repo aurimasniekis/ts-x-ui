@@ -2,10 +2,7 @@
 
 import type { AnyFieldApi, AnyFormApi } from '@tanstack/react-form'
 
-interface Said {
-  errorMap: Record<string, unknown>
-  errorSourceMap: Record<string, unknown>
-}
+type Said = Pick<AnyFieldApi['state']['meta'], 'errorMap' | 'errorSourceMap'>
 
 /**
  * What was said of a field. TanStack's types say its meta always holds both,
@@ -68,7 +65,7 @@ export function askAgain(form: AnyFormApi): Promise<void> {
     // Stopped by a field's own validator: nobody else was asked, so what was said stands.
     const stopped = Object.values(form.state.fieldMeta).some((meta) => {
       const { errorMap, errorSourceMap } = said(meta as object | undefined)
-      return Object.entries(errorSourceMap).some(([key, source]) => source === 'field' && errorMap[key])
+      return Object.entries(errorSourceMap).some(([key, source]) => source === 'field' && errorMap[key as keyof typeof errorMap])
     })
     if (asked || !stopped) return
     restore()

@@ -31,7 +31,7 @@ function setup({ answers = [], check, rows }: { answers?: (Answer | undefined)[]
     return useAppForm({
       defaultValues: { name: '', extra: '', steps: [] } as Values,
       canSubmitWhenInvalid: true,
-      validators: check ? { onSubmit: () => check() as never } : { onSubmitAsync: request },
+      validators: (check ? { onSubmit: () => check() } : { onSubmitAsync: request }) as never,
       onSubmit: sent,
     })
   }
