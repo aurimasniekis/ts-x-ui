@@ -26,6 +26,8 @@ function Turned() {
   const landscape = useMediaQuery('(orientation: landscape)')
   const [chosen, setChosen] = React.useState<number>()
   const [tolerance, setTolerance] = React.useState(0)
+  const [follows] = React.useState(() => new URLSearchParams(window.location.search).has('follow'))
+  const [follow, setFollow] = React.useState(true)
   return (
     <main className="flex min-w-0 flex-col gap-3 p-3">
       <div className="flex flex-wrap items-center gap-2">
@@ -41,8 +43,9 @@ function Turned() {
         <Button size="sm" aria-pressed={later} onClick={() => setLater((l) => !l)}>
           Two hours later
         </Button>
+        {follows && <output aria-label="Following">{follow ? 'yes' : 'no'}</output>}
       </div>
-      <TimelineView label="Departures" timeZone="UTC" rows={rows} events={events} range={range} hourWidth={chosen ?? (landscape ? 240 : 180)} rowHeight={48} tolerance={tolerance} />
+      <TimelineView {...(follows && { follow, onFollowChange: setFollow })} label="Departures" timeZone="UTC" rows={rows} events={events} range={range} hourWidth={chosen ?? (landscape ? 240 : 180)} rowHeight={48} tolerance={tolerance} />
     </main>
   )
 }

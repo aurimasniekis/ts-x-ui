@@ -75,6 +75,68 @@ for (const first of ['the width', 'hourWidth'])
     }
   })
 
+test.describe('following late in the evening', () => {
+  const following = (page: Page) => page.getByLabel('Following')
+  const fromEnd = (page: Page) => grid(page).evaluate((el) => el.scrollWidth - el.clientWidth - el.scrollLeft)
+  async function lying(page: Page) {
+    // At 240 px an hour, now is past the last position there is.
+    await page.clock.setFixedTime('2026-01-06T22:30:00Z')
+    await page.setViewportSize(SIDEWAYS)
+    await page.goto('/screens/timeline-turn?follow')
+    await expect.poll(() => fromEnd(page)).toBeLessThan(1)
+  }
+  /**
+   * After the next resize and once the view has drawn, it is as wide as before the turn for a moment.
+   * One turn is enough for that when an application changes a side inset in its resize handler.
+   */
+  const passingWidth = (page: Page) =>
+    grid(page).evaluate((el) => {
+      const resized = () =>
+        requestAnimationFrame(() => {
+          el.style.width = '820px'
+          void el.scrollLeft
+          el.style.width = ''
+        })
+      window.addEventListener('resize', resized, { once: true })
+    })
+
+  test('goes on when the browser cuts the position at a size that has passed', async ({ page }) => {
+    await lying(page)
+    await passingWidth(page)
+    await page.setViewportSize(UPRIGHT)
+    // Upright, 22:30 has room again: an eighth from the left, at 180 px an hour.
+    const at = async (hours: number) => expect.poll(async () => Math.abs((await eighth(page, 180)) - hours) * 180).toBeLessThanOrEqual(2)
+    await at(22.5)
+    await expect(following(page)).toHaveText('yes')
+    await page.clock.setFixedTime('2026-01-06T22:50:00Z')
+    await page.clock.runFor(60_000)
+    await at(22 + 5 / 6)
+  })
+
+  test('ends when the reader goes to an earlier event by key right after a resize', async ({ page }) => {
+    await lying(page)
+    // All at once, so that the key comes right after the resize.
+    await grid(page).evaluate((el) => {
+      const event = el.querySelector<HTMLElement>('[aria-label^="First,"]')!
+      event.focus({ preventScroll: true })
+      window.dispatchEvent(new Event('resize'))
+      event.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }))
+    })
+    await expect(following(page)).toHaveText('no')
+    await expect(grid(page).getByRole('button', { name: /^First,/ })).toBeInViewport()
+  })
+
+  test('ends when the reader moves it right after a turn', async ({ page }) => {
+    await lying(page)
+    await page.setViewportSize(UPRIGHT)
+    await settled(page)
+    const box = (await grid(page).boundingBox())!
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    await page.mouse.wheel(-200, 0)
+    await expect(following(page)).toHaveText('no')
+  })
+})
+
 test('a wheel moves it as far while it gets narrower', async ({ page }) => {
   await page.setViewportSize({ width: 1200, height: 800 })
   await open(page)

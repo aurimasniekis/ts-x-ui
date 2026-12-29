@@ -25,6 +25,9 @@ below 1.0, a minor version can break things; such changes are marked.
 - A long address or many event types in `WebhookList` are cut short and no longer
   make the table wider, which put the state and the row menu out of view. The
   whole text is in its title and, as before, in the drawer of the webhook.
+- A `TimelineView` that follows goes on doing so when a window is turned or
+  resized late in the day and the browser limits the scroll position at a size
+  that does not last.
 
 ## 0.6.0 (2026-12-28)
 
