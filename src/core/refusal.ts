@@ -17,7 +17,7 @@ function said(meta: object | undefined): Said {
  * What a send that asks again has taken off the fields for a moment, so that
  * what is said of them elsewhere does not go and come back.
  */
-export const takenOff = new WeakMap<AnyFormApi['store'], Map<string, unknown>>()
+export const takenOff = new WeakMap<object, Map<string, unknown>>()
 
 /**
  * handleSubmit that asks again. TanStack does not send while the form holds an
