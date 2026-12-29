@@ -1,26 +1,41 @@
+import type { Page } from '@playwright/test'
 import { expect, noViolations, test } from './helpers'
 
 // What goes away after a retry that worked holds the focus. Every engine runs
 // this file: they differ in what happens to the focus of a button that goes.
 
+/**
+ * Stops the page's timers, so that the screen's answer does not come before the
+ * test has looked: on a slow runner a key press alone can take longer than the
+ * answer. Returns what lets the answer come.
+ */
+async function holdAnswer(page: Page) {
+  // Any time after the one the helpers set.
+  await page.clock.pauseAt('2026-01-06T10:00:00Z')
+  return async () => {
+    await page.clock.runFor(1000)
+    // The accessibility check needs timers that run.
+    await page.clock.resume()
+  }
+}
+
 for (const [name, search, button, message] of [
   ['the notice above the rows', '', 'Try again', 'It failed again.'],
-  ['the error without rows', '?empty=1', 'Try again', undefined],
+  ['the error without rows', '?empty=1', 'Try again', 'It failed again.'],
   ['"Load more"', '?more=1', 'Load more', 'More could not be loaded.'],
 ] as const)
   test(`${name} keeps the focus while it tries, and hands it on`, async ({ page }) => {
     await page.goto(`/screens/failed-load${search}`)
     const retry = page.getByRole('button', { name: button })
     await retry.focus()
+    const answer = await holdAnswer(page)
     await retry.press('Enter')
-    if (message) {
-      await expect(page.locator('[aria-disabled=true]')).toBeFocused()
-      await expect(page.getByText(message)).toBeVisible()
-      await expect(retry).toBeFocused()
-      await noViolations(page)
-    } else {
-      await expect(retry).toBeFocused()
-    }
+    await expect(page.locator('[aria-disabled=true]')).toBeFocused()
+    await answer()
+    // Before the next press: one while it still tries does nothing.
+    await expect(page.getByText(message)).toBeVisible()
+    await expect(retry).toBeFocused()
+    await noViolations(page)
     await retry.press('Enter')
     // "Load more" hands it to the first new row.
     const to = button === 'Load more' ? page.locator('tbody tr[data-id="run-3"]') : page.getByRole('table', { name: 'Runs' })
