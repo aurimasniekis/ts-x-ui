@@ -13,7 +13,7 @@ import { TerraLinkSchema } from '@aurimasniekis/ts-x-ui/terralink'
 import { createTheme } from '@aurimasniekis/ts-x-ui/theme'
 import { TokenDialog, TokenList } from '@aurimasniekis/ts-x-ui/tokens'
 import { UserDialog } from '@aurimasniekis/ts-x-ui/users'
-import { WebhookDialog } from '@aurimasniekis/ts-x-ui/webhooks'
+import { WebhookDialog, WebhookList } from '@aurimasniekis/ts-x-ui/webhooks'
 import { createFileRoute } from '@tanstack/react-router'
 import { mock, mockClient } from '../mock'
 
@@ -28,9 +28,13 @@ const access = {
 mock('GET /access', () => access)
 mock('GET /auth/me', () => ({ authenticated: true, limited: false, user: { id: '1', username: long, name: long }, roles: ['admin'], permissions: [{ object: 'items', action: 'read' }], two_factor_enabled: false, has_password: true, csrf_token: 'demo' }))
 mock('GET /auth/tokens', () => [{ id: '1', name: long, hint: 'a1b2', permissions: null, created_at: '2026-01-01T00:00:00Z', expires_at: null, last_used_at: null }])
+// An address of 200 characters, and a short one.
+const webhook = { enabled: true, event_types: ['user.created'], timeout_seconds: 10, max_attempts: 8, last_status: 'ok', last_delivery_at: '2026-01-06T09:00:00Z', secret_hint: 'a1b2', created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z' }
+const address = 'https://example.com/hooks/'
+mock('GET /webhooks', () => ({ items: [{ ...webhook, id: 'long', name: 'Long address', url: address + 'a'.repeat(200 - address.length) }, { ...webhook, id: 'short', name: 'Short address', url: address + 'short' }] }))
 mock('GET /event-types', () => ({ items: [{ name: `${long}.created`, description: long }] }))
 
-type Show = 'layouts' | 'spacing' | 'fields' | 'settings' | 'user' | 'token' | 'webhook' | 'shortcuts' | 'heatmap' | 'note'
+type Show = 'layouts' | 'spacing' | 'fields' | 'settings' | 'user' | 'token' | 'webhook' | 'webhooks' | 'shortcuts' | 'heatmap' | 'note'
 
 export const Route = createFileRoute('/screens/narrow')({
   validateSearch: (s: Record<string, unknown>): { show?: Show } => ({ show: s.show as Show | undefined }),
@@ -47,6 +51,7 @@ export const Route = createFileRoute('/screens/narrow')({
             {show === 'user' && <UserDialog onClose={() => {}} />}
             {show === 'token' && <TokenDialog onClose={() => {}} />}
             {show === 'webhook' && <WebhookDialog onClose={() => {}} onCreated={() => {}} />}
+            {show === 'webhooks' && <Webhooks />}
             {show === 'shortcuts' && <Shortcuts />}
             {show === 'heatmap' && <Heatmaps />}
             {show === 'note' && <Note />}
@@ -173,6 +178,17 @@ function Note() {
     <div className="w-35">
       <TimeZoneNote timeZone="America/Argentina/ComodRivadavia" />
     </div>
+  )
+}
+
+function Webhooks() {
+  return (
+    <Page>
+      {/* With the right to change them, so that each row has its menu. */}
+      <AccessProvider value={{ grants: [{ object: '*', action: '*' }], features: {} }}>
+        <WebhookList />
+      </AccessProvider>
+    </Page>
   )
 }
 

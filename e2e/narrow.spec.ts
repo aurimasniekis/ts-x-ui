@@ -134,6 +134,24 @@ test('a long zone name wraps in a narrow place', async ({ page }) => {
   expect(await past(note)).toBe(0)
 })
 
+for (const width of [390, 1280]) {
+  test(`a long webhook address is cut short and leaves the state and the menu in view at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 })
+    await open(page, 'webhooks')
+    const row = page.getByRole('row', { name: /Long address/ })
+    await expect(row.getByText('Delivering')).toBeInViewport({ ratio: 1 })
+    await expect(row.getByRole('button', { name: 'Actions for Long address' })).toBeInViewport({ ratio: 1 })
+    // Nothing to scroll sideways to.
+    expect(await page.getByRole('table').evaluate((t) => t.parentElement!.scrollWidth - t.parentElement!.clientWidth)).toBe(0)
+    // Cut short where it is, and whole in the title.
+    const address = row.getByText(/^https:/)
+    expect(await address.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true)
+    const whole = (await address.getAttribute('title'))!
+    expect(whole).toHaveLength(200)
+    await expect(address).toHaveText(whole)
+  })
+}
+
 for (const [show, grids, ready] of views) {
   test(`long words stay inside the grids: ${show}`, async ({ page }) => {
     await open(page, show)

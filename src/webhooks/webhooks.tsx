@@ -231,6 +231,8 @@ export function WebhookList({ columns: change, rowActions, renderDialog = (o) =>
       id: 'name',
       header: 'Webhook',
       rowHeader: true,
+      // Without a limit a long address makes the column, and so the table, wider: a cell is not cut short.
+      className: 'max-w-0',
       cell: (w) => (
         <div className="min-w-0 py-1">
           <span className="flex items-center gap-2">
@@ -239,7 +241,7 @@ export function WebhookList({ columns: change, rowActions, renderDialog = (o) =>
             </button>
             {latest.loading === w.id && <Spinner size={14} />}
           </span>
-          <span className="block truncate font-mono text-micro font-normal text-muted">{w.url}</span>
+          <span title={w.url} className="block truncate font-mono text-micro font-normal text-muted">{w.url}</span>
           <WebhookOrigin webhook={w} />
         </div>
       ),
