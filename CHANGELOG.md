@@ -5,6 +5,8 @@ below 1.0, a minor version can break things; such changes are marked.
 
 ## Unreleased
 
+## 0.7.0 (2026-12-29)
+
 ### Added
 
 - `useSender` in `/api`, for notices of your own: it says, when an answer is
