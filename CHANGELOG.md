@@ -22,13 +22,14 @@ below 1.0, a minor version can break things; such changes are marked.
 - The question for turning off the two-factor sign-in of a user in `UsersPage` says
   that the user is signed out too, where the server revokes API tokens for good
   (`keeps_api_tokens: false`). Before, it mentioned only the tokens.
-- "Try again" shows that the retry runs in place: the error stays where it is
-  during the reload, as when the `select` of a query throws.
+- "Try again" shows that it is running where the error stays in place during the
+  reload, as when the `select` of a query throws. Where nothing was loaded yet,
+  the loading state takes its place, as before.
 - A long address or many event types in `WebhookList` are cut short and no longer
   make the table wider, which pushed the state and the row menu out of view. The
   full text is in its title and, as before, in the webhook's drawer.
 - A `TimelineView` that follows keeps following when a window is turned or
-  resized late in the day, and the browser limits the scroll position at a size
+  resized late in the day and the browser limits the scroll position at a size
   that does not last.
 
 ## 0.6.0 (2026-12-28)
