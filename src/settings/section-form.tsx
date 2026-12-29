@@ -12,6 +12,7 @@ import { keepSecret, secretFields, type SecretValue } from '../inputs/index.js'
 import { useNavigation } from '../navigation/adapter.js'
 import { splitParts, useComponentProps, useParts, type Customizable } from '../theme/parts.js'
 import type { SettingsResource } from './use-settings.js'
+import { ShowsContext } from './shows.js'
 
 /** The values of a form by field name. Secrets are SecretValue. */
 export type Draft = Record<string, unknown>
@@ -53,6 +54,42 @@ export interface SectionState {
 }
 
 const Context = React.createContext<SectionState | undefined>(undefined)
+
+/**
+ * The problems that nothing in the form shows, as text for above it. A field of
+ * the library says which it shows; a field of an application that reads them
+ * itself is known by its message being in the form.
+ */
+function useUnshown(form: React.RefObject<HTMLFormElement | null>, errors: FormErrors) {
+  const names = React.useRef(new Map<string, number>())
+  const shows = React.useCallback((name: string) => {
+    names.current.set(name, (names.current.get(name) ?? 0) + 1)
+    return () => void names.current.set(name, names.current.get(name)! - 1)
+  }, [])
+  const [text, setText] = React.useState<string>()
+  React.useLayoutEffect(() => {
+    const look = () => {
+      // Not the notice that says them.
+      const page = Array.from(form.current?.children ?? [], (c) => (c.hasAttribute('data-tsxui-unshown') ? '' : c.textContent)).join('\n')
+      const entries = Object.entries(errors)
+      // How often each message stands in the form without a field of the library to account for it.
+      const spare = new Map<string, number>()
+      for (const [, message] of entries) spare.set(message, page.split(message).length - 1)
+      for (const [name, message] of entries) if (names.current.get(name)) spare.set(message, spare.get(message)! - 1)
+      const others = entries.filter(([name]) => !names.current.get(name))
+      // Where it cannot be told which of two is shown, both are said: rather twice than not at all.
+      const lost = others.filter(([, message]) => spare.get(message)! < others.filter((o) => o[1] === message).length)
+      setText(lost.map(([name, message]) => `${name}: ${message}`).join('; ') || undefined)
+    }
+    look()
+    if (!form.current || Object.keys(errors).length === 0) return
+    // A field may come or go without this form being drawn again.
+    const watcher = new MutationObserver(look)
+    watcher.observe(form.current, { childList: true, subtree: true, characterData: true })
+    return () => watcher.disconnect()
+  })
+  return [text, shows] as const
+}
 
 /** useSectionForm is the SectionForm around a component, for fields of your own. */
 export function useSectionForm(): SectionState {
@@ -162,6 +199,8 @@ function Editor<T extends object, D extends Draft>(given: SectionFormProps<T, D>
   const [errors, setErrors] = React.useState<FormErrors>({})
   const [formError, setFormError] = React.useState<string>()
   const [conflict, setConflict] = React.useState(false)
+  const [unshown, shows] = useUnshown(form, errors)
+  const said = [formError, unshown].filter(Boolean).join('; ')
   const dirty = React.useMemo(() => JSON.stringify(draft) !== JSON.stringify(initial), [draft, initial])
   // The version this page saved itself, which is no news.
   const ours = React.useRef('')
@@ -265,6 +304,7 @@ function Editor<T extends object, D extends Draft>(given: SectionFormProps<T, D>
 
   return (
     <Context.Provider value={state}>
+      <ShowsContext.Provider value={shows}>
       {part(
         'root',
         'form',
@@ -285,9 +325,9 @@ function Editor<T extends object, D extends Draft>(given: SectionFormProps<T, D>
             Someone else saved a newer version. Saving yours will be refused until you reload.
           </Notice>
         ) : null,
-        formError ? (
-          <Notice key="error" tone="danger" actions={conflict ? reloadButton : undefined}>
-            {formError}
+        said ? (
+          <Notice key="error" tone="danger" actions={conflict ? reloadButton : undefined} data-tsxui-unshown="">
+            {said}
           </Notice>
         ) : null,
         <React.Fragment key="fields">{typeof children === 'function' ? children(draft, state) : children}</React.Fragment>,
@@ -312,6 +352,7 @@ function Editor<T extends object, D extends Draft>(given: SectionFormProps<T, D>
             )
           : null,
       )}
+      </ShowsContext.Provider>
       {blocker?.blocked && (
         <ConfirmDialog
           open

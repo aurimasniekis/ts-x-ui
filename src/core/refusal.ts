@@ -14,6 +14,12 @@ function said(meta: object | undefined): Said {
 }
 
 /**
+ * What a send that asks again has taken off the fields for a moment, so that
+ * what is said of them elsewhere does not go and come back.
+ */
+export const takenOff = new WeakMap<AnyFormApi['store'], Map<string, unknown>>()
+
+/**
  * handleSubmit that asks again. TanStack does not send while the form holds an
  * error, and what its validators and the server said may no longer be so:
  * another field was corrected, or the record that had the name is gone. A
@@ -38,6 +44,7 @@ export function askAgain(form: AnyFormApi): Promise<void> {
   // What was said of the whole form does not stop the validators, and they
   // replace it. Without one, an application put it there, and it would stop the send.
   const whole = validators.onSubmit || validators.onSubmitAsync ? undefined : form.state.errorMap.onSubmit
+  takenOff.set(form.store, new Map(held.map((h) => [h.name, h.message])))
   for (const { name } of held) put(name, undefined)
   if (whole !== undefined) form.setErrorMap({ onSubmit: undefined })
 
@@ -59,9 +66,11 @@ export function askAgain(form: AnyFormApi): Promise<void> {
     if (asked || !began || !form.state.isSubmitting || form.state.isFieldsValidating) return
     asked = true
     if (validators.onSubmitAsync) restore()
+    takenOff.delete(form.store)
   })
   return form.handleSubmit().finally(() => {
     watched.unsubscribe()
+    takenOff.delete(form.store)
     // Stopped by a field's own validator: nobody else was asked, so what was said stands.
     const stopped = Object.values(form.state.fieldMeta).some((meta) => {
       const { errorMap, errorSourceMap } = said(meta as object | undefined)

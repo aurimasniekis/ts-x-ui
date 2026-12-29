@@ -7,6 +7,7 @@ import { Input, NativeSelect, NumberInput, Textarea, type InputProps } from '../
 import { cn } from '../core/cn.js'
 import { hasSecret, keepSecret, SecretInput, type SecretValue } from '../inputs/index.js'
 import { useSectionForm } from './section-form.js'
+import { ShowsContext } from './shows.js'
 
 /** SettingsControl is what a field's control gets: its value, and the props that tie it to label and error. */
 export interface SettingsControl<V> {
@@ -24,10 +25,17 @@ export interface SettingsFieldProps<V> extends Omit<FieldProps, 'children' | 'er
   children: (control: SettingsControl<V>) => React.ReactNode
 }
 
+/** Keeps the form from saying above what this field says itself. */
+function useShows(name: string) {
+  const shows = React.useContext(ShowsContext)
+  React.useLayoutEffect(() => shows(name), [shows, name])
+}
+
 /** SettingsField puts any control into a SectionForm. The fields below are made with it. */
 export function SettingsField<V>({ name, aside, hint, children, ...props }: SettingsFieldProps<V>) {
   const { draft, set, errors, readOnly, managedBy } = useSectionForm()
   const managed = managedBy(name)
+  useShows(name)
   return (
     <Field {...props} error={errors[name]} aside={managed ? <Badge tone="info">Managed</Badge> : aside} hint={managed ?? hint}>
       {(p) => children({ value: draft[name] as V, set: (v) => set(name, v), props: p, locked: readOnly || managed !== undefined })}
@@ -115,6 +123,7 @@ export function SettingsSelectField({ options, ...field }: Common & { options: r
 export function SettingsSwitchField({ name, label, hint }: { name: string; label: React.ReactNode; hint?: React.ReactNode }) {
   const { draft, set, errors, readOnly, managedBy } = useSectionForm()
   const managed = managedBy(name)
+  useShows(name)
   return <SwitchRow label={label} description={errors[name] ? <span className="text-danger-fg">{errors[name]}</span> : (managed ?? hint)} checked={draft[name] === true} disabled={readOnly || managed !== undefined} aria-invalid={errors[name] ? true : undefined} onCheckedChange={(v) => set(name, v)} />
 }
 

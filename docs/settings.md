@@ -117,6 +117,8 @@ function MailPage() {
 
 Another resource (`queryKey`) starts the form again, and placeholder data counts as still loading. `SettingsField` puts any control into the form; `useSectionForm()` has the draft for anything else.
 
+A problem of a value that nothing shows, from the server or from `validate`, is said above the form as `name: message`. A control of your own that reads `errors` counts as showing one while the message itself is in the form; put it in a `SettingsField` if you translate or rephrase it.
+
 ## Audit log
 
 Say how your events look; a more exact key wins, and what it leaves out comes from the wider ones:

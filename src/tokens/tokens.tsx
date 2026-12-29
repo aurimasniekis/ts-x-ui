@@ -21,6 +21,7 @@ import { Tooltip } from '../components/tooltip.js'
 import { useWatchSend } from '../core/focus-after-send.js'
 import { askAgain, leaveField } from '../core/refusal.js'
 import { firstError, submitTo } from '../forms/index.js'
+import { useFormErrorText } from '../forms/unshown.js'
 import { usePermissions, type Grant } from '../permissions/index.js'
 import { SectionedPage, SettingsList, SettingsRow, SettingsSection, type PageProps, type SettingsSectionProps } from '../settings/page.js'
 
@@ -128,6 +129,7 @@ export function TokenForm({ onIssued, onClose, lifetimes = [7, 30, 90, 365] }: {
     canSubmitWhenInvalid: true,
     validators: { onSubmitAsync: ({ value }) => submitTo(() => create.mutateAsync(value), ['name']) },
   })
+  const said = useFormErrorText(form)
   return (
     <form
       noValidate
@@ -138,7 +140,7 @@ export function TokenForm({ onIssued, onClose, lifetimes = [7, 30, 90, 365] }: {
         void askAgain(form).finally(() => answer(!form.state.isValid))
       }}
     >
-      <form.Subscribe selector={(s) => firstError(s.errors)}>{(error) => error && <Notice tone="danger">{error}</Notice>}</form.Subscribe>
+      {said && <Notice tone="danger">{said}</Notice>}
       <div className="grid grid-cols-1 gap-(--space-form) sm:grid-cols-[2fr_1fr]">
         <form.Field name="name" validators={{ onSubmit: ({ value }) => (value.trim() ? undefined : 'Enter a name') }}>
           {(f) => (

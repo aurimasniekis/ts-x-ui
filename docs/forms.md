@@ -146,7 +146,26 @@ validators and `form.store` work as its documentation says. `withForm` and
 
 **Server errors.** `serverSubmit` sends the values as the submit validator.
 Messages of an `ApiError` for the listed fields appear at those fields;
-everything else appears in `FormErrors`. `submitTo` and `serverErrors` are the
+everything else appears in `FormErrors`.
+
+**A field that is not shown.** When the server or a validator of the form
+refuses a field that is not on the page, such as one behind a choice or a row
+that is not drawn, `FormErrors` says it above the form as `name: message`,
+once a send was tried. A form without `FormErrors` says nothing of it.
+
+- A field takes its message while it is rendered with `form.Field` or
+  `form.AppField`, also in a closed part that stays in the document, and also
+  when it draws no message, such as a `mode="array"` field that only draws rows.
+- Shown later, the field takes the message over. Hidden again, the message is
+  gone, as TanStack forgets what was said of a field that leaves; the next send
+  brings it back above the form.
+- With React's `StrictMode` in development, TanStack also forgets the message
+  as the field is shown.
+
+A form of your own that prints `firstError(form.state.errors)` instead of using
+`FormErrors` does not say these.
+
+ `submitTo` and `serverErrors` are the
 parts it is made of. An unexpected error shows a general sentence, never its
 own text. A request refused because the session ended is not shown while "Your
 session has ended" handles it, see [Signing in](auth.md); `serverErrors`, which

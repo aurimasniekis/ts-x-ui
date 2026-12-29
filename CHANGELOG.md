@@ -8,7 +8,12 @@ below 1.0, a minor version can break things; such changes are marked.
 ### Fixed
 
 - A form can be sent after `form.setFieldValue` on a field that was never shown.
-  Before, the send ended in an error that nothing caught.
+  Before, the send ended in an error that nothing caught, and in rare cases the
+  form was not sent at all.
+- A refusal of a field that is not shown is said above the form, as
+  `name: message`. Before, nobody was told. This is so for `FormErrors`,
+  `SectionForm`, `PasswordForm`, the setup form of `LoginPage`, and the user,
+  token and webhook dialogs.
 
 ## 0.6.0 (2026-12-28)
 

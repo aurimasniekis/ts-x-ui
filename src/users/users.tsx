@@ -20,6 +20,7 @@ import { useWatchSend } from '../core/focus-after-send.js'
 import { askAgain, leaveField } from '../core/refusal.js'
 import { useAlive, useFormRecord } from '../core/form-record.js'
 import { firstError, submitTo } from '../forms/index.js'
+import { useFormErrorText } from '../forms/unshown.js'
 import { useNavigation } from '../navigation/adapter.js'
 import { useCan, useFeature, usePermissions } from '../permissions/index.js'
 import { SectionedPage, type PageProps } from '../settings/page.js'
@@ -201,6 +202,7 @@ function OpenUserForm({ user: given, onClose, toInput = (i) => i, children, onSa
     if (stored) onSaved(!typedSince && values === sent ? user?.etag : undefined)
   }, [stored, typedSince, values, sent, user, onSaved])
   const conflict = save.error instanceof ApiError && save.error.status === 412
+  const said = useFormErrorText(form)
   return (
     <form
       noValidate
@@ -215,7 +217,7 @@ function OpenUserForm({ user: given, onClose, toInput = (i) => i, children, onSa
       {conflict ? (
         <Notice tone="danger">Someone else changed this user after you opened it. Close the dialog and open it again to see their version.</Notice>
       ) : (
-        <form.Subscribe selector={(s) => firstError(s.errors)}>{(error) => error && <Notice tone="danger">{error}</Notice>}</form.Subscribe>
+        said && <Notice tone="danger">{said}</Notice>
       )}
       <div className="grid grid-cols-1 gap-(--space-form) sm:grid-cols-2">
         <form.Field name="username" validators={{ onSubmit: ({ value }) => (value.trim() ? undefined : 'Enter a username') }}>
