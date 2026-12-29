@@ -82,6 +82,9 @@ describe('a refusal of a field that a form of the library does not show', () => 
     await waitFor(() => expect(radio()).toHaveAccessibleDescription(expect.stringContaining('roles is wrong')))
     expect(within(dialog).getAllByText(/roles is wrong/)).toHaveLength(1)
     expect(within(dialog).queryByText(/roles:/)).not.toBeInTheDocument()
+    await waitFor(() => expect(radio()).toHaveFocus())
+    await user.click(within(dialog).getAllByRole('radio')[1]!)
+    await waitFor(() => expect(radio()).not.toHaveAccessibleDescription(expect.stringContaining('roles is wrong')))
   })
 
   it('is said above PasswordForm', async () => {

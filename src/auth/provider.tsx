@@ -402,7 +402,7 @@ export function AuthProvider({ children, adapter: own, features, loginPath = '/s
       // isFetched: a query that failed is pending again while it loads again, and that must not take the page away.
       ready: status !== 'loading' && status !== 'error' && (status !== 'signed-in' || !adapter.info || !info.isPending || info.isFetched),
       error: me ? undefined : session.error,
-      retry: () => refetch(),
+      retry: () => void refetch(),
       store,
       signOut,
       expired: ended,

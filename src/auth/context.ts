@@ -14,7 +14,7 @@ export interface Auth {
   /** The session and what the server has are known, or asking for the latter has failed. It stays true while that is asked again. */
   ready: boolean
   error: unknown
-  retry: () => unknown
+  retry: () => void
   /** Keeps a session that an answer brought. */
   store: (me: Me) => void
   /** Ends the session, forgets everything that was loaded and shows the sign-in page. */
