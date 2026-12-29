@@ -28,10 +28,10 @@ const access = {
 mock('GET /access', () => access)
 mock('GET /auth/me', () => ({ authenticated: true, limited: false, user: { id: '1', username: long, name: long }, roles: ['admin'], permissions: [{ object: 'items', action: 'read' }], two_factor_enabled: false, has_password: true, csrf_token: 'demo' }))
 mock('GET /auth/tokens', () => [{ id: '1', name: long, hint: 'a1b2', permissions: null, created_at: '2026-01-01T00:00:00Z', expires_at: null, last_used_at: null }])
-// An address of 200 characters, and a short one.
+// An address of 200 characters, a short one, and many event types.
 const webhook = { enabled: true, event_types: ['user.created'], timeout_seconds: 10, max_attempts: 8, last_status: 'ok', last_delivery_at: '2026-01-06T09:00:00Z', secret_hint: 'a1b2', created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z' }
 const address = 'https://example.com/hooks/'
-mock('GET /webhooks', () => ({ items: [{ ...webhook, id: 'long', name: 'Long address', url: address + 'a'.repeat(200 - address.length) }, { ...webhook, id: 'short', name: 'Short address', url: address + 'short' }] }))
+mock('GET /webhooks', () => ({ items: [{ ...webhook, id: 'long', name: 'Long address', url: address + 'a'.repeat(200 - address.length) }, { ...webhook, id: 'short', name: 'Short address', url: address + 'short' }, { ...webhook, id: 'many', name: 'Many events', url: address + 'many', event_types: Array.from({ length: 20 }, (_, i) => `user.changed_${i + 1}`) }] }))
 mock('GET /event-types', () => ({ items: [{ name: `${long}.created`, description: long }] }))
 
 type Show = 'layouts' | 'spacing' | 'fields' | 'settings' | 'user' | 'token' | 'webhook' | 'webhooks' | 'shortcuts' | 'heatmap' | 'note'
