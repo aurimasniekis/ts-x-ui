@@ -85,6 +85,9 @@ A field in a part that is hidden cannot take the focus, and nothing opens the
 part: the first wrong field that is shown gets it. A part that is not rendered
 while closed, as tabs are by default, has no field to find.
 
+A field that was set with `form.setFieldValue` and never shown is sent like any
+other.
+
 `FormRoot`, `SectionForm` and the library's own forms do this. A send that you
 start yourself with `form.handleSubmit()`, from a button outside `FormRoot`,
 does not. An application that moves the focus itself wins: a field that you

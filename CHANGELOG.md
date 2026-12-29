@@ -5,6 +5,11 @@ below 1.0, a minor version can break things; such changes are marked.
 
 ## Unreleased
 
+### Fixed
+
+- A form can be sent after `form.setFieldValue` on a field that was never shown.
+  Before, the send ended in an error that nothing caught.
+
 ## 0.6.0 (2026-12-28)
 
 ### Added
