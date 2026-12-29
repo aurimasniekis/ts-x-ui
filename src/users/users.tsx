@@ -58,7 +58,8 @@ export const usersQuery = (client: BaseClient) => queryOptions({ queryKey: ['use
  * access, so that they work again later. A server that revokes them for good
  * when an administrator disables an account, sets a new password for it or
  * turns off its two-factor sign-in says so with the feature keeps_api_tokens:
- * false.
+ * false. Such a server also ends the sessions of the account at a two-factor
+ * reset; the question for it then says that the user is signed out too.
  */
 const useKeptTokens = () => useFeature('keeps_api_tokens')
 
@@ -362,7 +363,7 @@ export function UsersTable({ onEdit, columns: change, rowActions, auditPath = '/
         onOpenChange={close}
         tone="danger"
         title={`Turn off two-factor authentication of ${name}?`}
-        description={`For somebody who lost their device and recovery codes. Make sure it is really them who asks: the password alone signs in afterwards.${keptTokens ? '' : ' Their API tokens are revoked for good.'}`}
+        description={`For somebody who lost their device and recovery codes. Make sure it is really them who asks: the password alone signs in afterwards.${keptTokens ? '' : ' They are signed out and their API tokens are revoked for good.'}`}
         confirmLabel="Turn off"
         onConfirm={() => actions.resetTwoFactor.mutateAsync(asked!.user)}
       />

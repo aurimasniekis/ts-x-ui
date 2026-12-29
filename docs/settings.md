@@ -78,7 +78,7 @@ The users page says what happens to the API tokens of an account. By default the
 
 An application whose server always revokes sets it on the provider too, so that it also holds when `GET /features` fails.
 
-The three dialogs, and the switch "May sign in" of `UserDialog`, then say that the tokens are revoked. This changes only the texts: the server does the revoking.
+The three dialogs, and the switch "May sign in" of `UserDialog`, then say that the tokens are revoked. This changes only the texts: the server does the revoking. Such a server also ends the sessions of the account at a two-factor reset; the question for it then says that the user is signed out too.
 
 ## Webhooks when access ends
 
