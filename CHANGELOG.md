@@ -22,6 +22,9 @@ below 1.0, a minor version can break things; such changes are marked.
   (`keeps_api_tokens: false`). Before, it named only the tokens.
 - "Try again" shows that it runs where the error stays in place during the reload,
   as when the `select` of a query throws.
+- A long address or many event types in `WebhookList` are cut short and no longer
+  make the table wider, which put the state and the row menu out of view. The
+  whole text is in its title and, as before, in the drawer of the webhook.
 
 ## 0.6.0 (2026-12-28)
 
