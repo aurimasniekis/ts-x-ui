@@ -30,7 +30,8 @@ below 1.0, a minor version can break things; such changes are marked.
   full text is in its title and, as before, in the webhook's drawer.
 - A `TimelineView` that follows keeps following when a window is turned or
   resized late in the day and the browser limits the scroll position at a size
-  that does not last.
+  that does not last. Right after a window resize, a move back that the
+  application's own code makes is undone in such a view.
 
 ## 0.6.0 (2026-12-28)
 
