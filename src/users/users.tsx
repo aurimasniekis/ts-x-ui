@@ -362,7 +362,7 @@ export function UsersTable({ onEdit, columns: change, rowActions, auditPath = '/
         onOpenChange={close}
         tone="danger"
         title={`Turn off two-factor authentication of ${name}?`}
-        description={`For somebody who lost their device and recovery codes. Make sure it is really them who asks: the password alone signs in afterwards.${keptTokens ? '' : ' Their API tokens are revoked for good.'}`}
+        description={`For somebody who lost their device and recovery codes. Make sure it is really them who asks: the password alone signs in afterwards.${keptTokens ? '' : ' They are signed out and their API tokens are revoked for good.'}`}
         confirmLabel="Turn off"
         onConfirm={() => actions.resetTwoFactor.mutateAsync(asked!.user)}
       />

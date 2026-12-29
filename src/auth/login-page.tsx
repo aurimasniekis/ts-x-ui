@@ -184,7 +184,7 @@ export function BootstrapPage({ token = hashToken(), minPassword = 12, onDone, t
       {setup.isPending && adapter.setup ? (
         <Skeleton className="h-64" />
       ) : setup.isError ? (
-        <ErrorState title="The server did not answer" error={setup.error} onRetry={() => void setup.refetch()} />
+        <ErrorState title="The server did not answer" error={setup.error} onRetry={() => setup.refetch()} />
       ) : !setup.data?.required ? (
         <div className="flex flex-col gap-4">
           <p className="text-[13px] leading-5 text-secondary">This server is already set up.</p>

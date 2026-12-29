@@ -46,7 +46,7 @@ export interface QueryBoundaryProps<T> {
 
 /** QueryBoundary shows loading, error with a retry, empty or the data. Data that is there stays while it is fetched again. */
 export function QueryBoundary<T>({ query, title, loading = <Skeleton className="h-24 rounded-lg" />, empty, isEmpty = (d) => Array.isArray(d) && d.length === 0, children }: QueryBoundaryProps<T>) {
-  if (query.data === undefined) return query.isError ? <ErrorState title={title} error={query.error} onRetry={() => void query.refetch()} /> : <>{loading}</>
+  if (query.data === undefined) return query.isError ? <ErrorState title={title} error={query.error} onRetry={() => query.refetch()} /> : <>{loading}</>
   if (empty !== undefined && isEmpty(query.data)) return <>{empty}</>
   return <>{children(query.data)}</>
 }

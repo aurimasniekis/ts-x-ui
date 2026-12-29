@@ -9,6 +9,11 @@ below 1.0, a minor version can break things; such changes are marked.
 
 - A form can be sent after `form.setFieldValue` on a field that was never shown.
   Before, the send ended in an error that nothing caught.
+- The question for turning off the two-factor sign-in of a user in `UsersPage` says
+  that the user is signed out too, where the server revokes API tokens for good
+  (`keeps_api_tokens: false`). Before, it named only the tokens.
+- "Try again" of a failed load, in `QueryBoundary`, `ErrorState` and the pages
+  that use them, shows that it runs: the reload is returned to it, not dropped.
 
 ## 0.6.0 (2026-12-28)
 

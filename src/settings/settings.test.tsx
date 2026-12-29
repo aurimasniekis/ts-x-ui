@@ -469,7 +469,7 @@ describe('the other pages', () => {
     await open('Turn off two-factor')
     const twoFactor = await screen.findByRole('alertdialog')
     const about = 'For somebody who lost their device and recovery codes. Make sure it is really them who asks: the password alone signs in afterwards.'
-    expect(twoFactor).toHaveAccessibleDescription(revoked ? `${about} Their API tokens are revoked for good.` : about)
+    expect(twoFactor).toHaveAccessibleDescription(revoked ? `${about} They are signed out and their API tokens are revoked for good.` : about)
     await user.click(within(twoFactor).getByRole('button', { name: 'Cancel' }))
 
     await open('Change')
