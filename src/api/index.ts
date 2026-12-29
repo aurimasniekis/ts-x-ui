@@ -17,5 +17,6 @@ export {
   type Versioned,
 } from './client.js'
 export * from './context.js'
-export * from './mutation.js'
+export { MutationGuardContext, useAppMutation, type AppMutationOptions, type MutationGuard } from './mutation.js'
 export * from './query.js'
+export { useSender, type Sender } from './sender.js'

@@ -50,6 +50,9 @@ export function claimLapse(error: unknown, tells = false): Promise<boolean> | un
   return answer
 }
 
+/** For an error that is never to be shown, to anybody. */
+export const hideForGood = (error: object) => void hidden.add(error)
+
 /** Whether it was claimed with `tells`. */
 export const saidItself = (error: object) => told.has(error)
 

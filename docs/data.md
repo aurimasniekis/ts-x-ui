@@ -33,7 +33,8 @@ signed in, and when it is still the same user
   refuse a change that it has already made in part. The message asks to check and
   try again. Fetch the data again in `onError` if the page should show what
   happened. A `useMutation` with a `retry` of its own still sends it again,
-  without a key; `useAppMutation` has none.
+  without a key; `useAppMutation` has none, unless your `QueryClient` sets one
+  for all mutations.
 
 A request is sent again once for this, and once more for each further renewal in
 the same tab. One that another tab's renewals outrun twice counts as an ended
@@ -45,7 +46,8 @@ and a `csrfPath`, a refusal because the session was renewed fails with
 `session_renewed` and the page stays.
 
 `useAppMutation` adds a success toast, an error toast, invalidation and the
-question for the password when the server asks for it. While the session dialog
+question for the password when the server asks for it. Its answer is
+[for who sent the request](auth.md#notices-are-for-who-sent-the-request). While the session dialog
 handles a refused request, the mutation has no error for it, see
 [Signing in](auth.md). `QueryBoundary` shows the
 loading, failed and empty states of a query.

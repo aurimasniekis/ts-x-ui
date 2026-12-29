@@ -4,6 +4,7 @@ import { cn } from '../core/cn.js'
 import { formatBytes } from '../core/format.js'
 import { errorMessage, userChanged } from '../api/client.js'
 import { useClient } from '../api/context.js'
+import { failsFor, SentContext } from '../api/sender.js'
 import { claimLapse } from '../api/session-lapse.js'
 import { SessionUserContext } from '../api/session-user.js'
 import { announceUserChanged } from '../api/user-changed.js'
@@ -57,6 +58,7 @@ export function useUploads<T = unknown>(options: UploadsOptions<T>) {
     latest.current = options
   })
   const sessionUser = React.useContext(SessionUserContext)
+  const send = React.useContext(SentContext)
   // Who added each file: it is not sent for somebody else.
   const owners = React.useRef(new Map<string, string | undefined>())
   // The list left the page: what still waits is not sent.
@@ -92,16 +94,21 @@ export function useUploads<T = unknown>(options: UploadsOptions<T>) {
       const ctl = new AbortController()
       running.current.set(item.id, ctl)
       patch(item.id, { status: 'uploading', progress: 0, error: undefined })
+      const sent = send()
       upload(item.file, { signal: ctl.signal, onProgress: (progress) => patch(item.id, { progress }) })
         .then(
-          (result) => {
-            patch(item.id, { status: 'done', progress: 1, result })
-            latest.current.onDone?.(result, item.file)
+          async (result) => {
+            const still = await sent.settled()
+            patch(item.id, { status: 'done', progress: 1, result: still ? result : undefined })
+            // Somebody else is not told of it.
+            if (still) latest.current.onDone?.(result, item.file)
           },
-          (e: unknown) => {
+          async (e: unknown) => {
             if (ctl.signal.aborted) return
             const claim = claimLapse(e, true)
-            patch(item.id, { status: 'failed', error: claim ? undefined : errorMessage(e) })
+            const shown = !claim && (await failsFor(sent, e))
+            if (ctl.signal.aborted) return
+            patch(item.id, { status: 'failed', error: shown ? errorMessage(e) : undefined })
             void claim?.then((answered) => patch(item.id, { error: answered ? 'May not have been uploaded. Check, then try again.' : errorMessage(e) }))
           },
         )
@@ -110,7 +117,7 @@ export function useUploads<T = unknown>(options: UploadsOptions<T>) {
           start()
         })
     }
-  }, [patch, sessionUser])
+  }, [patch, sessionUser, send])
 
   const add = React.useCallback(
     (files: Iterable<File>) => {
