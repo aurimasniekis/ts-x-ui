@@ -32,6 +32,8 @@ function server() {
     sent: [] as string[],
     /** A read that is answered when the test says so, like a change. */
     holdRead: '',
+    /** A server that answers /auth/me with 401 when nobody is there. */
+    unauthorized: false,
     waiting: [] as (() => void)[],
     /** The settings as they are stored, once somebody saved them, with their version. */
     title: undefined as string | undefined,
@@ -45,7 +47,7 @@ function server() {
     fetch: async (input, init) => {
       const path = String(input).replace('/api/v1', '').split('?')[0]!
       const method = init?.method ?? 'GET'
-      if (path === '/auth/me') return json(200, s.session)
+      if (path === '/auth/me') return s.unauthorized ? json(401, { code: 'unauthenticated', status: 401, detail: 'Sign in.' }) : json(200, s.session)
       if (path === '/features') return json(200, { name: 'App', version: '1', features: {} })
       if (method === 'GET') {
         if (path === s.holdRead) {
@@ -737,6 +739,143 @@ describe('an answer that comes while the session dialog is open', () => {
     await t.asked()
     await t.answer()
     expect(t.said()).toEqual([expect.stringContaining('The server could not be told')])
+  })
+})
+
+/** A sign-in of the application's own, made with useAppMutation. */
+function OwnSignIn({ done, failed, always }: { done: () => void; failed: () => void; always?: boolean }) {
+  const auth = useAuth()
+  const client = useClient()
+  const signIn = useAppMutation({
+    mutationFn: async () => {
+      await client.request('/auth/login', { method: 'POST', body: {} })
+      return auth.adapter.me()
+    },
+    success: 'Welcome back.',
+    onSuccess: (me) => {
+      auth.store(me)
+      done()
+    },
+    onError: failed,
+  })
+  if (!auth.expired && !always) return null
+  return (
+    <div role="dialog" aria-label="Own">
+      <button disabled={signIn.isPending} onClick={() => signIn.mutate()}>
+        Own sign in
+      </button>
+    </div>
+  )
+}
+
+describe("a sign-in of the application's own", () => {
+  async function ended(status = 200) {
+    const spies = { done: vi.fn(), failed: vi.fn() }
+    const t = await own({ dialog: <OwnSignIn {...spies} /> })
+    await t.become(visitor)
+    const button = await screen.findByRole('button', { name: 'Own sign in' })
+    t.s.status = status
+    const press = async () => {
+      await t.events.click(button)
+      await t.asked()
+    }
+    return { ...t, signIn: spies, button, press }
+  }
+
+  it.each([
+    ['the same person', again],
+    ['another account', bob],
+  ])('in a dialog of its own finishes for %s', async (_, next) => {
+    const t = await ended()
+    await t.press()
+    t.s.session = next
+    await t.answer()
+    expect(t.said()).toEqual(['Welcome back.'])
+    expect(t.signIn.done).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Own' })).not.toBeInTheDocument())
+  })
+
+  it('in a dialog of its own says that the password was wrong', async () => {
+    const t = await ended(401)
+    t.s.code = 'invalid_credentials'
+    await t.press()
+    await t.answer()
+    expect(t.said()).toEqual(['The server said no.'])
+    expect(t.signIn.failed).toHaveBeenCalledTimes(1)
+    expect(t.button).toBeEnabled()
+  })
+
+  it('in a dialog of its own goes on to a second factor', async () => {
+    const t = await ended()
+    await t.press()
+    t.s.session = { ...again, limited: true, two_factor_enabled: true }
+    await t.answer()
+    expect(t.said()).toEqual(['Welcome back.'])
+    expect(t.signIn.done).toHaveBeenCalledTimes(1)
+    // The sign-in page asks for the code.
+    await waitFor(() => expect(t.navigate).toHaveBeenCalled())
+  })
+
+  it.each([200, 401])('on a page of its own is told the answer where /auth/me gives 401 (HTTP %i)', async (status) => {
+    const done = vi.fn()
+    const failed = vi.fn()
+    const t = setup(<OwnSignIn done={done} failed={failed} always />, { guard: false })
+    await screen.findByRole('button', { name: 'Own sign in' })
+    t.s.unauthorized = true
+    await act(() => t.qc.fetchQuery({ queryKey: ['other'], retry: false, queryFn: () => Promise.reject(new ApiError(401, 'unauthenticated', 'Sign in.')) }).catch(() => {}))
+    // The session is asked for, with its retries.
+    await waitFor(() => expect(t.qc.getQueryState(['session'])?.status).toBe('error'), { timeout: 10_000 })
+    t.s.status = status
+    t.s.code = 'invalid_credentials'
+    await t.events.click(screen.getByRole('button', { name: 'Own sign in' }))
+    await t.asked()
+    if (status === 200) {
+      t.s.unauthorized = false
+      t.s.session = again
+    }
+    await t.answer()
+    await waitFor(() => expect(status === 200 ? done : failed).toHaveBeenCalledTimes(1))
+  }, 20_000)
+})
+
+describe('a change that the page sends behind the open session dialog', () => {
+  async function behind(status: number) {
+    const spies = { done: vi.fn(), failed: vi.fn(), rejected: vi.fn() }
+    const save: { current?: () => void } = {}
+    function Autosave() {
+      const client = useClient()
+      const change = useAppMutation({ mutationFn: () => client.request('/plans', { method: 'POST' }), success: 'Saved the plan of Ada.', onSuccess: spies.done, onError: spies.failed })
+      React.useEffect(() => {
+        save.current = () => void change.mutateAsync().catch(spies.rejected)
+      })
+      return <p>ready</p>
+    }
+    const t = setup(<Autosave />)
+    await screen.findByText('ready')
+    await t.become(visitor)
+    expect(await screen.findByText(ENDED)).toBeInTheDocument()
+    t.s.status = status
+    const from = seen()
+    act(() => save.current!())
+    await t.asked()
+    return { ...t, ...spies, said: () => notices(from) }
+  }
+
+  it.each([200, 500])('says nothing to somebody else who has signed in by then (HTTP %i)', async (status) => {
+    const t = await behind(status)
+    await t.arrive(bob)
+    await t.answer()
+    expect(t.said()).toEqual([])
+    expect(t.done).not.toHaveBeenCalled()
+    expect(t.failed).not.toHaveBeenCalled()
+    expect(t.rejected).toHaveBeenCalledWith(expect.objectContaining({ code: 'sender_gone' }))
+  })
+
+  it('is answered as it comes while nobody else is there', async () => {
+    const t = await behind(500)
+    await t.answer()
+    expect(t.said()).toEqual(['The server said no.'])
+    expect(t.failed).toHaveBeenCalledTimes(1)
   })
 })
 

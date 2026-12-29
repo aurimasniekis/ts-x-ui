@@ -217,8 +217,14 @@ export function AuthProvider({ children, adapter: own, features, loginPath = '/s
   // Who sends a request, for its answer.
   const send = React.useCallback((): Sent => {
     const who = here.current
+    const unchanged = () => who === undefined || here.current === who
+    // Sent while somebody is asked to sign in, such as that sign-in itself: waiting for the
+    // sign-in could wait for this very answer. Only somebody else taking over keeps it back.
+    if (holdsRef.current ? !signInDone() || expiredRef.current : nobody() || (expiredRef.current && absent.current)) {
+      return { still: unchanged, settled: () => Promise.resolve(unchanged()) }
+    }
     const open = () => here.current === who && undecided()
-    const still = () => who === undefined || (here.current === who && !nobody() && !(expiredRef.current && absent.current && !holdsRef.current))
+    const still = () => unchanged() && (who === undefined || (!nobody() && !(expiredRef.current && absent.current && !holdsRef.current)))
     return {
       still,
       settled: async (refusal) => {
@@ -228,7 +234,7 @@ export function AuthProvider({ children, adapter: own, features, loginPath = '/s
         return still()
       },
     }
-  }, [undecided, nobody, lapsed])
+  }, [undecided, nobody, lapsed, signInDone])
   React.useEffect(() => {
     client.setSender?.(() => {
       const sent = send()

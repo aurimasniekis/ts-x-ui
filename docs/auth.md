@@ -46,15 +46,17 @@ A `Reauth` of your own, from `createReauth`, has `cancel()`: it gives up the ope
 
 A notice is shown only to the person who sent the request. When the answer comes and somebody else or nobody is signed in in the tab:
 
-- `useAppMutation`, and so the library's pages and dialogs, announces neither success nor failure, calls no `onSuccess` or `onError` (also not those given to `mutate` or `mutateAsync`) and has no result and no `error`. After a success what you named in `invalidate` is still loaded again. An `onSettled` given to `mutate` or `mutateAsync` runs with neither data nor error, so that it can end a busy state;
+- `useAppMutation`, and so the library's pages and dialogs, announces neither success nor failure, calls no `onSuccess` or `onError` (also not those given to `mutate` or `mutateAsync`) and has no result and no `error`. After a success what you named in `invalidate` is still loaded again. An `onSettled` given to `mutate` or `mutateAsync` still runs, with neither data nor error, so that it can end a busy state. Do not take that for a success;
 - `mutateAsync` fails with the `ApiError` code `sender_gone`, **also when the change was made**. Its `status` is 0, as for `network_error`: it does not come from the server. Show nothing for it in a `catch`. The `onError` of a `MutationCache` of yours gets it too, and no `retry` sends such a change again;
 - the "Change" actions of users, webhooks and credentials open nothing, `useUploads` and `useFileUpload` do not call `onDone`, and `client.download` saves no file.
 
 While the session dialog is over the page, it is not known yet who goes on, so an answer waits and the change stays pending. When the same person signs in again, there or in another tab, everything goes on as if the answer had just come: the notice, the new secret, the saved form, the file. When somebody else signs in, with "Sign out instead" and when the guard's page is left, it is as above. An `expiredDialog` of your own holds answers in the same way.
 
-It is the same person after a new password or a renewed session, and when they left the page or signed in again before the answer. Requests sent while nobody is signed in, such as signing in, and applications without `AuthProvider` behave as before. A change that the client did not make for somebody else still says so and still calls `onError`, as above, and a request that the session dialog takes over is handled as described before it.
+A request that is sent while somebody is asked to sign in, such as the sign-in of a dialog of your own or a save that the page makes by itself behind the dialog, does not wait: the sign-in would wait for its own answer. It is answered as it comes, also with its failure. Only when somebody else has signed in by then, or with "Sign out instead", it is as above.
 
-A change that itself switches or ends the session, such as acting as another user or deleting one's own account, must not name `['session']` in `invalidate`. The new session looks the same as one that somebody else started in another tab, so nothing would be announced. Load it in `onSuccess`, which runs before that:
+It is the same person after a new password or a renewed session, and when they left the page or signed in again before the answer. Requests sent from the sign-in page while nobody is signed in, such as signing in, and applications without `AuthProvider` behave as before. A change that the client did not make for somebody else still says so and still calls `onError`, as above, and a request that the session dialog takes over is handled as described before it.
+
+A change that itself switches or ends the session, such as acting as another user or deleting one's own account, must switch it in `onSuccess`: not in `mutationFn`, for example with `auth.store(me)`, and not by naming `['session']` in `invalidate`. Otherwise the new session looks the same as one that somebody else started in another tab, so nothing is announced and `onSuccess` is not called. Calling `signOut()` in `mutationFn` still works. Load the session in `onSuccess`, which runs after that check:
 
 ```tsx
 const actAs = useAppMutation({

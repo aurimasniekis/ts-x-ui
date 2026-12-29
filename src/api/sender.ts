@@ -25,6 +25,8 @@ export const SentContext = React.createContext<() => Sent>(() => ({ still: () =>
  * useSender is for notices of your own. Call what it returns as a request is
  * sent. That gives a function that says, when the answer is here, whether the
  * same person is still signed in: false when it is somebody else or nobody.
+ * It does not wait, so it can say no while the session dialog is open, although
+ * the same person may be about to sign in again.
  * It is always true when nobody was signed in as the request was sent, and
  * without AuthProvider.
  *

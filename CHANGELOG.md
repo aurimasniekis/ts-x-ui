@@ -9,7 +9,6 @@ below 1.0, a minor version can break things; such changes are marked.
 
 - `useSender` in `/api`, for notices of your own: it says, when an answer is
   here, whether the person who sent the request is still signed in.
-
 - `setSender` of the client, which `AuthProvider` uses for `download`. An
   application needs it only for a client of its own.
 
@@ -21,12 +20,17 @@ below 1.0, a minor version can break things; such changes are marked.
   message, code after the `await`, a `mutateAsync` without a `catch`, and the
   `onError` of a `MutationCache`, such as one that reports errors: leave this
   code out there.
-- **Take `['session']` out of `invalidate` of a change that itself switches or
-  ends the session**, such as acting as another user or deleting one's own
-  account, and load the session in `onSuccess`. Otherwise its success message
+- **Switch the session in `onSuccess`, not in `mutationFn` or `invalidate`**,
+  in a change that itself switches or ends the session, such as acting as
+  another user or deleting one's own account. Look for `auth.store(me)` in a
+  `mutationFn` and `['session']` in `invalidate`. Otherwise its success message
   and its `onSuccess`, such as a redirect, are left out: the new session looks
-  the same as one that somebody else started in another tab.
+  the same as one that somebody else started in another tab. `signOut()` in
+  `mutationFn` still works.
   [Example](docs/auth.md#notices-are-for-who-sent-the-request).
+- **`onSettled` given to `mutate` or `mutateAsync` can run with neither data nor
+  error**, for an answer that comes too late. Code such as
+  `error ? failed() : done(data)` takes that for a success: look at `data` too.
 
 ### Changed
 
@@ -37,7 +41,8 @@ below 1.0, a minor version can break things; such changes are marked.
   [Notices are for who sent the request](docs/auth.md#notices-are-for-who-sent-the-request).
 - An answer that comes while the session dialog is open waits until it is done,
   and the change stays pending. The same person gets the message, the new secret
-  or the file after signing in again.
+  or the file after signing in again. A request sent while somebody is asked to
+  sign in, such as that sign-in itself, does not wait.
 - The message of the code `user_changed` says that the change may not have been
   made, and that of a sign-out that you may not have been signed out. Change a
   test of yours that looks for the text.
