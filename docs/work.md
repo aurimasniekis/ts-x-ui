@@ -197,7 +197,9 @@ Up and down does not count, nor does anything the view does itself: a zoom, a
 resize. A trackpad or a finger is seldom quite straight, so a scroll of theirs
 that also goes up or down counts as sideways only from 8 px, and from a quarter
 of the way up or down. Code of yours that sets `scrollLeft` to another place, as a router that
-restores a position can, counts as the reader.
+restores a position can, counts as the reader. Right after a window resize, a move
+back without wheel, finger or arrow key is taken for the browser's and undone, also
+one of your code.
 
 With `follow` or `defaultFollow` given, a view that does not follow stays where
 the reader left it: another `showTime` does not move it, and another `range` keeps

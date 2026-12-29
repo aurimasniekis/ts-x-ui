@@ -85,7 +85,10 @@ test.describe('following late in the evening', () => {
     await page.goto('/screens/timeline-turn?follow')
     await expect.poll(() => fromEnd(page)).toBeLessThan(1)
   }
-  /** After the next resize and once the view has drawn, it is as wide as before the turn for a moment, as between turns in quick succession. */
+  /**
+   * After the next resize and once the view has drawn, it is as wide as before the turn for a moment.
+   * One turn is enough for that when an application changes a side inset in its resize handler.
+   */
   const passingWidth = (page: Page) =>
     grid(page).evaluate((el) => {
       const resized = () =>
@@ -108,6 +111,19 @@ test.describe('following late in the evening', () => {
     await page.clock.setFixedTime('2026-01-06T22:50:00Z')
     await page.clock.runFor(60_000)
     await at(22 + 5 / 6)
+  })
+
+  test('ends when the reader goes to an earlier event by key right after a resize', async ({ page }) => {
+    await lying(page)
+    // All at once, so that the key comes right after the resize.
+    await grid(page).evaluate((el) => {
+      const event = el.querySelector<HTMLElement>('[aria-label^="First,"]')!
+      event.focus({ preventScroll: true })
+      window.dispatchEvent(new Event('resize'))
+      event.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }))
+    })
+    await expect(following(page)).toHaveText('no')
+    await expect(grid(page).getByRole('button', { name: /^First,/ })).toBeInViewport()
   })
 
   test('ends when the reader moves it right after a turn', async ({ page }) => {

@@ -331,10 +331,19 @@ function Grid({ part, ref, maxHeight = '44rem', rows, events, range: given, rowH
       if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !e.altKey && !e.ctrlKey && !e.metaKey) onInput()
     }
     let settled: ReturnType<typeof setTimeout>
+    let drawn = 0
+    const unsettle = () => {
+      clearTimeout(settled)
+      cancelAnimationFrame(drawn)
+    }
+    // Over only after a frame was drawn: on a busy page the time passes before
+    // the view has looked at what the resize did.
     const onResize = () => {
       h.resized = true
-      clearTimeout(settled)
-      settled = setTimeout(() => (h.resized = false), GESTURE)
+      unsettle()
+      settled = setTimeout(() => {
+        drawn = requestAnimationFrame(() => (settled = setTimeout(() => (h.resized = false))))
+      }, GESTURE)
     }
     window.addEventListener('resize', onResize, { passive: true })
     const inputs = ['wheel', 'touchstart', 'touchmove'] as const
@@ -347,7 +356,7 @@ function Grid({ part, ref, maxHeight = '44rem', rows, events, range: given, rowH
       el.removeEventListener('keydown', onKey)
       el.removeEventListener('scroll', onScrolled)
       clearTimeout(over)
-      clearTimeout(settled)
+      unsettle()
       clearTimeout(h.ends)
       h.input = false
       h.resized = false
@@ -504,6 +513,8 @@ function Grid({ part, ref, maxHeight = '44rem', rows, events, range: given, rowH
   const reveal = (row: number, s: PlacedEvent) => {
     const el = root.current
     if (!el) return
+    // The reader asked for this event, so a move to it is theirs, also right after a resize.
+    hand.current.resized = false
     const { tops, sizes, head } = latest.current
     const [w, h] = [el.clientWidth - head, el.clientHeight - HEADER]
     let [x, y] = [el.scrollLeft, el.scrollTop]
